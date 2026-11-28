@@ -90,11 +90,14 @@ each file carries its own format in a `<!-- format: … -->` header:
 - `AGENTS.md § Backlog`: where the backlog lives (a Todoist project, a tracker) and its rules.
   The backlog is never a file in the repo
 - `docs/seo.md`: intake, keywords, page plan, measurements (`scan`, `intake`, `seo` write it;
-  `task-readiness`, `audit` read it)
+  `site`, `audit` read it)
+- `docs/pages/<slug>.md`: one website page's brief, proof per claim and approved text (`site`
+  writes it; `convert` and build sessions read it, pointed there by a line `site` adds to the
+  project's `AGENTS.md § Conventions`)
 
 Change a format → update the header template in the skill that writes it (`product` for
 product and `§ Backlog`, `setup` for AGENTS/decisions, `task-readiness/references/spec-template.md` for specs,
-`seo` for seo.md).
+`seo` for seo.md, `site/references/formats.md` for pages).
 
 ## Budgets (hard)
 

@@ -11,8 +11,8 @@ Turns the intake and real search data into a plan: which terms matter, which pag
 and what goes on the backlog for `/task-readiness`. Rerun it any time (quarterly, a new service): it
 never repeats the intake, and it reads the measurements to see what to improve first.
 
-Order for a client: `/scan` (baseline) → `/intake` (once) → `/seo` → `/task-readiness` per page →
-`/audit` → go live → `/scan` monthly. A new site: `/setup` and `/product` first, so the page
+Order for a client: `/scan` (baseline) → `/intake` (once) → `/seo` → per page `/site page <slug>`,
+then build → `/audit` → go live → `/scan` monthly. A new site: `/setup` and `/product` first, so the page
 plan decides which pages and URLs get built.
 
 ## 0. Preconditions

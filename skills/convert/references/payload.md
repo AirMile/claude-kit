@@ -87,6 +87,7 @@ Migrations, seed and writing documents change a database other people may use.
   (200) and every image URL. A new block on an existing page stays a manual item: a local-API
   script run with an explicit prod env file (`tsx --env-file=<file>`), deleted after.
 - What the CMS already holds beats the frame: report copy differences, don't overwrite them.
+  It differs from the approved text in `docs/pages/<slug>.md` → report that too; the user decides.
 
 ## 6. Checks (no database needed)
 

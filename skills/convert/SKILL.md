@@ -57,8 +57,9 @@ stylesheet; say what you added.
 ## 4. CMS
 
 `payload` in `package.json` → read `${CLAUDE_SKILL_DIR}/references/payload.md` now and apply it in
-the plan, build and verify steps below. No Payload → components take their content as props;
-copy comes from the frame or `docs/product.md`.
+the plan, build and verify steps below. No Payload → components take their content as props.
+Copy: `docs/pages/<slug>.md` for this page is `approved` → its text beats the frame's, and the
+plan lists each difference; no such file, or not approved → the frame, else `docs/product.md`.
 
 ## 5. Plan
 
@@ -91,7 +92,7 @@ Open choices left → ask before building; none → build.
 - Semantic HTML, alt text, labelled controls, visible focus states.
 - Enabled actions need an appropriate cursor and visible hover/focus feedback; reuse shared
   control styles. Disabled controls must not look actionable; text fields keep a text cursor.
-- Copy: real text from the frame; never lorem ipsum.
+- Copy: real text from the source step 4 names; never lorem ipsum.
 - Assets go in the slot the plan names, as exported files with their own aspect ratio.
 
 ## 7. Verify (max 3 rounds)

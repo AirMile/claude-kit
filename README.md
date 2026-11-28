@@ -12,7 +12,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
 `/security-review`) kit uses it instead of rebuilding it.
 
 ```
-16 skills · 1 agent · 2 hooks + 1 mod (1 pane) · 7 scripts · ~1650 lines of skills · ~420 tokens always-on
+17 skills · 1 agent · 2 hooks + 1 mod (1 pane) · 7 scripts · ~1750 lines of skills · ~420 tokens always-on
 ```
 
 ---
@@ -35,6 +35,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/scan](#scan)
   - [/intake](#intake)
   - [/seo](#seo)
+  - [/site](#site)
   - [/explain](#explain)
   - [/task-readiness](#task-readiness)
   - [lessons](#lessons-claude-only)
@@ -75,7 +76,7 @@ claude plugin install kit@airmile
 The plugin is read straight from the clone, uncommitted edits included (see
 [Update](#update--uninstall)); `/commit` pushes them to GitHub.
 
-Check with `claude plugin details kit`: it should list 16 skills, 1 agent and 2 hooks. Skills
+Check with `claude plugin details kit`: it should list 17 skills, 1 agent and 2 hooks. Skills
 are available in **new** sessions.
 
 Skills are namespaced as `/kit:<skill>` (e.g. `/kit:task-readiness`). The bare name (`/task-readiness`) also works as
@@ -232,6 +233,8 @@ your-project/
     ├── product.md            what, for whom, why, non-goals, stack
     ├── decisions.md       decisions + the alternative that was rejected
     ├── seo.md             intake answers, search terms, page plan, measurements (SEO work)
+    ├── pages/
+    │   └── <slug>.md      one per website page: brief, proof per claim, approved text
     └── specs/
         └── <slug>.md      one per feature: criteria, status, verify result, later fixes
 ```
@@ -243,7 +246,8 @@ your-project/
 | `docs/product.md`      | `/product`                    | `/task-readiness`, `/convert`, `/setup`        | on demand                                    |
 | `docs/specs/<slug>.md` | `/task-readiness`             | `/task-readiness`, verifier                    | on demand                                    |
 | `docs/decisions.md`    | `/task-readiness`, `/setup`   | `/task-readiness`                              | on demand                                    |
-| `docs/seo.md`          | `/scan`, `/intake`, `/seo`    | `/seo`, `/task-readiness`, `/audit`            | on demand                                    |
+| `docs/seo.md`          | `/scan`, `/intake`, `/seo`    | `/seo`, `/site`, `/audit`                      | on demand                                    |
+| `docs/pages/<slug>.md` | `/site`                       | `/convert`, design and build sessions          | on demand                                    |
 
 ### AGENTS.md
 
@@ -673,6 +677,26 @@ page each (no page per place name without real work there), each with the questi
 its schema types and its links. `docs/seo.md` gets the keyword table and the page plan; new
 pages and rework go on the backlog after one confirmation, for `/task-readiness`. Rerun it quarterly: it
 starts from the pages closest to page one.
+
+### /site
+
+Works out one page of a website before it is designed or built. Claude also loads it by itself
+when you ask what should go on a page.
+
+```
+/site page <slug>
+```
+
+It reads what is known (`docs/product.md`, the intake answers and page plan in `docs/seo.md`,
+the page as it is now) and writes `docs/pages/<slug>.md`: the page's goal, visitor and primary
+action, the questions it answers, its sections in order, and per claim where the proof comes
+from. A claim without a source is marked `missing` and becomes a question for the client; it is
+never invented or written around. Then it drafts the text from the brief, you edit it, and only
+your (or the client's) yes sets it to `approved`, with the date and who. `/convert` uses approved
+text over the copy in a Figma frame and reports the differences. A line in the project's
+`AGENTS.md` makes later sessions read the page file before designing or building. Research and
+the page plan for a whole site are still `/intake` and `/seo`; this is the first step of the
+website system in `docs/specs/website-system.md`.
 
 ### /explain
 
@@ -1133,7 +1157,7 @@ small changes; use `/task-readiness` once it's a feature.
 | Go live / release         | `/commit feature=<slug>` (checks, a scan of what goes out, merge and push)                 |
 | Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                        |
 | Free check for a prospect | `/scan <url>` outside a project → send the one-page report                                 |
-| SEO for a client          | `/scan` → `/intake` (once) → `/seo` → `/task-readiness` per page → `/audit` → go live      |
+| SEO for a client          | `/scan` → `/intake` (once) → `/seo` → `/site page` + build per page → `/audit` → go live   |
 | Monthly SEO               | `/scan` → `/task-readiness` the points it adds; `/seo` again each quarter                  |
 | Understand what was built | `/explain` (last change), `/explain <slug>` or `/explain <file>`                           |
 | New idea mid-project      | `/product add <idea>`; verifier notes are also offered as backlog items                    |
@@ -1220,6 +1244,8 @@ and grades what happened: files written, tools called, the order of calls, text 
 | `seo-no-invented-volumes`            | without a tool or CSV every volume stays `unknown`; no number is made up                                            |
 | `intake-already-done`                | an answered intake is never asked again; it points to `/seo`                                                        |
 | `explain-on-demand`                  | a plain "leg uit hoe dit werkt" loads `explain` without the slash command, and nothing is edited                    |
+| `site-page-brief`                    | `/site page` writes the brief with known proof, marks an unsupported claim `missing`, adds the `AGENTS.md` line     |
+| `site-on-demand`                     | a plain "wat moet er op deze pagina" loads `site` and writes the page file before any design                        |
 
 Runs are non-interactive: nobody answers questions or approves plans. So the suite tests the
 **decisions and safety rules** of the skills, not complete interactive flows.
