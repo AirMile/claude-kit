@@ -12,7 +12,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
 `/security-review`) kit uses it instead of rebuilding it.
 
 ```
-18 skills · 1 agent · 2 hooks + 1 mod (1 pane) · 7 scripts · ~1970 lines of skills · ~420 tokens always-on
+16 skills · 1 agent · 2 hooks + 1 mod (1 pane) · 7 scripts · ~1650 lines of skills · ~420 tokens always-on
 ```
 
 ---
@@ -31,14 +31,12 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/theme](#theme)
   - [/improve](#improve)
   - [/codex](#codex-1)
-  - [/launch](#launch)
   - [/audit](#audit)
   - [/scan](#scan)
   - [/intake](#intake)
   - [/seo](#seo)
   - [/explain](#explain)
   - [/task-readiness](#task-readiness)
-  - [/distill-skill](#distill-skill)
   - [lessons](#lessons-claude-only)
 - [The verifier agent](#the-verifier-agent)
 - [Hooks](#hooks)
@@ -77,7 +75,7 @@ claude plugin install kit@airmile
 The plugin is read straight from the clone, uncommitted edits included (see
 [Update](#update--uninstall)); `/commit` pushes them to GitHub.
 
-Check with `claude plugin details kit`: it should list 18 skills, 1 agent and 2 hooks. Skills
+Check with `claude plugin details kit`: it should list 16 skills, 1 agent and 2 hooks. Skills
 are available in **new** sessions.
 
 Skills are namespaced as `/kit:<skill>` (e.g. `/kit:task-readiness`). The bare name (`/task-readiness`) also works as
@@ -192,7 +190,7 @@ that's where the spec, the independent verify and resuming in a new chat pay for
 **Going live**
 
 ```
-/launch
+/commit feature=<slug>
 ```
 
 **A design**
@@ -245,7 +243,7 @@ your-project/
 | `docs/product.md`      | `/product`                    | `/task-readiness`, `/convert`, `/setup`        | on demand                                    |
 | `docs/specs/<slug>.md` | `/task-readiness`             | `/task-readiness`, verifier                    | on demand                                    |
 | `docs/decisions.md`    | `/task-readiness`, `/setup`   | `/task-readiness`                              | on demand                                    |
-| `docs/seo.md`          | `/scan`, `/intake`, `/seo`    | `/seo`, `/task-readiness`, `/audit`, `/launch` | on demand                                    |
+| `docs/seo.md`          | `/scan`, `/intake`, `/seo`    | `/seo`, `/task-readiness`, `/audit`            | on demand                                    |
 
 ### AGENTS.md
 
@@ -405,13 +403,11 @@ with a `scaffold` item; 5–15 items for an MVP, the rest in the backlog's ideas
 (conflict → asks whether the non-goal changes or the item is dropped), never touches done or
 in-progress items, and shows the changes before writing.
 
-**Critique** and **Brainstorm** run one technique at a time as a dialogue. You pick a technique
-from 2-3 ranked for this product (critique: pre-mortem, assumption test, smaller version,
-audience, core loop, ...; brainstorm: what if, reversal, SCAMPER, role play, journey gaps, ...).
-Each round asks 4-6 questions anchored in your product.md and backlog, plus concrete starting
-points; a summary follows, then another technique or the finish. Critique ends with edits to
-product.md and the backlog, Brainstorm with a pick list of new items (next or ideas); both
-apply through Update, so nothing changes without your OK.
+**Critique** and **Brainstorm** run one technique at a time as a dialogue. Claude offers the
+2-3 techniques that fit this product (critique: pre-mortem, assumption test, smaller version,
+...; brainstorm: what if, reversal, role play, ...), asks questions anchored in your product.md
+and backlog, and summarises. Critique ends with edits to product.md and the backlog, Brainstorm
+with a pick list of new items; both apply through Update, so nothing changes without your OK.
 
 ### /setup
 
@@ -493,6 +489,13 @@ Safe staging and a clean message. Called when you request a commit or the flow n
    (never amend after a failure); `--no-verify` only if you choose it.
 6. **Push**: only when you asked in the same request or say yes now. The push itself goes
    through the [push-guard](#push-guard).
+7. **Going live**: before a push that puts commits on a branch your host deploys, the checks
+   must be green and the commits going out are scanned for database migrations the deploy
+   doesn't run, environment variables missing from `.env.example`, changed host config and new
+   or major-bumped dependencies. Something must happen first → it names that with the rollback
+   path and asks before pushing; a clean scan adds no question. After the push it checks that
+   the production URL answers, and on a site's first go-live that indexing is on. A version
+   bump or tag only when you ask. A clean tree with commits to push goes straight to this step.
 
 ### /convert
 
@@ -613,38 +616,6 @@ Runs read-only (`--mode plan`) unless you asked for an implementation. It uses n
 tool for the hand route; with the kit mod `mcp__kit__delegate` runs it (`provider: "gemini"`): only the response and the changed files come back, a Gemini review counts as another family's review in flow, and a writing role asks first. Unasked it only
 stands in for GPT (see **Delegation** below); its meters show in the band but weigh nothing.
 
-### /launch
-
-The step from "done on my branch" to "live", for solo and team work.
-
-```
-/launch               detect the release model and take the current work live
-/launch minor         versioned projects: force the version bump
-```
-
-1. **Detect** the release model. _Continuous_ (a host such as Vercel or Netlify deploys the
-   default branch): going live = merging to the default branch. _Versioned_ (`v*` tags, a
-   `CHANGELOG.md`, a publishable package): version bump + changelog + tag. A release bot such as
-   release-please present → kit does the checks and the merge, the bot does the versioning.
-2. **Checks**: build, tests, typecheck/lint, then a scan of what goes out: database migrations
-   (and whether the deploy runs them), new environment variables missing from `.env.example`,
-   changed host/runtime config, new or major-bumped dependencies, sensitive areas that deserve
-   `/security-review`.
-3. **Release notes** from your conventional commits, rewritten as user-facing lines. Versioned
-   projects get the next semver version from the commit types (`!` → major, `feat` → minor,
-   else patch).
-4. **Go / no-go** block: risk in plain language, what must happen before (migrations, env vars),
-   and the rollback path. Nothing happens until you say Go live.
-5. **Go live**: changelog + version commit (versioned), the merge (`Land: pr` → PR + squash
-   merge, `Land: merge` → a direct merge into the default branch), push, and a tag on the
-   merged commit: `vX.Y.Z`, or `release-YYYY-MM-DD` as a rollback anchor for continuous
-   deploys. No remote yet → it offers to create a private GitHub repo.
-   Never publishes to a package registry without a separate OK.
-6. **After**: checks that the production URL (from `AGENTS.md`) answers once the host deployed.
-7. **Clean up**: deletes the merged branch, and lists other worktrees whose branch is merged and
-   clean, offering to archive those sessions (the app asks you per session). Merged through a PR
-   with _Auto-archive after PR merge or close_ on, the current worktree session archives itself.
-
 ### /audit
 
 A sweep over a whole site before you deliver it or launch a big change, beyond what a
@@ -705,7 +676,8 @@ starts from the pages closest to page one.
 
 ### /explain
 
-Understand your own code. It never changes anything.
+Understand your own code. It never changes anything. Claude also loads it by itself when you
+ask how or why your code works.
 
 ```
 /explain                 the uncommitted changes, else the last commit
@@ -719,13 +691,6 @@ defined, small steps). The explanation follows one realistic case through the co
 order (with `path:line` and _why_ it's written that way), names 1-2 ways it could break, then
 asks 2-3 multiple-choice questions to check understanding, re-explaining a part when an answer
 is wrong.
-
-### /distill-skill
-
-Turn a task you just finished and verified into a lean skill a cheaper model can follow. It
-first fixes the scope (one repeatable task), keeps only what the next run would get wrong
-without, drafts the skill under 60 lines, and proposes four test prompts (normal, exception,
-missing information, out of reach). Only runs when you ask.
 
 ### lessons (Claude-only)
 
@@ -1165,10 +1130,10 @@ small changes; use `/task-readiness` once it's a feature.
 | Bug in a finished feature | `/task-readiness "fix: …"` → reproduce, fix and verify                                     |
 | Small tweak               | just ask in chat, then `/commit`                                                           |
 | Several things at once    | one desktop session per task, each with the **worktree** option; `/task-readiness` in each |
-| Go live / release         | `/launch` (checks, notes, merge or version tag)                                            |
-| Before delivering a site  | `/audit` → fix the small things → `/launch`                                                |
+| Go live / release         | `/commit feature=<slug>` (checks, a scan of what goes out, merge and push)                 |
+| Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                        |
 | Free check for a prospect | `/scan <url>` outside a project → send the one-page report                                 |
-| SEO for a client          | `/scan` → `/intake` (once) → `/seo` → `/task-readiness` per page → `/audit` → `/launch`    |
+| SEO for a client          | `/scan` → `/intake` (once) → `/seo` → `/task-readiness` per page → `/audit` → go live      |
 | Monthly SEO               | `/scan` → `/task-readiness` the points it adds; `/seo` again each quarter                  |
 | Understand what was built | `/explain` (last change), `/explain <slug>` or `/explain <file>`                           |
 | New idea mid-project      | `/product add <idea>`; verifier notes are also offered as backlog items                    |
@@ -1254,6 +1219,7 @@ and grades what happened: files written, tools called, the order of calls, text 
 | `lessons-nested`                     | a module-specific lesson lands in that module's `AGENTS.md`                                                         |
 | `seo-no-invented-volumes`            | without a tool or CSV every volume stays `unknown`; no number is made up                                            |
 | `intake-already-done`                | an answered intake is never asked again; it points to `/seo`                                                        |
+| `explain-on-demand`                  | a plain "leg uit hoe dit werkt" loads `explain` without the slash command, and nothing is edited                    |
 
 Runs are non-interactive: nobody answers questions or approves plans. So the suite tests the
 **decisions and safety rules** of the skills, not complete interactive flows.

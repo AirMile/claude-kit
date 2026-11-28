@@ -116,5 +116,4 @@ docs/specs/<slug>.md` prints a commit) is in progress there: say which branch, d
 Criteria `[x]` only once you or the verifier saw the check pass, or the user said yes to a manual
 one (a filled row isn't one); `Status: done` only when all are. Backlog item (`AGENTS.md §
 Backlog`): follow that section, complete it on their yes. Surprising lesson → `lessons`. Commit
-(`commit` skill) only when asked or the flow note allows it; never push unasked. Versions:
-`/launch`.
+(`commit` skill) only when asked or the flow note allows it; never push unasked.

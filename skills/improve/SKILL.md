@@ -104,15 +104,9 @@ Then set every inbox line this run acted on or declined to `- [x]` (`~/.agents/k
 
 ## Report
 
-```
-IMPROVE · <skill>
-changes   <n> (<classes>)
-lines     <file> <before> → <after>
-checks    budgets ✔ · validate ✔ · tests ✔
-evals     <before> → <after> (<n> cases, +<k> new)
-commit    <hash> <subject>
-next      new session to use it (claude.ai copy: push, then update by hand)
-```
+The changes with their class, the line count per file before → after, each check and the eval
+scores before → after (new cases named), the commit, and that it takes a new session to use it
+(the claude.ai copy: push, then update by hand).
 
 Observations that were not acted on: one line each with why (one-off, model behaviour, covered
 elsewhere).

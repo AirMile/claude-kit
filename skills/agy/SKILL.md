@@ -18,14 +18,12 @@ a name you cannot run as "no access" before checking `which agy`.
 
 ## With `mcp__kit__delegate` (the usual way)
 
-Call it with `provider: "gemini"` (or `family: "hydrogen"` / `"flash"` / `"pro"`), a `role` and a brief, like
-for GPT: it runs `agy` here, keeps its log out of this chat and returns the response, the
-changed files and a `thread` for a follow-up (also `provider: "gemini"`). A review by Gemini
-counts as another family's review for code Claude or GPT wrote, with `author` set to who wrote
-it; Gemini never reviews its own code (`author: "gemini"`). Unasked it only takes a review or
-plan GPT cannot (switched off or no room) while kit's Gemini switch is on, and the answer says
-so (a review sends the whole uncommitted diff); routing does not weigh its meters. A writing role asks the user first, as the GPT switch
-does not cover it. A brief over 200000 characters is refused.
+Call it with `provider: "gemini"` (or `family: "hydrogen"` / `"flash"` / `"pro"`), a `role` and
+a brief; a follow-up passes `thread`, also with `provider: "gemini"`. A review by Gemini counts
+as another family's review for code Claude or GPT wrote, with `author` set to who wrote it;
+Gemini never reviews its own code (`author: "gemini"`). A review sends the whole uncommitted
+diff to Google. A writing role asks the user first, as the GPT switch does not cover it. A
+brief over 200000 characters is refused.
 
 Headless `agy` ends the whole run with no answer at the first denied tool call (a shell command, or
 a file outside the workspace). The tool reads which one from agy's JSON, retries once in the same
@@ -59,7 +57,7 @@ models (Claude, GPT-OSS): use them only if the user asks for that exact model.
    - The prompt must be attached to the flag (`--print='...'`): `--print --mode plan` takes
      `--mode` as the prompt and prints nothing useful. Stdin is not read as the prompt.
    - `--mode plan` is read-only: opinions, reviews, research, plans. Writing (`--mode
-     accept-edits`) only when the user asked for an implementation. Never
+accept-edits`) only when the user asked for an implementation. Never
      `--dangerously-skip-permissions`.
    - Headless `agy` cannot ask for permission: a shell command or a file outside `--add-dir` is
      auto-denied and the run ends with no answer. Put what it must read in the brief itself, tell
@@ -67,6 +65,7 @@ models (Claude, GPT-OSS): use them only if the user asks for that exact model.
      flag for more folders). `--output-format json` lists the denial under `denied_actions`;
      resume with `--conversation ID` and tell it not to call that tool again.
    - Read `$TMP/agy.out`; read `$TMP/agy.err` only on a failure. A run takes minutes: wait, don't poll.
+
 3. Check after the run: `git status --short` before and after must match for a read-only run.
 
 ## Rules for every run

@@ -136,15 +136,8 @@ Context`, the GENERATED marker, `{{…}}` placeholders, `.project/` rules, Front
 
 ## Report
 
-```
-SETUP · <route>
-AGENTS.md     <created | updated | unchanged> (<n> lines) · CLAUDE.md <removed | none>
-docs/         <files created>
-migrated      <n backlog items, n lessons, worktrees kept/removed> (v1 only)
-git           <branches | trunk> · .worktreeinclude <files | —>
-context       deny <paths | —> · lsp <plugin to install | —>
-desktop       Settings → Claude Code: branch prefix (+ auto-archive after PR merge with Land: pr)
-next          /product (no product.md) · /task-readiness <item> (backlog ready)
-```
-
-Do not commit; offer `/commit`.
+The route; what happened to `AGENTS.md` (lines) and any `CLAUDE.md`; the `docs/` files created;
+what was migrated (v1); the git workflow and `.worktreeinclude`; denied paths and an LSP plugin
+to install; the desktop settings to set by hand (Settings → Claude Code: branch prefix, and
+auto-archive after PR merge with `Land: pr`); the next step (`/product` without product.md, else
+`/task-readiness <item>`). Do not commit; offer `/commit`.

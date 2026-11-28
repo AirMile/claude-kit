@@ -21,13 +21,9 @@ runs for real and a Claude route does not stand in for it).
 
 ## With `mcp__kit__delegate` (the usual way)
 
-Call it with a `role` (`search`, `research`, `build`, `build+`, `review`, `plan`) and a brief.
-The user asked for GPT → add `family` (the model they named: `sol`, `terra`, `luna`, `astra`;
-none → `sol`); without it only `review` and `plan` go to GPT. The same for a build through
-`mcp__kit__run_task`, which on Max refuses without `family`. A follow-up on the same run →
-`thread` from its answer. The tool runs Codex, keeps its log out of this chat and returns
-the final message and changed files. A Claude route in its answer → run it with the Agent tool
-as it says.
+Its description says how to call it. The user asked for GPT → add `family` (the model they
+named, none → `sol`); without it only `review` and `plan` go to GPT, and on Max
+`mcp__kit__run_task` refuses a build.
 
 ## Without the tool (Codex host, or an old kit)
 

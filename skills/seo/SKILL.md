@@ -12,7 +12,7 @@ and what goes on the backlog for `/task-readiness`. Rerun it any time (quarterly
 never repeats the intake, and it reads the measurements to see what to improve first.
 
 Order for a client: `/scan` (baseline) → `/intake` (once) → `/seo` → `/task-readiness` per page →
-`/audit` → `/launch` → `/scan` monthly. A new site: `/setup` and `/product` first, so the page
+`/audit` → go live → `/scan` monthly. A new site: `/setup` and `/product` first, so the page
 plan decides which pages and URLs get built.
 
 ## 0. Preconditions
@@ -65,7 +65,7 @@ the plan then ranks by intent and the client's priorities, and the report says s
 1. `docs/seo.md` (format below): replace `## Competitors`, `## Keywords` and `## Pages` entirely, leave
    `## Intake` and `## Measurements` as they are. Write it without asking: the plan is the file.
 2. Backlog (the place `AGENTS.md § Backlog` names): one item per new page (`<slug> · SEO page
-   for "<main term>"`) and per existing page that needs rework (`<slug> · rework for "<term>"`).
+for "<main term>"`) and per existing page that needs rework (`<slug> · rework for "<term>"`).
    An open item for that page exists → add `(seo: <term>)` to it instead. Never touch done items
    or items in progress. Show the changes, one confirmation (Apply (Recommended) / Adjust),
    write. No backlog or unreachable → list the items in the report.

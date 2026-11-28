@@ -1,7 +1,6 @@
 ---
 name: explain
-description: Explain code or a change at the user's level, with check questions. Use with /explain.
-disable-model-invocation: true
+description: Explain the user's own code or a recent change at their level, with check questions; never changes code. Use when the user asks how or why their code or a change works ("leg uit", "hoe werkt dit"), or with /explain.
 argument-hint: "[nothing = last change | path or symbol | feature slug]"
 ---
 

@@ -53,7 +53,7 @@ Once for the whole site:
 - **Raw HTML**: `curl` the home + one content page → the h1 text is in the served HTML.
 - **Crawl basics**: `robots.txt` reachable. Per page from the script: `robots` noindex (one
   page while the rest is indexable → finding; the whole site → one line "indexing off", which
-  `/launch` switches on), `jsonLdTypes` and `jsonLdErrors`. `docs/seo.md` exists → each
+  is switched on at go-live), `jsonLdTypes` and `jsonLdErrors`. `docs/seo.md` exists → each
   § Pages entry: its main term in title or `h1Text`, the page in the sitemap, its schema types.
 - **Dark mode / reduced motion** (only when the browser tool can emulate media): identical
   screenshots, or animations still running → finding.
@@ -62,7 +62,7 @@ Once for the whole site:
 
 | Severity   | Examples                                                                                                                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Blocker    | console errors, broken links, missing anchor targets, failed requests, critical axe violations, mobile overflow, noindex on one page of an indexable site                                                                                                     |
+| Blocker    | console errors, broken links, missing anchor targets, failed requests, critical axe violations, mobile overflow, noindex on one page of an indexable site                                                                             |
 | Should fix | missing title/description, missing alt, unlabeled inputs, serious axe violations, images > 300 KB, no og:image, no own 404, h1 missing from raw HTML, JSON-LD parse error, SEO page without its main term or missing from the sitemap |
 | Nice       | duplicate titles, h1 count ≠ 1, missing canonical, speed below 80, no robots.txt/JSON-LD, an SEO page without its schema types, dark mode/reduced motion ignored                                                                      |
 

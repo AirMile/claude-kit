@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Stage safely and write a conventional commit message, optionally push. Use with /commit, or when the user asks to commit; never on its own initiative.
+description: Stage safely and write a conventional commit message, optionally push or land finished work on a branch that goes live. Use with /commit, or when the user asks to commit, push or take finished work live; never on its own initiative.
 argument-hint: "[extra context | feature=<slug>]"
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/staging-check.js")
 ---
@@ -15,7 +15,8 @@ One Bash call: `git status --porcelain`, `git diff --stat`, `git diff --cached -
 `git rev-parse --git-path rebase-merge --git-path rebase-apply --git-path MERGE_HEAD --git-path
 CHERRY_PICK_HEAD`, then `ls` those paths (in a worktree `.git` is a file, so never `ls .git/…`).
 
-Stop with one line when: no changes · rebase/merge/cherry-pick in progress (say which, and how to
+Stop with one line when: no changes and nothing asked to push or land (a clean tree with
+commits to push → straight to § 6) · rebase/merge/cherry-pick in progress (say which, and how to
 continue or abort).
 
 Read the full diff only when the stat is under ~1500 changed lines; above that, work from the
@@ -68,16 +69,8 @@ Detect the repo's convention once: count the last 20 subjects (`git log --pretty
 matching `^[a-z]+(\([a-z0-9-]+\))?!?: `. 13+ → Conventional Commits. Otherwise mirror the
 dominant style you see (ticket prefix `ABC-123: `, `[TAG] `, or plain imperative).
 
-Conventional format:
+Conventional: `<type>(<scope>)!: <description>`, then a body that says why, not what.
 
-```
-<type>(<scope>)!: <description>
-
-<body: why, not what>
-```
-
-- Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert. A breaking
-  change → `!` and a `BREAKING CHANGE:` footer.
 - Scope: the module, or the slug in `feature=<slug>` mode.
 - Header ≤ 72 chars, lowercase start, imperative, no period, no emoji. English always.
 - Body unless the change is self-evident: why it exists, the alternative rejected and why, any
@@ -93,13 +86,6 @@ Conventional format:
 - No AskUserQuestion (non-interactive run) → any ask in this skill takes its (Recommended)
   option when the request said to commit, never pushes; else show the message and stop.
 
-```bash
-git commit -m "$(cat <<'EOF'
-<message>
-EOF
-)"
-```
-
 **Hook failure** → show the output; fix the cause and create a **new** commit (never amend after
 a failed commit). Skipping hooks (`--no-verify`) only when the user chooses it. Amend only when
 the user asks **and** the last commit is unpushed **and** it was made in this session.
@@ -110,6 +96,21 @@ the user asks **and** the last commit is unpushed **and** it was made in this se
 lands the finished work as the project chose: typing it is the ask a flow note's "push nothing"
 waits for. Otherwise never push unless the user asked for it
 in this request, or answers yes now.
+
+**Going live** (before any push below that puts commits on a default branch a host deploys:
+`vercel.json`, `.vercel/`, `netlify.toml`, `fly.toml`, `render.yaml`, or `AGENTS.md` says so):
+`git fetch`; `Test`, `Lint / typecheck` and `Build` from `AGENTS.md § Commands` green on the
+code that goes out; then scan what goes out (`origin/<default>..HEAD`, after the merge when
+there is one): new migration files the deploy does not run itself, env var names missing from
+`.env.example`, changed host or runtime config, a changed lockfile (new packages, major bumps;
+run `Security:`, where only packages this range added or bumped count). A red check → stop.
+Something must happen first → name it with how, and the rollback (the previous commit; Vercel:
+promote the previous deployment), and ask before pushing, also in `feature=<slug>` mode. Clean →
+no extra question; the report says it went live. After the push: the production URL from
+`AGENTS.md` answers 200 once the host deployed; a site's first go-live with `docs/seo.md` or an
+indexing switch → the switch is on, `robots.txt` allows, `sitemap.xml` answers 200.
+A version bump, changelog entry or tag only when the user asks: tag the merged
+`origin/<default>`, never the branch tip. Never publish to a registry without a separate OK.
 
 - **`feature=<slug>` mode** → `Land:` in `AGENTS.md § Git`, without asking. Missing → one
   AskUserQuestion (Merge into <default> + push / Push + PR), then write `- Land: <merge | pr>`
@@ -130,8 +131,7 @@ in this request, or answers yes now.
   steps above without `git branch -d`; remove no branch or worktree unasked (`.env` goes too).
 - **Feature branch, plain `/commit`**: Push + open PR / Push only / Not now (`Land: pr` →
   recommend the PR, `merge` → Push only).
-- **Default branch, plain `/commit`**: Not now / Push, no recommendation (the user decides). On a
-  host that deploys from it, say first that this goes live; suggest `/launch`.
+- **Default branch, plain `/commit`**: Not now / Push, no recommendation (the user decides).
 
 The push-guard hook blocks unconfirmed pushes; after the user confirms (or `Land:` lands it), run
 `KIT_PUSH_OK=1 git push` (PowerShell: `$env:KIT_PUSH_OK=1; git push`; add `--set-upstream
@@ -139,12 +139,5 @@ origin <branch>` on a first push).
 Rejected → sync with the default branch first; no remote → `merge` lands locally only (main
 checkout), `pr` stops; say so.
 
-## Report
-
-```
-COMMIT
-<hash> <subject>        (one line per commit)
-branch   <branch> · <ahead n of origin | no upstream>
-pushed   <yes | no> · <merged into <default> | PR <url> | —>
-left     <unstaged files, or —>
-```
+Report: one line per commit (`<hash> <subject>`), the branch and whether it was pushed, merged
+or has a PR, and every changed file left out.

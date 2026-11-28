@@ -78,17 +78,22 @@ It is the only list: no copy in the repo, no `docs/roadmap.md`.
 4. Show the changes as a list, one confirmation (Apply (Recommended) / Adjust), write. It names
    every item that gets removed or completed.
 
-## Critique
+## Critique and Brainstorm
 
-Stress-test product.md and the backlog through techniques (pre-mortem, assumption test, smaller
-version, ...) applied one at a time in dialogue, then turn the findings into edits via
-**Update**. Follow `references/critique.md`.
+A dialogue, one technique at a time; nothing is written until the user applies the result.
+Critique stress-tests product.md and the open items (pre-mortem, assumption test, smaller
+version, alternatives, audience, user journey; a game or story: core loop, theme, scale).
+Brainstorm looks for gaps around what exists (what if, analogy, reversal, role play, journey
+gaps, constraints); an idea that crosses a Non-goal is raised only as a labelled challenge to it.
 
-## Brainstorm
-
-Find new features through techniques (what if, reversal, role play, ...) applied one at a time
-in dialogue, then pick which land on the backlog via **Update**. Follow
-`references/brainstorm.md`.
+- Done and in-progress items are facts to work against, not assumptions to challenge.
+- Offer the 2-3 techniques that fit this product best, each with why. Then 4-6 questions
+  anchored in a line of product.md or a backlog item, plus 2-3 weaknesses or ideas you already
+  see. Push back on soft answers; technical doubt → context7 first.
+- After a technique: a short summary, then another technique or the finish (after two, returns
+  usually drop).
+- Finish: the findings or picked ideas become changes to product.md and the backlog through
+  **Update** steps 2-4; the user may also keep everything as is.
 
 ## Formats
 
@@ -130,13 +135,5 @@ in dialogue, then pick which land on the backlog via **Update**. Follow
 - Add items only after the user confirms; complete one only after the user confirms.
 ```
 
-## Report
-
-```
-PRODUCT · <new | update | critique | brainstorm>
-product.md  <created | updated | unchanged>
-backlog     <n open> in <place | not saved> · next: <first open item>
-next        /setup (no code yet) · /task-readiness <slug>
-```
-
-Offer `/commit`.
+Report: what happened to product.md, how many open items sit where (or that they were not
+saved), and the next step: `/setup` without code, else `/task-readiness <slug>`. Offer `/commit`.

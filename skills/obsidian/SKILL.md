@@ -106,12 +106,4 @@ ticked only on the user's yes.
 - Obsidian conventions: `[[wiki links]]` between notes, YAML frontmatter between `---`, never
   touch `.obsidian/`, `Images/` or `.base` files, and follow the vault's own instructions file.
 - A handoff note: `handoff-<date>-<slug>.md`. An explanation: a title the user would search for.
-- Report every path written.
-
-## Report
-
-```
-OBSIDIAN · <note | link | view | setup | manual | status>
-written     <paths>
-docs link   <ok | created | missing: reason>
-```
+- Report every path written, and the docs link's state (ok, created, or missing and why).
