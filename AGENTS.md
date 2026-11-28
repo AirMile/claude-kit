@@ -144,11 +144,11 @@ product and `§ Backlog`, `setup` for AGENTS/decisions, `task-readiness/referenc
   never the mod: for hooks, copy `.claude-plugin/{plugin.json,types}`, `hooks`, `skills`,
   `agents` to a scratch dir and validate there. `node hooks/fixtures-shellcheck.test.cjs`
   (shellcheck on `evals/*/fixture.sh`; skips when `shellcheck` isn't installed). The local CLI
-  install reads this folder directly, uncommitted work included: a new session or
-  `/reload-plugins` uses edits. A release (Codex, claude.ai) still bumps `version` in both
-  `plugin.json` files. The desktop app can load the claude.ai copy (marketplace
-  `claude-kit`, from GitHub) instead: after a push the user presses **Check for updates** there
-  (claude.ai › Add › Manage marketplaces) and starts a new session.
+  install reads this folder directly, uncommitted work included: a new session uses edits. A
+  release (Codex, claude.ai) still bumps `version` in both `plugin.json` files. The desktop app
+  can load the claude.ai copy (marketplace `claude-kit`, from GitHub) instead; updating it is
+  manual: after a push the user presses **Check for updates** in the plugins section of
+  claude.ai (Add › Manage marketplaces) and starts a new session.
 
 ## Evals
 

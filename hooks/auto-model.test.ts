@@ -172,22 +172,30 @@ test("with the profile off the menu locks an effort, and Default unlocks it", as
   expect(await runText(ui)).toBe("Haiku 5.5");
 });
 
-test("an effort picked on a profile turns it off; the profile row picks one again", async ($, on) => {
+test("the effort row shows only with the profile off, and a picked effort is kept", async ($, on) => {
   const w = world(on, { model: "claude-haiku-5-5", label: QUESTION, drawn: true });
   const ui = await band($, on);
+  const row = () => ui.find({ key: "kit-row-Effort" });
   const note = { type: "Text", text: "Picking an effort turns the profile off" };
   expect(await marked(ui, "kit-mode-balanced")).toBe(true);
-  expect(await ui.find(note)).toBeDefined();
-  await ui.press({ key: "kit-effort-high" });
-  expect(w.store.mode).toBe("off");
-  expect(w.store.effortLock).toBe("high");
-  expect((await ui.find({ key: "kit-profile" }))?.text).toBe("○");
-  expect(await marked(ui, "kit-mode-off")).toBe(true);
+  expect(await row()).toBeFalsy();
+  expect(await ui.find({ key: "kit-effort-high" })).toBeFalsy();
   expect(await ui.find(note)).toBeFalsy();
+  await ui.press({ key: "kit-profile" });
+  await ui.press({ key: "kit-mode-off" });
+  expect(w.store.mode).toBe("off");
+  expect(await row()).toBeDefined();
+  // A pinned menu stays open on Off, so an effort can be picked right away.
+  expect(await shownAs(ui, "kit-menu-profile")).toBe("flex");
+  await ui.press({ key: "kit-effort-high" });
+  expect(w.store.effortLock).toBe("high");
+  expect(await shownAs(ui, "kit-menu-profile")).toBe("none");
   await ui.press({ key: "kit-mode-quality" });
   expect(w.store.mode).toBe("quality");
   expect((await ui.find({ key: "kit-profile" }))?.text).toBe("●");
-  expect(await marked(ui, "kit-mode-quality")).toBe(true);
+  expect(await row()).toBeFalsy();
+  await ui.press({ key: "kit-mode-off" });
+  expect(await marked(ui, "kit-effort-high")).toBe(true);
 });
 
 test("a thin reply keeps the effort of the work it continues", async ($, on) => {
@@ -231,6 +239,15 @@ test("clear behind the band's context figure clears just after the press", async
   await ui.press({ key: "kit-clear" });
   await settle();
   expect(w.cleared).toEqual(["clear"]);
+});
+
+test("the context menu names itself left of Compact and Clear", async ($, on) => {
+  world(on, { model: "claude-haiku-5-5", label: QUESTION, drawn: true });
+  const ui = await band($, on);
+  const text = (await ui.find({ key: "kit-row-Context" }))?.text ?? "";
+  expect(text.indexOf("Context")).toBe(0);
+  expect(text).toContain("Compact");
+  expect(text).toContain("Clear");
 });
 
 test("the band offers no Git button, skills menu or dashboard", async ($, on) => {

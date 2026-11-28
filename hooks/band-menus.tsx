@@ -11,9 +11,9 @@ import {
 } from "./model-policy";
 import { reset, setEffortLock } from "./model-switch";
 
-// The band's own menus (kit-band.tsx draws and opens them). Profile: a row of profiles and a
-// row of efforts under their names, the active one of each marked. A fixed effort only holds
-// with the profile off, so picking one turns it off. Context: Compact and Clear, then its name.
+// The band's own menus (kit-band.tsx draws and opens them), each line a name on the left and
+// its buttons after it. Profile: a row of profiles, the active one marked; with the profile
+// off also a row of efforts, since a fixed effort only holds there. Context: Compact and Clear.
 
 export type Menu = "usage" | "profile" | "ctx";
 
@@ -50,11 +50,35 @@ function soon($: EngineInterface, work: () => Promise<unknown>) {
   });
 }
 
-// A fixed effort holds only with the profile off (auto-model.ts), so a pick turns it off.
-async function pickEffort($: EngineInterface, mode: Mode, level?: Effort) {
+async function pickEffort($: EngineInterface, level?: Effort) {
   await setEffortLock($, level);
-  if (mode !== "off") await setMode($, "off");
   $.ui.invalidate("ui.render");
+}
+
+// Two cells high: a desktop's native button is taller than a text line, so one-cell rows let
+// the buttons of neighbouring rows touch.
+function menuRow(ui: MenuState["ui"], name: string, buttons: unknown[]) {
+  const { Box, Text } = ui;
+  return (
+    <Box key={`kit-row-${name}`} gap={2} minHeight={2} alignItems="center">
+      <Box width={NAME_WIDTH} flexShrink={0}>
+        <Text dimColor>{name}</Text>
+      </Box>
+      <Box gap={1} rowGap={1} flexWrap="wrap">
+        {buttons as never}
+      </Box>
+    </Box>
+  );
+}
+
+// The room between a menu's rows and the band's border, the same for both menus.
+function menuBody(ui: MenuState["ui"], rows: unknown[]) {
+  const { Box } = ui;
+  return (
+    <Box flexDirection="column" paddingX={1}>
+      {rows as never}
+    </Box>
+  );
 }
 
 // `mode` is the profile, `effort` what main requests run at (undefined: the session's own).
@@ -62,71 +86,49 @@ export function profileMenu(
   $: EngineInterface,
   s: MenuState & { mode: Mode; effort: Effort | undefined },
 ) {
-  const { Box, Button, Text } = s.ui;
+  const { Button } = s.ui;
   const choice = (
     key: string,
     label: string,
     active: boolean,
     pick: () => Promise<void>,
+    stays = false, // a pinned menu stays open: there is more to pick in it
   ) => (
     <Button
       key={key}
       label={label}
       variant={active ? "primary" : "secondary"}
       onPress={() => {
-        s.done();
+        if (!stays) s.done();
         return pick();
       }}
     />
   );
-  // Two cells high: a desktop's native button is taller than a text line, so one-cell rows
-  // let the buttons of neighbouring rows touch.
-  const row = (name: string, choices: unknown[]) => (
-    <Box key={`kit-row-${name}`} gap={1} minHeight={2} alignItems="center">
-      <Box width={NAME_WIDTH} flexShrink={0}>
-        <Text dimColor>{name}</Text>
-      </Box>
-      <Box gap={1} rowGap={1} flexWrap="wrap">
-        {choices as never}
-      </Box>
-    </Box>
+  const profiles = MODES.map((m) =>
+    choice(
+      `kit-mode-${m}`,
+      `${PROFILE_MARK[m]} ${profileName(m)}`,
+      m === s.mode,
+      () => setMode($, m),
+      m === "off",
+    ),
   );
-  return (
-    <Box flexDirection="column">
-      {row(
-        "Profile",
-        MODES.map((m) =>
-          choice(
-            `kit-mode-${m}`,
-            `${PROFILE_MARK[m]} ${profileName(m)}`,
-            m === s.mode,
-            () => setMode($, m),
-          ),
-        ),
-      )}
-      {row(
-        "Effort",
-        LEVELS.map((level) =>
-          choice(
-            `kit-effort-${level ?? "default"}`,
-            level ? `${effortLabel(level)} ${EFFORT_NAME[level]}` : "Default",
-            level === s.effort,
-            () => pickEffort($, s.mode, level),
-          ),
-        ),
-      )}
-      {s.mode === "off" ? null : (
-        <Box gap={1}>
-          <Box width={NAME_WIDTH} flexShrink={0} />
-          <Text dimColor>Picking an effort turns the profile off</Text>
-        </Box>
-      )}
-    </Box>
+  const efforts = LEVELS.map((level) =>
+    choice(
+      `kit-effort-${level ?? "default"}`,
+      level ? `${effortLabel(level)} ${EFFORT_NAME[level]}` : "Default",
+      level === s.effort,
+      () => pickEffort($, level),
+    ),
   );
+  return menuBody(s.ui, [
+    menuRow(s.ui, "Profile", profiles),
+    s.mode === "off" ? menuRow(s.ui, "Effort", efforts) : null,
+  ]);
 }
 
 export function contextMenu($: EngineInterface, s: MenuState) {
-  const { Box, Button, Text } = s.ui;
+  const { Button } = s.ui;
   const action = (kind: "compact" | "clear", label: string) => (
     <Button
       key={`kit-${kind}`}
@@ -137,14 +139,10 @@ export function contextMenu($: EngineInterface, s: MenuState) {
       }}
     />
   );
-  return (
-    <Box gap={1}>
-      <Box gap={1} flexWrap="wrap">
-        {[action("compact", "⇲ Compact"), action("clear", "⌫ Clear")]}
-      </Box>
-      <Box flexShrink={0}>
-        <Text dimColor>Context</Text>
-      </Box>
-    </Box>
-  );
+  return menuBody(s.ui, [
+    menuRow(s.ui, "Context", [
+      action("compact", "⇲ Compact"),
+      action("clear", "⌫ Clear"),
+    ]),
+  ]);
 }

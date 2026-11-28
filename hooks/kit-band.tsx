@@ -39,12 +39,12 @@ import { type Effort, displayName, effortLabel } from "./model-policy";
 // plans, whose table holds the GPT and Gemini switches; register.tsx measures after each turn).
 // Right, in this order: the effort main requests run at, the model and the profile's mark
 // (◔ ◑ ● for Lean, Balanced, Quality from auto-model.ts, ○ dim for off), together opening the
-// profile menu with the profiles and efforts; the limit hold (limit-guard.ts), a switch a press
-// cycles: off, Limit (pause at the plan limit, the cache warm while work is open) or Warm (also
-// warm while idle, keep-warm.ts), with the pings so far; and rightmost the context figure,
-// opening Compact and Clear, run just after the press. The plan-limit pause with Resume now
-// (limit-guard.ts) follows on its own line. It yields to a survey. /band draws it again; /warm
-// toggles the hold's keep warm.
+// profile menu with the profiles and, with the profile off, the efforts; the limit hold
+// (limit-guard.ts), a switch a press cycles: off, Limit (pause at the plan limit, the cache warm
+// while work is open) or Warm (also warm while idle, keep-warm.ts), with the pings so far; and
+// rightmost the context figure, opening Compact and Clear, run just after the press. The
+// plan-limit pause with Resume now (limit-guard.ts) follows on its own line. It yields to a
+// survey. /band draws it again; /warm toggles the hold's keep warm.
 
 export const bandCommand: CommandSpec = {
   name: "band",
@@ -161,7 +161,12 @@ export function kitBand(on: On) {
             paddingX={1}
           >
             {body}
-            {open ? close : null}
+            {open ? (
+              // As high as the menu's first line (band-menus.tsx), so the × sits level with it.
+              <Box minHeight={m === "usage" ? 1 : 2} alignItems="center">
+                {close}
+              </Box>
+            ) : null}
           </Box>
         </Box>
       );

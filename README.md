@@ -78,7 +78,7 @@ The plugin is read straight from the clone, uncommitted edits included (see
 [Update](#update--uninstall)); `/commit` pushes them to GitHub.
 
 Check with `claude plugin details kit`: it should list 18 skills, 1 agent and 2 hooks. Skills
-are available in **new** sessions; in a running session use `/reload-plugins`.
+are available in **new** sessions.
 
 Skills are namespaced as `/kit:<skill>` (e.g. `/kit:task-readiness`). The bare name (`/task-readiness`) also works as
 long as no other skill or command uses it.
@@ -108,13 +108,13 @@ On Windows, copy the file instead (symlinks need admin rights there).
 
 ### Update / uninstall
 
-- A local-folder install reads this repo directly: start a new session or run `/reload-plugins`
-  to use edits. A release for the copies (Codex, claude.ai) bumps `version` in both
+- A local-folder install reads this repo directly: start a new session to use edits. A release for the copies (Codex, claude.ai) bumps `version` in both
   `plugin.json` files. A GitHub install updates with `claude plugin marketplace update airmile
   && claude plugin update kit@airmile`.
 - The desktop app can load its own copy from the claude.ai marketplace `claude-kit` (synced from
-  GitHub) instead. After a push, press **Check for updates** there (claude.ai › Add › Manage
-  marketplaces; "Sync automatically" has lagged behind) and start a new session.
+  GitHub) instead. Updating it is manual: after a push, open the plugins section of claude.ai,
+  press **Check for updates** (Add › Manage marketplaces; "Sync automatically" has lagged
+  behind) and start a new session.
 - Try edits without installing: `claude --plugin-dir ~/Projects/claude-kit`.
 - Remove: `claude plugin marketplace remove airmile` (also uninstalls the plugin).
 
@@ -575,7 +575,7 @@ appear in Claude's skill list, so it costs no context).
    and replacing beat adding; net growth needs a one-sentence reason; budgets still hold.
 4. **Check**: budgets, `claude plugin validate`, the push-guard test when hooks changed, a real
    run of a touched script.
-5. **Commit** in the kit repo as `fix(<skill>)` or `refactor(<skill>)`; to use it, start a new session or run `/reload-plugins`.
+5. **Commit** in the kit repo as `fix(<skill>)` or `refactor(<skill>)`; to use it, see [Update](#update--uninstall).
 
 Together with the Skill Feedback rule in your global instructions this is the loop: friction
 is noticed during a run → raised after the report and saved in `~/.agents/kit/feedback.md` →
@@ -866,13 +866,13 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   rightmost the context figure. The profile mark and the context figure each open a menu in
   its own block above the band (hover to peek, press to keep it open):
   - **Profile menu**, on the model or the mark (`◔` `◑` `●` Lean, Balanced, Quality, `○`
-    dim off): a row of profiles and a row of efforts, the active ones marked. Beside the
-    mark the model and, as a filling block, the effort kit set for the last prompt, which can
-    differ from the session setting in the app's model picker.
-  - **Effort** in that menu: `Default` (the session's own), then low to max. A fixed effort
-    only holds with the profile off, so picking one turns the profile off (you then pick the
-    model in the app's picker); it holds over new chats and restarts. The engine lowers a
-    level the model lacks.
+    dim off): a row of profiles, the active one marked. Beside the mark the model and, as a
+    filling block, the effort kit set for the last prompt, which can differ from the session
+    setting in the app's model picker.
+  - **Effort** in that menu, shown only with the profile off: `Default` (the session's own),
+    then low to max, the active one marked. A fixed effort only holds there (you then pick
+    the model in the app's picker); it is kept for the next time the profile is off, over new
+    chats and restarts. The engine lowers a level the model lacks.
   - **Context menu**: **Compact** and **Clear**, run at once or when the running turn ends.
   - **Limit**, a switch a press cycles: `⏸ Off` (no pause, no pings; the default) →
     `⏸♨ Warm` (keep the cache warm while idle; `♨×3` after it counts the pings) → `⏸ Limit`
@@ -1220,8 +1220,8 @@ in the project stops Claude Code from reading `AGENTS.md` at all; run `/setup` (
 Run `/memory` or `/context` and look for the file under memory files. Nested files only load
 after Claude reads a file in that directory.
 
-**`/task-readiness` isn't found.** Run `claude plugin details kit`; in an open session run
-`/reload-plugins`. If another skill uses the bare name, use `/kit:task-readiness`.
+**`/task-readiness` isn't found.** Run `claude plugin details kit`, then start a new
+session. If another skill uses the bare name, use `/kit:task-readiness`.
 
 **A push was denied.** That's the push-guard in bypass mode. Say "yes, push" in chat; Claude
 re-runs it with `KIT_PUSH_OK=1`.

@@ -111,7 +111,7 @@ lines     <file> <before> → <after>
 checks    budgets ✔ · validate ✔ · tests ✔
 evals     <before> → <after> (<n> cases, +<k> new)
 commit    <hash> <subject>
-next      /reload-plugins to use it in this session
+next      new session to use it (claude.ai copy: push, then update by hand)
 ```
 
 Observations that were not acted on: one line each with why (one-off, model behaviour, covered
