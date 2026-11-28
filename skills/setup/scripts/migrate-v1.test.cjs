@@ -124,3 +124,152 @@ test("learnings about the v1 tooling itself are left out", () => {
   assert.doesNotMatch(out, /Dotted\./);
   assert.match(out, /2 about v1 tooling/);
 });
+
+function run(files, links = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "kit-migrate-v1-"));
+  try {
+    fs.mkdirSync(path.join(root, ".project"));
+    for (const [name, content] of Object.entries(files)) {
+      const file = path.join(root, name);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(
+        file,
+        typeof content === "string" ? content : JSON.stringify(content),
+      );
+    }
+    for (const [name, target] of Object.entries(links)) {
+      try {
+        fs.symlinkSync(target, path.join(root, name));
+      } catch (err) {
+        // Windows without Developer Mode cannot create links: nothing to test there.
+        if (err.code === "EPERM") return null;
+        throw err;
+      }
+    }
+    const { spawnSync } = require("child_process");
+    return spawnSync(process.execPath, [SCRIPT, root], { encoding: "utf8" });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("an open item keeps its whole description, phase, dependencies and risk", () => {
+  const out = report({
+    ".project/backlog.json": {
+      features: [
+        {
+          name: "prefill",
+          status: "TODO",
+          phase: "P3",
+          description:
+            "Een CTA vult stap 1 in via ?type=… (bijv. vanaf een dienst). Geen persoonsgegevens in de URL.",
+          dependencies: ["funnel", "cta"],
+          risk: 1,
+        },
+        { name: "long", status: "TODO", description: "x".repeat(3000) },
+        { name: "free", status: "TODO", description: "Free.", risk: 0 },
+        {
+          name: "one",
+          status: "TODO",
+          description: "One.",
+          dependencies: "funnel",
+        },
+        null,
+      ],
+    },
+  });
+  const backlog = section(out, "Backlog");
+  assert.match(
+    backlog,
+    /vanaf een dienst\)\. Geen persoonsgegevens in de URL\./,
+  );
+  assert.match(
+    backlog,
+    /^- prefill · .* \(phase P3 · after funnel, cta · risk 1\)$/m,
+  );
+  assert.match(
+    backlog,
+    /^- long · x{2000}… \(cut: \.project\/backlog\.json\)$/m,
+  );
+  assert.match(backlog, /^- free · Free\. \(risk 0\)$/m);
+  assert.match(backlog, /^- one · One\. \(after funnel\)$/m);
+});
+
+test("a file that cannot be parsed stops the report", () => {
+  for (const name of ["backlog.json", "project-context.json"]) {
+    const res = run({ [`.project/${name}`]: "{ broken" });
+    assert.strictEqual(res.status, 2, res.stdout);
+    assert.match(
+      res.stderr,
+      new RegExp(`\\.project/${name.replace(".", "\\.")}`),
+    );
+    assert.strictEqual(res.stdout, "");
+  }
+});
+
+test("every link to CLAUDE.md is named, so none is left dangling", (t) => {
+  const res = run(
+    { "CLAUDE.md": "# Rules\n", "README.md": "x" },
+    {
+      "AGENTS.md": "CLAUDE.md",
+      "CODEX.md": "CLAUDE.md",
+      ".cursorrules": "./CLAUDE.md",
+      "OTHER.md": "README.md",
+    },
+  );
+  if (!res) return t.skip("no symlinks here");
+  assert.strictEqual(res.status, 0, res.stderr);
+  const claude = section(res.stdout, "CLAUDE.md");
+  assert.match(claude, /^AGENTS\.md is a symlink → CLAUDE\.md/m);
+  assert.match(claude, /^also links to it: \.cursorrules, CODEX\.md /m);
+  assert.doesNotMatch(claude, /OTHER\.md/);
+  assert.doesNotMatch(
+    section(report({ "CLAUDE.md": "# R\n" }), "CLAUDE.md"),
+    /links to it/,
+  );
+});
+
+test("what the report does not read in .project/ is named", () => {
+  const out = report({
+    ".project/backlog.json": {
+      features: [],
+      notes: "Decided.",
+      schemaVersion: 1,
+    },
+    ".project/project.json": { stack: "next" },
+    ".project/previews/a.html": "<p>",
+    ".project/project-context.json": {
+      learnings: [],
+      context: { routing: "x" },
+      architecture: {},
+    },
+  });
+  assert.match(
+    section(out, "Not in this report"),
+    /^\.project\/: previews\/, project\.json · backlog\.json: notes · project-context\.json: architecture, context$/m,
+  );
+  assert.doesNotMatch(report({}), /Not in this report/);
+});
+
+test("another shape than v1 wrote, or a broken link, stops the report too", (t) => {
+  const shapes = {
+    "backlog.json": ["null", "[]", '{"features":{"a":1}}'],
+    "project-context.json": ['"text"', '{"learnings":"none"}'],
+  };
+  for (const [name, bodies] of Object.entries(shapes))
+    for (const body of bodies) {
+      const res = run({ [`.project/${name}`]: body });
+      assert.strictEqual(res.status, 2, `${name} ${body}: ${res.stdout}`);
+      assert.strictEqual(res.stdout, "");
+    }
+  const ok = run({
+    ".project/project-context.json": {
+      learnings: [{ type: "pitfall", summary: "Kept.", paths: "src/a.ts" }, 7],
+    },
+  });
+  assert.strictEqual(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /Kept\./);
+  const gone = run({}, { ".project/backlog.json": "nowhere.json" });
+  if (!gone) return t.skip("no symlinks here");
+  assert.strictEqual(gone.status, 2, gone.stdout);
+});

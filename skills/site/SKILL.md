@@ -15,9 +15,10 @@ instead of taking text from a frame. These are guidelines: the user may go anoth
 - Not a kit project (no `AGENTS.md`) → stop: `/setup` first.
 - The page: the argument after `page`, or the page the request names. None → propose the first
   page in `docs/seo.md § Pages` without a file in `docs/pages/`, else ask which page.
-- Research and the page plan for a whole site are `/intake` and `/seo` for now. No `docs/seo.md`,
-  or this page is not under its `## Pages` → say so and offer `/seo` (the user starts it; a
-  page with search value gets its term and questions there). Declined → go on without a main term.
+- Research and the page plan for a whole site are `/intake` and `/seo` for now. A page without
+  a file yet: no `docs/seo.md` → say so and offer `/intake`, then `/seo`; a plan that lacks
+  this page → offer `/seo` (the user starts them; a page with search value gets its term and
+  questions there). Declined → go on without a main term.
 - The file exists → go on from its `Status`: `brief` → step 3 · `text` → step 4 · `approved` →
   say so; a requested change that alters the meaning sets it back to `text` · `live` → the text
   is where `Live in:` says: change it there, and note a change in meaning under `Approved:`.

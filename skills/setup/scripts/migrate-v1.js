@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Read a claude-config v1 `.project/` folder and print migration material as markdown:
- * open backlog items (from backlog.json), the product source, the project conventions, and
- * the strongest learnings grouped by the directory they belong to. Read-only: it writes
- * nothing. The setup skill decides what to keep.
+ * open backlog items in full (from backlog.json), the product source, the project conventions,
+ * the strongest learnings grouped by the directory they belong to, every link to CLAUDE.md
+ * and what in `.project/` it did not read. Read-only: it writes nothing. The setup skill
+ * decides what to keep. Exit 1 = no `.project/`, 2 = a JSON file there cannot be parsed.
  *
  * Usage: node migrate-v1.js [projectDir]
  */
@@ -17,13 +18,34 @@ const MAX_LEARNINGS = 60;
 const root = path.resolve(process.argv[2] || ".");
 const dir = path.join(root, ".project");
 
-function readJson(file) {
+// A missing file is an empty source; one that does not parse would read as "nothing to
+// migrate", so it stops the report instead.
+// The same goes for a broken link or another shape than v1 wrote (`list` names the array).
+function readJson(file, list) {
+  const full = path.join(dir, file);
+  if (!fs.lstatSync(full, { throwIfNoEntry: false })) return null;
+  const stop = (why) => {
+    console.error(`Cannot read .project/${file}: ${why}`);
+    process.exit(2);
+  };
+  let data;
   try {
-    return JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
-  } catch {
-    return null;
+    data = JSON.parse(fs.readFileSync(full, "utf8"));
+  } catch (err) {
+    stop(err.message);
   }
+  const isObject = data && typeof data === "object" && !Array.isArray(data);
+  if (!isObject) stop("not a JSON object");
+  if (data[list] != null && !Array.isArray(data[list]))
+    stop(`"${list}" is not a list`);
+  // An entry that is not an object carries nothing to migrate.
+  if (data[list])
+    data[list] = data[list].filter((item) => item && typeof item === "object");
+  return data;
 }
+
+// Long enough for a whole v1 description; the backlog item is written from this line.
+const MAX_DESCRIPTION = 2000;
 
 function oneLine(text, max = 110) {
   const s = String(text || "")
@@ -35,7 +57,7 @@ function oneLine(text, max = 110) {
 
 // Directory a learning belongs to: the deepest directory shared by all its paths.
 function ownerDir(paths) {
-  if (!paths || !paths.length) return ".";
+  if (!Array.isArray(paths) || !paths.length) return ".";
   const parts = paths.map((p) =>
     path.dirname(path.posix.normalize(String(p))).split("/"),
   );
@@ -57,7 +79,7 @@ if (!fs.existsSync(dir)) {
 const out = [];
 
 // Backlog
-const backlog = readJson("backlog.json");
+const backlog = readJson("backlog.json", "features");
 const features = backlog?.features || [];
 const done = features.filter(
   (f) => ["DONE", "shipped"].includes(f.status) || f.shipped,
@@ -71,8 +93,22 @@ const open = features.filter(
 const names = (list) => list.map((f) => f.name).join(", ") || "none";
 out.push("## Backlog (from backlog.json, board order)", "");
 for (const f of open) {
-  const note = f.status === "DOING" ? " (was in progress in v1)" : "";
-  out.push(`- ${f.name} · ${oneLine(f.description)}${note}`);
+  const text = String(f.description || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const cut = text.length > MAX_DESCRIPTION;
+  const after = [].concat(f.dependencies ?? []);
+  const meta = [
+    f.status === "DOING" && "was in progress in v1",
+    f.phase && `phase ${f.phase}`,
+    after.length && `after ${after.join(", ")}`,
+    f.risk != null && `risk ${f.risk}`,
+    cut && "cut: .project/backlog.json",
+  ].filter(Boolean);
+  const shown = cut ? `${text.slice(0, MAX_DESCRIPTION)}…` : text;
+  out.push(
+    `- ${f.name} · ${shown}${meta.length ? ` (${meta.join(" · ")})` : ""}`,
+  );
 }
 if (!open.length) out.push("(no open items)");
 out.push(
@@ -113,7 +149,7 @@ out.push("## Conventions (.project/conventions.md)", "");
 out.push(conventions || "none", "");
 
 // Learnings
-const ctx = readJson("project-context.json");
+const ctx = readJson("project-context.json", "learnings");
 const learnings = ctx?.learnings || [];
 const product = learnings.filter(
   (l) => ownerDir(l.paths).split("/")[0] !== ".project",
@@ -142,7 +178,9 @@ if (product.length < learnings.length)
 if (left.length) out.push(`${left.join(" · ")}.`, "");
 for (const d of Object.keys(groups).sort()) {
   const gone = d !== "." && !fs.existsSync(path.join(root, d));
-  const note = gone ? " (dir no longer exists: place where that code lives now)" : "";
+  const note = gone
+    ? " (dir no longer exists: place where that code lives now)"
+    : "";
   out.push(`### ${d === "." ? "AGENTS.md (root)" : `${d}/AGENTS.md`}${note}`);
   for (const l of groups[d])
     out.push(`- [${l.type || "note"}] ${oneLine(l.summary, 220)}`);
@@ -170,5 +208,59 @@ if (fs.existsSync(agentsMd) && fs.lstatSync(agentsMd).isSymbolicLink()) {
     `AGENTS.md is a symlink → ${fs.readlinkSync(agentsMd)} (replace with a real file)`,
   );
 }
+// Other names for the same file (CODEX.md, GEMINI.md, .cursorrules; AGENTS.md has its own
+// line above): deleting CLAUDE.md would leave each pointing at nothing.
+if (fs.existsSync(claudeMd)) {
+  const target = fs.realpathSync(claudeMd);
+  const links = fs
+    .readdirSync(root)
+    .filter((name) => {
+      const file = path.join(root, name);
+      if (
+        ["CLAUDE.md", "AGENTS.md"].includes(name) ||
+        !fs.lstatSync(file).isSymbolicLink()
+      )
+        return false;
+      try {
+        return fs.realpathSync(file) === target;
+      } catch {
+        return false;
+      }
+    })
+    .sort();
+  if (links.length)
+    out.push(
+      `also links to it: ${links.join(", ")} (point each at AGENTS.md before CLAUDE.md goes)`,
+    );
+}
+
+// What stays behind only in .project/ (usually gitignored), so the user knows before deleting.
+const READ = [
+  "backlog.json",
+  "conventions.md",
+  "project-context.json",
+  "project-seed.md",
+];
+const isDir = (name) =>
+  fs.statSync(path.join(dir, name), { throwIfNoEntry: false })?.isDirectory();
+const unread = fs
+  .readdirSync(dir)
+  .filter((name) => !READ.includes(name))
+  .filter((name) => !isDir(name) || fs.readdirSync(path.join(dir, name)).length)
+  .map((name) => (isDir(name) ? `${name}/` : name))
+  .sort();
+// Keys beside the list each file was read for (v1 kept plan notes and decisions there).
+const otherKeys = (data, list) =>
+  Object.keys(data || {})
+    .filter((key) => ![list, "schemaVersion"].includes(key))
+    .sort();
+const backlogKeys = otherKeys(backlog, "features");
+const contextKeys = otherKeys(ctx, "learnings");
+const rest = [
+  unread.length && `.project/: ${unread.join(", ")}`,
+  backlogKeys.length && `backlog.json: ${backlogKeys.join(", ")}`,
+  contextKeys.length && `project-context.json: ${contextKeys.join(", ")}`,
+].filter(Boolean);
+if (rest.length) out.push("", "## Not in this report", "", rest.join(" · "));
 
 console.log(out.join("\n"));

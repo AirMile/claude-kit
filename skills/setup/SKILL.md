@@ -15,10 +15,11 @@ from a worktree session (it writes files every worktree needs).
 ## 0. Detect the situation
 
 Check, in one Bash call: `pwd`, `git rev-parse --is-inside-work-tree`, `AGENTS.md`, `CLAUDE.md`,
-`.claude/CLAUDE.md`, `CLAUDE.local.md` (and symlinks; the three Claude files also in every
-parent directory, `~/.claude/CLAUDE.md` excluded), `docs/product.md`, `docs/roadmap.md`,
-`docs/decisions.md` (a `migrating` or `migrated from v1` line?), `.project/`, `git worktree list`,
-any source files / package manifest, `.gitignore`, and which subfolders hold a `.git` or a manifest.
+`.claude/CLAUDE.md`, `CLAUDE.local.md` (symlinks, root files linking to them such as `CODEX.md`,
+their `git status`; the three Claude files also in every parent directory, `~/.claude/CLAUDE.md`
+excluded), `docs/product.md`, `docs/roadmap.md`, `docs/decisions.md` (a `migrating` or `migrated
+from v1` line?), `.project/`, `git worktree list`, any source files / package manifest,
+`.gitignore`, and which subfolders hold a `.git` or a manifest.
 
 | Situation                                                                        | Route                |
 | -------------------------------------------------------------------------------- | -------------------- |
@@ -32,8 +33,7 @@ any source files / package manifest, `.gitignore`, and which subfolders hold a `
 
 1. Ask the project name (open question; the arg as idea hints a name). Path: `<cwd>/<kebab-name>`;
    cwd is `$HOME` or a chat folder (the desktop app's throwaway one, no project) →
-   `~/Projects/<kebab-name>`, naming that path in the question (no `~/Projects` → ask where).
-   Taken and not empty → ask another name.
+   `~/Projects/<kebab-name>`, named in the question (no `~/Projects` → ask where). Taken and not empty → ask another.
 2. `mkdir -p` it and `git init` there.
 3. Move the session: `mcp__ccd_directory__change_directory` (desktop) moves it when this turn
    ends → tell the user to send `/setup` (plus the idea) there. Tool missing (CLI) → print
@@ -65,16 +65,19 @@ Written → continue here with **A** (don't stop at its report).
    `Build`, `Security` and `Quality` lines are what the project evidently has; they fill
    `## Commands` and nothing is added that the output doesn't show. Existing lines stay; only
    missing keys are filled (a `Lint` or `Typecheck` line counts as `Lint / typecheck`). Several `##` blocks (a monorepo) → one line per key per folder.
-2. Write `AGENTS.md` (≤ 100 lines) from `${CLAUDE_SKILL_DIR}/references/agents-template.md`,
-   filling only what you verified. Unknown → omit the line, never a placeholder. A symlinked
-   `AGENTS.md` → never write through it: get 3's yes first.
+2. Write `AGENTS.md` (aim for ≤ 100 lines) from `${CLAUDE_SKILL_DIR}/references/agents-template.md`,
+   filling only what you verified. Unknown → omit the line, never a placeholder. Hand-written
+   content there stays as written: add only the sections it lacks. A symlinked `AGENTS.md` →
+   never write through it: get 3's yes first.
 3. **No `CLAUDE.md`**: Claude Code reads `AGENTS.md` (root and nested) natively only when no
    `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists here or in a parent directory.
-   In the project: show what moves into `AGENTS.md` and what is dropped, then one
-   AskUserQuestion: Move and delete (Recommended) / Keep. Delete only on that yes (C's preview
-   counts for the files it names); `CLAUDE.local.md` is usually untracked, so gone for good. Kept, or no answer → the
-   files stay and the report says `AGENTS.md` won't load. In a parent directory → report its
-   path, never edit it. A symlink between the two → one real `AGENTS.md`.
+   In the project: show what moves into `AGENTS.md`, what is dropped and any uncommitted change
+   in a file that goes, then one AskUserQuestion: Move and delete (Recommended) / Keep. Delete
+   only on that yes (C's preview counts for the files it names); `CLAUDE.local.md` is usually
+   untracked, so gone for good. Kept, or no answer → the files stay and the report says
+   `AGENTS.md` won't load. In a parent directory → report its path, never edit it. A symlink
+   between the two → one real `AGENTS.md` with the content as it is now; other links to a file
+   that goes (`CODEX.md`, `GEMINI.md`, `.cursorrules`) → point them at `AGENTS.md` first.
 4. `docs/decisions.md` missing → create it with its format header (below); never overwrite.
    `.project/backlog.json` with open items the backlog lacks (not saved earlier) → offer **C** 3.
    `docs/specs/` is created by `/task-readiness`. **Backlog**: fill `AGENTS.md § Backlog` by
@@ -82,10 +85,10 @@ Written → continue here with **A** (don't stop at its report).
 5. `.gitignore`: `AGENTS.md` and `docs/` must **not** be ignored; remove such lines (show them
    first). Add `.claude/worktrees/`.
 6. **Less to read**: checked-in generated or vendored code (`vendor/`, `*.generated.*`, a
-   committed `dist/`) → `permissions.deny` `Read(./**/<dir>/**/*)` in `.claude/settings.json`
-   (Grep skips gitignored paths already). Main language has an LSP plugin in
-   `claude-plugins-official` (e.g. `typescript-lsp`) → suggest it in the report; don't install.
-7. **Git** for `AGENTS.md § Git`, one AskUserQuestion with two questions. Workflow: Branches
+   committed `dist/`) → `permissions.deny` `Read(./**/<dir>/**/*)` in `.claude/settings.json`.
+   An LSP plugin for the main language in `claude-plugins-official` → suggest it, don't install.
+7. **Git** for `AGENTS.md § Git`: what `AGENTS.md` already states (e.g. "straight on main, no
+   pull requests") is the answer; ask only the rest, in one AskUserQuestion. Workflow: Branches
    (Recommended for parallel sessions or a host that deploys the default branch) / Trunk (one
    session at a time, commits straight to the default branch). Land, how finished work goes in: Merge + push (Recommended solo) / Pull request (team, or CI to watch).
 8. **Parallel sessions**: write `.worktreeinclude` with the gitignored files a fresh worktree
@@ -109,15 +112,16 @@ Why: <reason> · Rejected: <alternative + why not> · Superseded by: <link or �
 ## C. Migrate v1
 
 First run `node "${CLAUDE_SKILL_DIR}/scripts/migrate-v1.js" .` (read-only): it prints the open
-backlog items, product source, conventions, strongest learnings per target `AGENTS.md` and a
-CLAUDE.md summary; work from it, not the JSON. Write no files before step 7's yes.
+backlog items in full, the product source's path, conventions, strongest learnings per target
+`AGENTS.md`, a CLAUDE.md summary with its links, and what in `.project/` it did not read; work
+from it, not the JSON. Exit 2 → a file is broken: show it, stop. No writes before step 7's yes.
 
 1. **CLAUDE.md** → keep only content that is not derivable and not template (project rules,
    runbooks, pitfalls) for `AGENTS.md`. Drop `## User Preferences`, `## Project`, `## Project
 Context`, the GENERATED marker, `{{…}}` placeholders, `.project/` rules, Frontend Edit Rules.
-2. **Product** → `.project/project-seed.md` → `docs/product.md`, condensed to the product format
-   (see `product` skill: What · For whom · Why · Non-goals · Stack).
-3. **Backlog** → the script's items go to the backlog of **B** step 4. Drop v1-only items
+2. **Product** → read `.project/project-seed.md` → `docs/product.md` in the `product` skill's format.
+3. **Backlog** → the script's items go to the backlog of **B** step 4 with their whole text,
+   phase and order (`after`); one the backlog already holds is skipped. Drop v1-only items
    (re-running v1 manual tests, `.project`/worktree tooling).
 4. **Conventions** → the project's own rules to `AGENTS.md` § Conventions; drop what only
    points at v1's shared rules.
@@ -125,19 +129,22 @@ Context`, the GENERATED marker, `{{…}}` placeholders, `.project/` rules, Front
    grouped them under. Drop v1-pipeline ones; merge duplicates (often stored twice, two languages).
 6. **Old worktrees** (v1's, in `git worktree list`): per worktree show branch, uncommitted
    files, unmerged commits, last commit date; ask Keep / Remove (Remove only when nothing
-   unmerged or uncommitted matters).
-7. **Preview**: run **B** step 1, then show the proposed `AGENTS.md`, `docs/product.md`,
-   backlog items and every Claude file to be removed, by name; one AskUserQuestion: Write
-   (Recommended) / Adjust / Cancel.
+   unmerged or uncommitted matters); removal waits for step 7's yes.
+7. **Preview**: run **B** step 1 and settle **B** 4's backlog place and **B** 7, then show the
+   proposed `AGENTS.md` and `docs/product.md`, what is dropped, backlog items (add or skip), what
+   **B** 5-8 change (`.gitignore` lines too) and every file to be removed (its uncommitted changes
+   too) or repointed, by name; one AskUserQuestion: Write (Recommended) / Adjust / Cancel.
 8. Then write: first `<!-- migrating from v1 <date> -->` at the end of `docs/decisions.md` (one
    there already → keep it; new file → **B** 4's header), so an interrupted run resumes **C** and
-   adds only what is missing. Then **B** 2-8, `migrating` → `migrated` last, **B** 9. Leave
-   `.project/` untouched; tell the user it can go once happy (omitted learnings live only there).
+   adds only what is missing. Then the previewed `docs/product.md` and `AGENTS.md` (a real file,
+   its text wins over **B** 2-3; repoint the links, delete the Claude files), **B** 4-8, 6's
+   removals. `migrated` replaces `migrating` last, only once those files exist and no link
+   dangles; backlog items that were not saved → the report names them (**B** 4 offers them
+   again). **B** 9. Leave `.project/` untouched: omitted learnings and `Not in this report` live only there.
 
 ## Report
 
 The route; what happened to `AGENTS.md` (lines) and any `CLAUDE.md`; the `docs/` files created;
-what was migrated (v1); the git workflow and `.worktreeinclude`; denied paths and an LSP plugin
-to install; the desktop settings to set by hand (Settings → Claude Code: branch prefix, and
-auto-archive after PR merge with `Land: pr`); the next step (`/product` without product.md, else
-`/task-readiness <item>`). Do not commit; offer `/commit`.
+what was migrated (v1); the git workflow and `.worktreeinclude`; denied paths and an LSP plugin;
+desktop settings to set by hand (Settings → Claude Code: branch prefix; auto-archive after PR
+merge with `Land: pr`); next: `/product` without product.md, else `/task-readiness <item>`. Do not commit; offer `/commit`.
