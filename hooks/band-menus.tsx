@@ -55,12 +55,23 @@ async function pickEffort($: EngineInterface, level?: Effort) {
   $.ui.invalidate("ui.render");
 }
 
-// Two cells high: a desktop's native button is taller than a text line, so one-cell rows let
-// the buttons of neighbouring rows touch.
-function menuRow(ui: MenuState["ui"], name: string, buttons: unknown[]) {
+// A menu of one row stays as low as its text line. `stacked` rows are two cells high: a
+// desktop's native button is taller than a text line, so one-cell rows let the buttons of
+// neighbouring rows touch.
+function menuRow(
+  ui: MenuState["ui"],
+  name: string,
+  buttons: unknown[],
+  stacked = false,
+) {
   const { Box, Text } = ui;
   return (
-    <Box key={`kit-row-${name}`} gap={2} minHeight={2} alignItems="center">
+    <Box
+      key={`kit-row-${name}`}
+      gap={1}
+      minHeight={stacked ? 2 : 1}
+      alignItems="center"
+    >
       <Box width={NAME_WIDTH} flexShrink={0}>
         <Text dimColor>{name}</Text>
       </Box>
@@ -71,22 +82,13 @@ function menuRow(ui: MenuState["ui"], name: string, buttons: unknown[]) {
   );
 }
 
-// The room between a menu's rows and the band's border, the same for both menus.
-function menuBody(ui: MenuState["ui"], rows: unknown[]) {
-  const { Box } = ui;
-  return (
-    <Box flexDirection="column" paddingX={1}>
-      {rows as never}
-    </Box>
-  );
-}
-
 // `mode` is the profile, `effort` what main requests run at (undefined: the session's own).
 export function profileMenu(
   $: EngineInterface,
   s: MenuState & { mode: Mode; effort: Effort | undefined },
 ) {
-  const { Button } = s.ui;
+  const { Box, Button } = s.ui;
+  const off = s.mode === "off";
   const choice = (
     key: string,
     label: string,
@@ -121,10 +123,12 @@ export function profileMenu(
       () => pickEffort($, level),
     ),
   );
-  return menuBody(s.ui, [
-    menuRow(s.ui, "Profile", profiles),
-    s.mode === "off" ? menuRow(s.ui, "Effort", efforts) : null,
-  ]);
+  return (
+    <Box flexDirection="column">
+      {menuRow(s.ui, "Profile", profiles, off)}
+      {off ? menuRow(s.ui, "Effort", efforts, off) : null}
+    </Box>
+  );
 }
 
 export function contextMenu($: EngineInterface, s: MenuState) {
@@ -139,10 +143,8 @@ export function contextMenu($: EngineInterface, s: MenuState) {
       }}
     />
   );
-  return menuBody(s.ui, [
-    menuRow(s.ui, "Context", [
-      action("compact", "⇲ Compact"),
-      action("clear", "⌫ Clear"),
-    ]),
+  return menuRow(s.ui, "Context", [
+    action("compact", "⇲ Compact"),
+    action("clear", "⌫ Clear"),
   ]);
 }

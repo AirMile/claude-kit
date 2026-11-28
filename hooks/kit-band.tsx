@@ -129,9 +129,7 @@ export function kitBand(on: On) {
     const bodyOf = (m: Menu) => {
       // "usage" is the rings' figures: only where rings are drawn.
       if (m === "usage")
-        return (
-          e.surface !== "terminal" && usageTable(ui, rows, switches, flip)
-        );
+        return e.surface !== "terminal" && usageTable(ui, rows, switches, flip);
       const state = { ui: $.ui.resolve(e), done };
       if (m === "ctx") return contextMenu($, state);
       const effort = run.effort as Effort | undefined;
@@ -161,12 +159,7 @@ export function kitBand(on: On) {
             paddingX={1}
           >
             {body}
-            {open ? (
-              // As high as the menu's first line (band-menus.tsx), so the × sits level with it.
-              <Box minHeight={m === "usage" ? 1 : 2} alignItems="center">
-                {close}
-              </Box>
-            ) : null}
+            {open ? close : null}
           </Box>
         </Box>
       );

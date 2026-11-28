@@ -178,8 +178,9 @@ export function usageTable(
         </Box>
       ))}
       {/* The switches share one row under the table: a desktop's native button is taller
-          than a text line, so one per row overlapped the next. */}
-      <Box key="kit-switches" gap={2} alignItems="center">
+          than a text line, so one per row overlapped the next. Two cells high, so the
+          buttons also keep clear of the line above and the border below. */}
+      <Box key="kit-switches" gap={2} minHeight={2} alignItems="center">
         {SWITCHED.map((p) => (
           <Box key={`kit-switch-row-${p}`} gap={1} alignItems="center">
             <Text color={PLAN_COLOUR[p]}>{PLAN_NAME[p]}</Text>
