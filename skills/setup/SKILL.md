@@ -127,9 +127,9 @@ Context`, the GENERATED marker, `{{…}}` placeholders, `.project/` rules, Front
    points at v1's shared rules.
 5. **Learnings** → at most ~15 that pass the `lessons` criteria, in the `AGENTS.md` the script
    grouped them under. Drop v1-pipeline ones; merge duplicates (often stored twice, two languages).
-6. **Old worktrees** (v1's, in `git worktree list`): per worktree show branch, uncommitted
-   files, unmerged commits, last commit date; ask Keep / Remove (Remove only when nothing
-   unmerged or uncommitted matters); removal waits for step 7's yes.
+6. **Old worktrees** (v1's in `git worktree list`, never the desktop app's in `.claude/worktrees/`):
+   per worktree show branch, uncommitted files, unmerged commits, last commit date; ask Keep /
+   Remove (only when nothing unmerged or uncommitted matters); removal waits for step 7's yes.
 7. **Preview**: run **B** step 1 and settle **B** 4's backlog place and **B** 7, then show the
    proposed `AGENTS.md` and `docs/product.md`, what is dropped, backlog items (add or skip), what
    **B** 5-8 change (`.gitignore` lines too) and every file to be removed (its uncommitted changes
