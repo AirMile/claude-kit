@@ -30,6 +30,7 @@ Say the mode and URL in one line.
 names (with URL count), and per page (sitemap first, max 10; no sitemap → home and its internal
 links): status, redirect, `inSitemap`, title, description, robots meta, `X-Robots-Tag`,
 canonical, h1 list, lang, JSON-LD types and parse errors. Read the JSON; don't re-fetch by hand.
+`disallowAll` with `allowed` paths → say it blocks everything except those, never "everything".
 Speed only if `npx lighthouse` works: home performance score + LCP/CLS.
 
 | Weight | Findings                                                                                                                                          |

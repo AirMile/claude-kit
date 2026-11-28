@@ -88,20 +88,47 @@ function parsePage(html) {
   };
 }
 
+/**
+ * Sitemaps, and whether the `*` groups block every path (RFC 9309). A group is
+ * a run of user-agent lines plus the rules after it: only a rule ends the run,
+ * and groups for the same agent are combined. The longest matching rule wins,
+ * allow on a tie; `allowed` lists the paths a full block still lets through.
+ */
 function parseRobots(txt) {
   const sitemaps = [];
+  const allowed = [];
+  const everyPath = /^\/(\*+\$?)?$/;
   let star = false;
-  let disallowAll = false;
-  for (const raw of txt.split(/\r?\n/)) {
-    const line = raw.replace(/#.*/, "").trim();
-    const [key, ...rest] = line.split(":");
-    const value = rest.join(":").trim();
-    const k = (key || "").toLowerCase();
-    if (k === "sitemap" && value) sitemaps.push(value);
-    else if (k === "user-agent") star = value === "*";
-    else if (k === "disallow" && star && value === "/") disallowAll = true;
+  let inRules = false;
+  // Length of the longest rule of each kind that matches every path.
+  let block = -1;
+  let open = -1;
+  for (const raw of txt.replace(/^﻿/, "").split(/\r\n|\r|\n/)) {
+    const line = raw.replace(/#.*/, "");
+    const colon = line.indexOf(":");
+    if (colon < 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
+    if (key === "sitemap" && value) sitemaps.push(value);
+    else if (key === "user-agent") {
+      if (inRules) star = false;
+      inRules = false;
+      star ||= value === "*";
+    } else if (key === "allow" || key === "disallow") {
+      inRules = true;
+      if (!star || !value) continue;
+      if (everyPath.test(value)) {
+        if (key === "allow") open = Math.max(open, value.length);
+        else block = Math.max(block, value.length);
+      } else if (key === "allow" && !allowed.includes(value)) {
+        allowed.push(value);
+      }
+    }
   }
-  return { sitemaps, disallowAll };
+  const disallowAll = block > open;
+  // An allow rule shorter than the block loses to it and lets nothing through.
+  const through = allowed.filter((path) => path.length >= block);
+  return { sitemaps, disallowAll, allowed: disallowAll ? through : [] };
 }
 
 /** `<loc>` entries; `index` is true for a sitemap index (its locs are sitemaps). */
@@ -150,7 +177,7 @@ async function main() {
   const robots =
     robotsRes.status === 200
       ? parseRobots(robotsRes.body)
-      : { sitemaps: [], disallowAll: false };
+      : { sitemaps: [], disallowAll: false, allowed: [] };
 
   // Every sitemap robots.txt names (else the default path), each reported:
   // an empty one listed in robots.txt is a finding too. An index is followed

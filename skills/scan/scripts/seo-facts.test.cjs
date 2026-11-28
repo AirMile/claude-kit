@@ -45,6 +45,102 @@ assert.deepStrictEqual(robots.sitemaps, ["https://example.nl/sitemap.xml"]);
 assert.strictEqual(robots.disallowAll, false, "only Googlebot is blocked");
 assert.strictEqual(parseRobots("User-agent: *\nDisallow: /").disallowAll, true);
 
+const blocksAll = (...lines) => parseRobots(lines.join("\n")).disallowAll;
+assert.strictEqual(
+  blocksAll("User-agent: *", "User-agent: Googlebot", "Disallow: /"),
+  true,
+  "consecutive user-agent lines form one group",
+);
+assert.strictEqual(
+  blocksAll(
+    "User-agent: *",
+    "",
+    "# bots",
+    "Crawl-delay: 5",
+    "Sitemap: https://example.nl/sitemap.xml",
+    "User-agent: Googlebot",
+    "Disallow: /",
+  ),
+  true,
+  "blank lines, comments and other records do not split a group",
+);
+assert.strictEqual(
+  blocksAll("User-agent: Googlebot", "Disallow: /"),
+  false,
+  "a group for another bot only",
+);
+for (const rule of ["Disallow: /admin", "Disallow:", "Allow: /public"]) {
+  assert.strictEqual(
+    blocksAll("User-agent: *", rule, "User-agent: Googlebot", "Disallow: /"),
+    false,
+    `"${rule}" ends the user-agent lines of a group`,
+  );
+}
+assert.strictEqual(
+  blocksAll(
+    "User-agent: *",
+    "Disallow: /admin",
+    "User-agent: *",
+    "Disallow: /",
+  ),
+  true,
+  "groups for the same user agent are combined",
+);
+assert.strictEqual(
+  blocksAll("﻿User-Agent : *", "Disallow : /"),
+  true,
+  "a byte order mark, any case and a space before the colon",
+);
+assert.strictEqual(
+  parseRobots("User-agent: *\rDisallow: /\r").disallowAll,
+  true,
+  "CR-only line endings",
+);
+for (const all of ["/*", "/**", "/*$"]) {
+  assert.strictEqual(
+    blocksAll("User-agent: *", `Disallow: ${all}`),
+    true,
+    `"${all}" matches every path`,
+  );
+}
+assert.strictEqual(
+  blocksAll("User-agent: *", "Disallow: /$"),
+  false,
+  "only the home page is blocked",
+);
+assert.strictEqual(
+  blocksAll("User-agent: *", "Disallow: /", "Allow: /"),
+  false,
+  "equal length: the allow rule wins",
+);
+assert.strictEqual(
+  blocksAll("User-agent: *", "Disallow: /", "Allow: /*"),
+  false,
+  "the longer allow rule wins",
+);
+assert.strictEqual(
+  blocksAll("User-agent: *", "Allow: /", "Disallow: /*"),
+  true,
+  "the longer disallow rule wins",
+);
+assert.deepStrictEqual(
+  parseRobots(
+    "User-agent: *\nDisallow: /\nAllow: /public\nAllow:\nAllow: /public\nAllow: /$",
+  ),
+  { sitemaps: [], disallowAll: true, allowed: ["/public", "/$"] },
+  "exceptions to a full block are listed",
+);
+assert.deepStrictEqual(
+  parseRobots("User-agent: *\nDisallow: /*$\nAllow: /a\nAllow: /abc").allowed,
+  ["/abc"],
+  "an allow rule shorter than the block lets nothing through",
+);
+assert.deepStrictEqual(
+  parseRobots("User-agent: *\nDisallow: /admin\nAllow: /admin/help").allowed,
+  [],
+  "no full block: nothing to list",
+);
+
 const sitemap = parseSitemap(
   "<urlset><url><loc>https://example.nl/</loc></url><url><loc> https://example.nl/a?x=1&amp;y=2 </loc></url></urlset>",
 );
