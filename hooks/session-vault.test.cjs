@@ -114,6 +114,68 @@ check(
   "",
 );
 
+// The view note: only checked when § Backlog names a Todoist project.
+const todo = (p, extra = "") =>
+  line(p) + "- The backlog is the Todoist project `Demo` (sections).\n" + extra;
+const view = (filter) =>
+  '```todoist\nname: "x"\nfilter: "' + filter + '"\n```\n';
+const withTodo = project("todo", todo(vault));
+check(
+  "view note missing",
+  run(withTodo),
+  /view note missing in .*Demo.*`Demo`/,
+);
+const both = path.join(tmp, "Vault", "Projects", "Both");
+fs.mkdirSync(both, { recursive: true });
+check(
+  "two gaps in one line",
+  run(project("both2", todo(both))),
+  /docs link missing.*; view note missing/,
+);
+fs.writeFileSync(path.join(vault, "Demo taken.md"), view("#Other"));
+check("view of another project", run(withTodo), /view note missing/);
+fs.writeFileSync(path.join(vault, "Demo taken.md"), view("#demo"));
+check("view note present: silent", run(withTodo), "");
+fs.writeFileSync(path.join(vault, "Demo taken.md"), view("#demo-old | #Demo"));
+check("second project in the filter", run(withTodo), "");
+fs.writeFileSync(path.join(vault, "Demo taken.md"), view("#Demo-old"));
+check("longer name is another project", run(withTodo), /view note missing/);
+fs.writeFileSync(
+  path.join(vault, "Demo taken.md"),
+  view("#Other") + "\ntext\n\n" + view("today & #Demo"),
+);
+check("second todoist block", run(withTodo), "");
+fs.unlinkSync(path.join(vault, "Demo taken.md"));
+
+const spaced = path.join(tmp, "Vault", "Projects", "Spaced");
+fs.mkdirSync(spaced, { recursive: true });
+const spacedRepo = project(
+  "spaced",
+  line(spaced) + "- The backlog is the Todoist project `Demo App`.\n",
+  false,
+);
+fs.writeFileSync(path.join(spaced, "v.md"), view("#Demo\\\\ App"));
+check("escaped space in the name", run(spacedRepo), "");
+fs.writeFileSync(path.join(spaced, "v.md"), view("#Demo"));
+check("half a spaced name", run(spacedRepo), /view note missing/);
+
+// An unreadable folder says nothing about its notes (not on Windows: chmod is a no-op).
+if (process.platform !== "win32") {
+  fs.chmodSync(spaced, 0o000);
+  check("unreadable folder: silent", run(spacedRepo), "");
+  fs.chmodSync(spaced, 0o755);
+}
+check(
+  "fenced Todoist line ignored",
+  run(
+    project(
+      "todofenced",
+      line(vault) + "```\n- the Todoist project `Demo`\n```\n",
+    ),
+  ),
+  "",
+);
+
 fs.rmSync(tmp, { recursive: true, force: true });
 if (failed) {
   console.log(`${failed} failed`);

@@ -32,7 +32,8 @@ say: deviations, what was tried and failed, user corrections, the next first ste
 
 ## Verify
 
-<baseline failures, verifier result, manual items with steps + expected result, outcome>
+<baseline failures, verifier result, manual items (the test note's path, or steps + expected
+result), outcome>
 ```
 
 Rules:

@@ -69,9 +69,10 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   header), written by the model in any project and read by `/improve`. No script
 - `skills/agy/SKILL.md`: Gemini through the `agy` CLI, parallel to `codex`
 - `skills/obsidian/SKILL.md`: the user-facing side in the Obsidian vault (notes, a Todoist view
-  note, the `docs` link from the vault to the repo); `hooks/session-vault.cjs` (SessionStart,
-  - test) reports a missing folder or docs link in one line, silent when all is fine or no
-    Obsidian folder is named
+  note, the `docs` link from the vault to the repo, the manual test note in
+  `references/manual-test.md`, the `Vault auto:` standing yes); `hooks/session-vault.cjs`
+  (SessionStart, + test) reports a missing folder, docs link or view note (when `§ Backlog`
+  names a Todoist project) in one line, silent when all is fine or no Obsidian folder is named
 - `skills/<name>/scripts/`: deterministic helpers (commit: `staging-check.js`, setup:
   `migrate-v1.js` and `detect-tools.js` (+ test: Test/Lint/Build/Security/Quality from manifests), scan: `seo-facts.js`, codex: `codex-status.js`), called via `${CLAUDE_SKILL_DIR}` and allowed in the
   skill's `allowed-tools`

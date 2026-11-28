@@ -1,6 +1,6 @@
 ---
 name: obsidian
-description: Keep a project's human side in the user's Obsidian vault - notes for the user to read (explanations, handoffs, overviews), a view note on the Todoist backlog, and the docs link that shows the repo's docs/ there. Use when the user asks to put something in their vault or notes, to set up a project's vault folder, or when a session-start note reports a missing vault folder or docs link.
+description: Keep a project's human side in the user's Obsidian vault - notes for the user to read (explanations, handoffs, overviews, manual test notes), a view note on the Todoist backlog, and the docs link that shows the repo's docs/ there. Use when the user asks to put something in their vault or notes, to set up a project's vault folder, when a spec reaches Status manual, or when a session-start note reports a missing vault folder, docs link or view note.
 ---
 
 # Obsidian
@@ -36,6 +36,19 @@ That line is missing when you create the docs link or the view note → offer to
 same step; without it the check stays silent for this repo. No `## Backlog` yet → write that
 section per the `product` skill first, never a heading that holds only this line.
 
+A `Vault auto:` line in the same section is a standing yes, per kind, for writes into that folder
+only; a kind it doesn't name is offered and waits for a yes, as before:
+
+```markdown
+- Vault auto: manual, status
+```
+
+- `manual`: the manual test note when a spec reaches `Status: manual` (below).
+- `status`: a note's `status:` line when its spec reaches `done`.
+
+Offer the line once when you set up the folder, naming both kinds; the user may pick one or
+none. Removing a word withdraws it.
+
 ## The docs link
 
 `<vault>/Projects/<Name>/docs` links to `<repo>/docs`, so specs and product.md open in Obsidian
@@ -66,14 +79,30 @@ sorting:
 ```
 ````
 
-Offer it when the folder has none; write it only on a yes. Never edit tasks through it: backlog
-changes go through the Todoist connector, each after the user's confirmation.
+Offer it when the folder has none; write it only on a yes. Its `filter` names the Todoist
+project from `§ Backlog`. Never edit tasks through it: backlog changes go through the Todoist
+connector, each after the user's confirmation.
+
+## The manual test note
+
+A spec at `Status: manual` has criteria only a human can judge. They go in
+`<folder>/test-<date>-<slug>.md` in [this format](references/manual-test.md): written at once
+with `manual` in `Vault auto:`, otherwise offered. The spec's Handoff names the note's path, so
+`/task-readiness <slug>` finds it and reads the results back as that file says; a criterion is
+ticked only on the user's yes.
 
 ## Writing notes
 
-- Write a note only when the user asks for it; the view note and the docs link only on a yes.
-  A session-start note about a missing folder or link is a reason to offer, never to write.
-- A note with that name already exists → read it, add to it; never overwrite it.
+- Write a note only when the user asks for it or `Vault auto:` names its kind; the view note and
+  the docs link only on a yes. A session-start note about a missing folder, link or view note is
+  a reason to offer, never to write.
+- A note with that name already exists → read it, add to it; never overwrite it. The one other
+  edit: its `status:` line.
+- A note tied to a spec carries frontmatter `spec: <slug>` and `status: open`. The spec reaches
+  `done` → set `status: done` (with `status` in `Vault auto:`; otherwise offer). No `status:`
+  line means unknown, not open. Never move or delete a note.
+- The vault out of reach (Codex's sandbox, a missing folder) → show the note in the chat and say
+  it was not written.
 - Obsidian conventions: `[[wiki links]]` between notes, YAML frontmatter between `---`, never
   touch `.obsidian/`, `Images/` or `.base` files, and follow the vault's own instructions file.
 - A handoff note: `handoff-<date>-<slug>.md`. An explanation: a title the user would search for.
@@ -82,7 +111,7 @@ changes go through the Todoist connector, each after the user's confirmation.
 ## Report
 
 ```
-OBSIDIAN · <note | link | view | setup>
+OBSIDIAN · <note | link | view | setup | manual | status>
 written     <paths>
 docs link   <ok | created | missing: reason>
 ```

@@ -83,11 +83,10 @@ reason. Check as you go, not only at the end. Library API you are unsure of → 
   builds with GPT, Max does them here). On both, ask `mcp__kit__delegate` role `review` or
   `plan` for a heavy task's review, a real design fork or after failed fixes (GPT when it has
   room); GPT for anything else only when a note or the user asks. Read its diff yourself.
-- **Bugs:** reproduce first, state the cause as a hypothesis with what you expect to see, get
-  that evidence cheaply (targeted log tagged `[DBG:<slug>]`, one screenshot), fix the proven
-  cause. A failed fix needs new evidence before the next; never the same fix reworded. A
-  regression with a known good commit → `git bisect run`. Done = the repro is green and every
-  `DBG` line is gone.
+- **Bugs:** reproduce first, state the cause as a hypothesis with what you expect to see, get it
+  cheaply (targeted log tagged `[DBG:<slug>]`, one screenshot), fix the proven cause. A failed
+  fix needs new evidence before the next; never the same fix reworded. A regression with a known
+  good commit → `git bisect run`. Done = the repro is green and every `DBG` line is gone.
 - **Verify before you finish:** a heavy task gets a review (`mcp__kit__delegate` role `review`):
   P0/P1 findings are fails. Only deleting whole project folders needs no review unless a flow hold
   asks. Without GPT room a fresh Claude reviewer counts below V3; V3 without room → ask once: wait,
@@ -104,17 +103,18 @@ reason. Check as you go, not only at the end. Library API you are unsure of → 
 
 ## Spec file (only for work that outlives this chat)
 
-Work that spans chats keeps `docs/specs/<slug>.md`, naming its backlog item
-([template](references/spec-template.md)): goal, criteria with their check, out of scope, a
-rewritten Handoff. `/task-readiness <slug>` resumes from it: read `Status`, `Handoff`, the open
-criteria and `git status`, say where you pick up. Move `Status` along (`defined` → `building`
-→ `verifying` → `manual` → `done`) and rewrite Handoff at each change. A slug with a spec on
-another branch (`git log --all --not HEAD --oneline -1 -- docs/specs/<slug>.md` prints a
-commit) is in progress there: say which branch, don't restart it.
+Work that spans chats keeps `docs/specs/<slug>.md` ([template](references/spec-template.md)):
+backlog item, goal, criteria with their check, out of scope, Handoff. `/task-readiness <slug>`
+resumes from it: read `Status`, `Handoff`, the open criteria and `git status`, say where you pick
+up. Move `Status` along (`defined` → `building` → `verifying` → `manual` → `done`), rewriting
+Handoff each time; on reaching or resuming `manual`, and at `done`, load the `obsidian` skill (its
+test note). A spec on another branch (`git log --all --not HEAD --oneline -1 --
+docs/specs/<slug>.md` prints a commit) is in progress there: say which branch, don't restart it.
 
 ## Finish
 
-Criteria `[x]` only once you or the verifier saw the check pass; `Status: done` only when all
-are. A backlog item (`AGENTS.md § Backlog`): follow that section, complete it only on the
-user's yes. A surprising lesson → the `lessons` skill. Commit (`commit` skill) only when the
-user asks or the flow note allows it; never push without their OK. Versions: `/launch`.
+Criteria `[x]` only once you or the verifier saw the check pass, or the user said yes to a manual
+one (a filled row isn't one); `Status: done` only when all are. Backlog item (`AGENTS.md §
+Backlog`): follow that section, complete it on their yes. Surprising lesson → `lessons`. Commit
+(`commit` skill) only when asked or the flow note allows it; never push unasked. Versions:
+`/launch`.
