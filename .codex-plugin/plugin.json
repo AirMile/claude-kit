@@ -1,6 +1,6 @@
 {
   "name": "kit",
-  "version": "0.22.1",
+  "version": "0.23.0",
   "description": "Minimal dev workflow: shape an idea into a backlog, build features, commit and go live, convert designs to code, plan website pages, plan and measure SEO.",
   "author": {
     "name": "Miles Zeilstra"
