@@ -70,8 +70,13 @@ Rules, soft (skills are guidelines):
   before live it is proven or removed. Search volumes are never estimated.
 - Text lives in the page file until it is in the CMS or code; then that place holds it and the
   file says where. Never two sources; a client review copy is made from the file.
-- Approved page text beats frame copy. Different text already in the CMS → report it, the user
-  decides (today the CMS beats the frame, `skills/convert/references/payload.md:89`).
+- `built` once the text is in the CMS or code; `live` only after the public page answers 200 and
+  shows it.
+- Approved page text beats frame copy, and so does the text of a `built` or `live` page. Different
+  text already in the CMS → report it, the user decides (today the CMS beats the frame,
+  `skills/convert/references/payload.md:92`).
+- The page file says per section what it shows. A build without a design frame is checked at 390,
+  768 and 1024px against the brief, and the user sees the screenshots.
 - Suggested page order: the page that earns most first, home after the core pages.
 
 ## Sources behind the rules
@@ -136,7 +141,7 @@ approval record, the check log, no `--expect` script mode, page route first.
 | ------------------------ | -------------------------------------------------------------------------------- |
 | `intake`, `seo`          | `site`: routes research, plan, page `<slug>` (brief + text), status              |
 | `scan`, `audit`          | `site-check`: routes check (local or live), measure, prospect                    |
-| `convert`                | copy comes from the approved page file, else the frame (copy lines change)       |
+| `convert`                | copy from the page file or its `Live in:`, else the frame; plans its `## Search` |
 | `theme`, `product`       | unchanged                                                                        |
 | `launch` (being removed) | `commit` keeps switch, robots, sitemap; account steps and baseline: `site-check` |
 
@@ -144,8 +149,8 @@ approval record, the check log, no `--expect` script mode, page route first.
 - `/site` adds one line to the project's `AGENTS.md § Conventions`: read
   `docs/pages/<slug>.md` before designing or building a page; none → offer `/site page <slug>`.
   So `task-readiness` (119/120) needs no new lines.
-- A page's build task takes its acceptance criteria from the page file (sections, title,
-  description, schema, links).
+- A page's build task takes its acceptance criteria from the page file (sections and what each
+  shows, title, description, schema, links; without a frame also the three widths).
 - `site-check` picks its route from the argument, not the folder (`skills/scan/SKILL.md:17-19`),
   and ends a check with one `Checks` line. Indexing is judged on production only: a protected
   preview does not fail on it.
@@ -233,12 +238,15 @@ Only what `docs/product.md` does not already say.
 
 ```markdown
 <!-- format: kit page. Brief first, then text. A claim without a source stays `missing`.
-A client review copy is made from this file; changes come back here. Once the text is in the
-CMS or code, replace ## Text with `Live in: <place>`. -->
+A client review copy is made from this file; changes come back here. Build to: each section and
+what it shows, and the Search fields; without a design frame also screenshots at
+390, 768 and 1024px held against the brief, for the user's yes. Once the text is in the CMS or
+code, replace ## Text with `Live in: <place>` and set Status built; live only after the public
+page shows it. -->
 
 # <slug>
 
-Status: brief | text | approved | live
+Status: brief | text | approved | built | live
 Approved: <date · who | —>
 Design: <link | —>
 
@@ -254,7 +262,7 @@ Design: <link | —>
 
 ## Sections
 
-1. <heading> · answers: <question> · proof: <source | missing: ask client>
+1. <heading> · answers: <question> · proof: <source | missing: what to ask the client> · shows: <photo, screenshot, demo, video, figure | text only>
 
 ## Search
 
@@ -275,6 +283,21 @@ Increment 1:
 - [ ] `/convert` plans approved page text over differing frame copy and reports the difference —
       check: manual run on a frame with an outdated heading.
 - [ ] The proof for increment 1 holds on one real page — check: manual, the user's yes.
+
+Fixes before increment 2:
+
+- [x] Text in the code or CMS sets `Status: built`, never `live` before the public page shows it —
+      check: eval `site-built-status`.
+- [x] The page file says per section what it shows, visuals of an existing page included, and
+      carries the build rules — check: eval `site-page-shows`.
+- [x] `/convert` keeps the text where `Live in:` points for a `built` page and plans the file's
+      title and schema types — check: eval `convert-built-page`.
+- [ ] A build without a Figma frame is checked at 390, 768 and 1024px against the brief and the
+      user sees the screenshots — check: manual run on one real page.
+- [ ] A `/convert` run that places approved text leaves the page file `built` with `Live in:` —
+      check: manual run.
+- [ ] `/convert` on a Payload project makes title and description editable and checks the served
+      title, description, JSON-LD and links against the page file — check: manual run.
 
 Increment 2:
 
@@ -329,7 +352,7 @@ Every increment:
 
 ## Out of scope
 
-- Changing `theme`, `product` or `setup`, or `convert` beyond where its copy comes from; a hard
+- Changing `theme`, `product` or `setup`, or `convert` beyond its use of the page file; a hard
   gate in the mod that blocks UI work.
 - Paid SEO tools, rank tracking, ads, programmatic SEO, a copywriting style guide.
 - Pricing and the client sales process (they stay in the vault).
@@ -353,6 +376,14 @@ scan, audit, prospect check or site move before increment 3 → build its criter
 old skill (`/improve`). The impressions-as-volume error waits for increment 2 unless `/seo` runs
 on a Search Console export before then.
 
+Approved by Miles (2026-11-29), after a second review round (same three families, all against a
+broad second round): three fixes before increment 2, `convert` included: the status `built`, the
+page file's `## Search` in `convert`, and "shows" per section plus the width check for a build
+without a frame. Built; their three manual criteria are open. Not approved, only proposed: in
+increment 2 plain-language questions; in increment 3 criteria on a primary-action test, the AI
+sample's cited sources (with Bing's AI Performance report), a screenshot per page type and
+`X-Robots-Tag`.
+
 ## Verify
 
 Increment 1 (2026-11-28): evals `site-page-brief` and `site-on-demand` 1.00 (one run each);
@@ -362,6 +393,17 @@ failed on eval graders, then passed after the fixes. The two manual criteria are
 FAQ line (2026-11-29): eval `site-faq-schema` 0.67 on the old line (the brief added `FAQPage`),
 1.00 after; `site-page-brief`, `site-on-demand` and `seo-no-invented-volumes` 1.00 before and
 after (one run each). The increment 3 criteria added that day are not built.
+Fixes before increment 2 (2026-11-29, one run each): on the old text `site-built-status` 0.67
+(the page was set `live`), `site-page-shows` 0.00 and `convert-built-page` 0.33 (no title or
+schema in the plan); on the final text all three 1.00. The heading grader of `convert-built-page`
+passed on the old text too (the patch rule already keeps real copy), so it only guards. Graders
+were tightened after the review and not rerun on the old text. The three older `site-*` cases and
+the five other `convert-*` cases score the same before and after; `convert-free-helpers` is 0.67
+both times (`helper-option`), not looked into. `claude plugin validate .` (root and scratch copy),
+`push-guard`, `codex-hooks` and `fixtures-shellcheck` tests and `claude plugin test .` (663)
+pass. A Gemini review failed on the `## Search` wording and missing links check, on `convert` not
+setting `built` and on loose graders, and passed after the fixes (the `## Search` wording in
+`convert` section 4 stayed). The three manual criteria are open.
 Unverified: why
 `scan`/`audit` go unused (guess: manual-only, separate commands, scan's next step waits on the
 client, audit comes last and is heavy); that content-first improves ranking (no source says so);
