@@ -212,6 +212,17 @@ for (const argv of [["true"], ["echo", "x; vitest"], ["/check", "test"]])
     expect(w.store.flowTasks).toMatchObject({ s1: { checks: 0 } });
   });
 
+test("a check argv AGENTS.md lists counts as that command, recognised or not", async ($, on) => {
+  const w = world(on, { flow: true });
+  on("fs.read", async () => ({
+    value: "## Commands\n\n- Lint: `npx fallow audit`\n",
+  }));
+  await run($, { checks: [["npx", "fallow", "audit"]] });
+  expect(w.store.flowTasks).toMatchObject({
+    s1: { checks: 1, cmdPassed: { "fallow audit": {} } },
+  });
+});
+
 test("a check that passes right at the total deadline still passes", async ($, on) => {
   const w = world(on, { buildMs: TOTAL_MS - 1000, checkMs: 1000 });
   expect(String((await run($)).result)).toContain("run_task pass");

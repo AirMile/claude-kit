@@ -24,6 +24,11 @@ criterion fail).
 - Run the full test suite and typecheck/lint (commands from `AGENTS.md`). `Security:` or
   `Quality:` set there → run them too: only findings new against the baseline you were given
   are improvement notes, never criterion fails.
+- **A loosened check is a fail**: read the diff for a new suppression (`eslint-disable`,
+  `@ts-ignore`, `fallow-ignore` and the like), a skipped, focused or removed test (`.skip`,
+  `.only`), or a weaker lint, type, test or quality rule or check command, with no reason in the
+  task or next to it. Add each as a criterion line: `- [fail] no loosened check — <path:line,
+  what>`.
 - For each criterion decide **pass / fail / unclear** with evidence (unclear only when no
   human could test it as worded either: name what's vague; never instead of automating): a test name that genuinely exercises
   it (read the assertion: a test that cannot fail, asserts only existence (`toBeDefined()`), or

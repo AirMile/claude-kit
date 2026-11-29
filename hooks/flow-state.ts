@@ -90,7 +90,10 @@ function joined(stored?: Task, meanwhile?: Task): Task | undefined {
           basePrint: undefined,
           required: undefined,
           requiredRoot: undefined,
+          listed: undefined,
           baseline: {},
+          cmdPassed: undefined,
+          cmdBaseline: undefined,
         }
       : {}),
     files,

@@ -1,4 +1,4 @@
-import type { CheckKind } from "./flow-check";
+import type { Check, CheckKind } from "./flow-check";
 import { failureHash, pristine } from "./flow-required";
 import type { Task } from "./flow-policy";
 
@@ -13,6 +13,8 @@ const without = (kinds: CheckKind[], gone: Iterable<CheckKind>) => {
 // A check ran. A pass is evidence for the worktree it started on, per kind; a failure wipes
 // earlier evidence (a later lint pass must not stand in for failing tests). A failure before the
 // task's first edit is its baseline: the same failure later (same `output` hash) opens nothing.
+// `ran`: the listed commands the run held. A pass credits each; a failure credits one only when
+// it ran alone and showed nothing new, since several share their output.
 export function onCheck(
   task: Task,
   passed: boolean,
@@ -20,8 +22,14 @@ export function onCheck(
   startPrint: string | undefined,
   checked: CheckKind | readonly CheckKind[],
   output?: string,
+  ran?: Pick<Check, "commands" | "solo">,
 ): Task {
   const kinds = typeof checked === "string" ? [checked] : checked;
+  const commands = ran?.commands ?? [];
+  const single = ran?.solo ? commands[0] : undefined;
+  const cmdPassed = { ...task.cmdPassed };
+  const cmdBaseline = { ...task.cmdBaseline };
+  const credit = () => (commands.length ? { cmdPassed, cmdBaseline } : {});
   if (passed) {
     // A kind closed on other code (a formatter or a Bash edit changed it since) must pass again.
     const stale = (task.closedKinds ?? []).filter((k) => {
@@ -37,17 +45,28 @@ export function onCheck(
     const same: CheckKind[] = []; // failures that were already there
     const isNew: CheckKind[] = [];
     for (const k of kinds) {
-      if (hash !== undefined && baseline[k] === hash) same.push(k);
-      else if (
+      const known =
         hash !== undefined &&
-        kinds.length === 1 && // a compound run's output does not say which kind failed
-        baseline[k] === undefined &&
-        pristine(task, startPrint)
-      ) {
-        baseline[k] = hash;
-        same.push(k);
-      } else isNew.push(k);
+        (baseline[k] === hash ||
+          (single !== undefined && cmdBaseline[single] === hash));
+      const before =
+        hash !== undefined &&
+        // a compound run's output does not say which check failed
+        (single !== undefined || kinds.length === 1) &&
+        (single !== undefined ? cmdBaseline[single] : baseline[k]) ===
+          undefined &&
+        pristine(task, startPrint);
+      if (!known && !before) {
+        isNew.push(k);
+        continue;
+      }
+      if (before && single !== undefined) cmdBaseline[single] = hash;
+      baseline[k] ??= hash; // a red run never counts as a passing one
+      same.push(k);
     }
+    if (single !== undefined && !isNew.length)
+      cmdPassed[single] = { print: startPrint, at: startedAt };
+    else for (const c of commands) delete cmdPassed[c];
     // The kind ran on this code and showed nothing new: that counts as its run.
     const passedPrints = { ...task.passedPrints };
     const passedAt = { ...task.passedAt };
@@ -59,6 +78,7 @@ export function onCheck(
     if (!isNew.length)
       return {
         ...task,
+        ...credit(),
         baseline,
         passedPrints,
         passedAt,
@@ -70,6 +90,7 @@ export function onCheck(
     for (const k of isNew) failedAt[k] = Math.max(failedAt[k] ?? 0, startedAt);
     return {
       ...task,
+      ...credit(),
       baseline,
       passedPrints,
       passedAt,
@@ -99,8 +120,13 @@ export function onCheck(
     passedAt[k] = startedAt;
     delete baseline[k];
   }
+  for (const c of commands) {
+    cmdPassed[c] = { print: startPrint, at: startedAt };
+    delete cmdBaseline[c];
+  }
   return {
     ...task,
+    ...credit(),
     openKinds,
     closedPrints,
     passedPrints,

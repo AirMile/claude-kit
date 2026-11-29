@@ -1,63 +1,24 @@
 // Flow's evidence, pure: which shell commands are checks (a test, typecheck, lint or build run,
 // never a command that merely names one, like `echo test`), whether one passed (a pipe hides
 // the exit code, so a piped check passes only when its output names no failure), and the
-// worktree's fingerprint, a hash of what git shows changed (flow.ts runs git).
+// worktree's fingerprint, a hash of what git shows changed (flow.ts runs git). A command
+// AGENTS.md lists is a check too, with its line's kind (flow-listed.ts).
 
-// A segment's own command, after `cd x &&`, env assignments, `time` and a package runner.
-const PREFIX =
-  /^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:time\s+)?(?:(?:npx|bunx|pnpx)(?:\s+(?:-p\s+\S+|--package(?:=|\s+)\S+|-\S+))*\s+|(?:pnpm|yarn|bun)\s+(?:exec|dlx)\s+|uv\s+run\s+|poetry\s+run\s+)?(?:(?:\.\/)?vendor\/bin\/|node_modules\/\.bin\/)?/;
+import {
+  argvKey,
+  commandKey,
+  COMMENT,
+  idOf,
+  PIPE,
+  PREFIX,
+  QUOTED,
+  rawParts,
+  split,
+  type Listed,
+} from "./flow-listed";
+import { kindOf, type CheckKind } from "./flow-runners";
 
-export type CheckKind = "test" | "static" | "build";
-
-// Keep runner order: the first matching alternative supplies the kind.
-const RUNNER: [CheckKind, string][] = [
-  ["test", "vitest|jest|mocha|ava|pytest"],
-  ["static", "tsc|vue-tsc|eslint|biome|ruff|mypy|pyright"],
-  ["test", "phpunit|rspec|playwright\\s+test|cypress\\s+run"],
-  ["test", "(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?(?:test|verify)(?::\\S+)?"],
-  [
-    "static",
-    "(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?(?:check|lint|typecheck|type-check)(?::\\S+)?",
-  ],
-  ["build", "(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?build(?::\\S+)?"],
-  ["test", "bun\\s+test|cargo\\s+test"],
-  ["static", "cargo\\s+(?:check|clippy)"],
-  ["build", "cargo\\s+build"],
-  ["test", "go\\s+test"],
-  ["static", "go\\s+vet"],
-  ["build", "go\\s+build"],
-  ["test", "deno\\s+test"],
-  ["static", "deno\\s+(?:check|lint)"],
-  ["test", "make\\s+test"],
-  ["static", "make\\s+(?:check|lint)"],
-  ["test", "dotnet\\s+test|mvn\\s+(?:test|verify)"],
-  ["static", "dotnet\\s+format|mvn\\s+(?:checkstyle:check|spotbugs:check)"],
-  ["test", "\\.?/?gradlew?\\s+(?:test|check)"],
-  ["static", "\\.?/?gradlew?\\s+(?:detekt|checkstyleMain|ktlintCheck)"],
-  ["build", "\\.?/?gradlew?\\s+(?:build|assemble)"],
-  ["test", "swift\\s+test|python3?\\s+-m\\s+(?:pytest|unittest)"],
-  ["static", "python3?\\s+-m\\s+mypy"],
-  ["test", "claude\\s+plugin\\s+test|node\\s+\\S*\\.test\\.[cm]?[jt]s"],
-  ["test", "ng\\s+test"],
-  // Node's built-in runner: flags (an operand only after import/require) before `--test`; -e/-p
-  // never run it. The boundary is a lookahead: RUNNERS adds its own (?:\s|$).
-  [
-    "test",
-    "node(?!(?:\\s+\\S+)*?\\s+(?:-h|--help|-v|--version|--v8-options|-c|--check|--completion-bash|--print-bash-completion|-e|--eval|-p|--print|-i|--interactive)(?=[\\s=]|$))(?:\\s+(?!--(?:eval|print|version|help|check)\\b)(?:--(?:import|require|loader|experimental-loader)(?:=\\S+|\\s+\\S+)|-r\\s+\\S+|--(?!(?:import|require|loader|experimental-loader)\\b)[\\w-]+(?:=\\S+)?))*\\s+--test(?=\\s|$)",
-  ],
-  ["static", "ng\\s+lint|phpstan|psalm|phpcs|golangci-lint|staticcheck"],
-  ["build", "ng\\s+build|dotnet\\s+build|mvn\\s+compile"],
-  ["build", "mvn\\s+(?:-D\\S+\\s+)*package"],
-];
-const RUNNERS = RUNNER.map(
-  ([kind, source]) => [kind, new RegExp(`^(?:${source})(?:\\s|$)`)] as const,
-);
-const find = (command: string): CheckKind | undefined =>
-  RUNNERS.find(([, pattern]) => pattern.test(command))?.[0];
-// `yarn vitest run` runs a binary without `exec`; `yarn add jest` is no check.
-const kindOf = (command: string): CheckKind | undefined =>
-  find(command.replace(/^node\.exe(?=\s)/i, "node")) ??
-  find(command.replace(/^yarn\s+/, ""));
+export type { CheckKind };
 
 const INFO_FLAG = /^--?(?:h|help|v|version|V)$/;
 
@@ -67,14 +28,10 @@ const blank = (command: string): string =>
     .replace(/>\|/g, ">")
     // a string that starts with `-` keeps a marker: it may be a flag (`"--help"`); `"-!"` marks
     // an info flag (`"-h"`), which a forwarding runner hands on after its own `--`
-    .replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, (q) =>
+    .replace(QUOTED, (q) =>
       q[1] !== "-" ? '""' : INFO_FLAG.test(q.slice(1, -1)) ? '"-!"' : '"-"',
     )
-    .replace(/(^|\s)#.*$/gm, "$1");
-
-// The commands joined by &&, || or ; one of which may be a check, each with its own pipe.
-// Even entries are commands, odd ones the operators between them.
-const split = (command: string): string[] => command.split(/(&&|\|\||;|\n)/);
+    .replace(COMMENT, "$1");
 
 // A standalone `&` backgrounds a command, its status gone (`2>&1`, `&>f` and `&&` are not one).
 const BACKGROUND = /(?<![&>|<])&(?![&>])/;
@@ -82,12 +39,11 @@ const BACKGROUND = /(?<![&>|<])&(?![&>])/;
 const ESCAPED = /\\[\s;&|#<>"'()$`]/;
 // Syntax this reader does not follow (substitution, subshell, group, heredoc, a flag with a quote
 // inside it): such a command gives no evidence, whatever it prints.
-// Tested on the blanked command, so quoted text never counts; `DQUOTED` re-reads the double
+// Tested on the blanked command, so quoted text never counts; `substitutes` re-reads the double
 // quotes, where `$(` and a backtick still substitute (single quotes are literal).
 const EXOTIC = /`|\$\(|<<|[(){}]/;
-const DQUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g;
 const substitutes = (raw: string): boolean =>
-  (raw.match(DQUOTED) ?? []).some((q) => q[0] === '"' && /`|\$[({]/.test(q));
+  (raw.match(QUOTED) ?? []).some((q) => q[0] === '"' && /`|\$[({]/.test(q));
 // A flag led or glued by a quote (`"--help"`, `--he"lp"`) hides an info flag from the whitelist.
 // Node reads flags anywhere, so its whole command is guarded; any other runner's words after its
 // own bare `--` belong to the script (`npm test -- -t "-x"`) and are not.
@@ -118,19 +74,39 @@ export type Check = {
   kinds: CheckKind[];
   masked?: true; // the exit status is hidden by `;`, `||` or a branch: never a pass
   status?: string; // the word the command echoes before its status ("" for a bare `echo $?`)
+  // Only judged against listed commands: the keys of those that count, and whether the run holds
+  // one check only (its output is then that check's).
+  commands?: string[];
+  solo?: boolean;
 };
 
 // Joined by && only, every recognised segment ran when it passed: all their kinds count (and
 // all open on a failure, since the output may not say which). With `||`, `;` or a newline
 // only the first check counts, and it counts as a result only through the trailing status echo
 // (`; echo exit=$?`): any other `;`/`||` after it, or `||` before it, masks its status.
-export function checkOf(raw: string): Check | undefined {
+export function checkOf(
+  raw: string,
+  listed: readonly Listed[] = [],
+): Check | undefined {
   const command = blank(raw);
   const echo = STATUS_ECHO.exec(command);
   const body = echo ? command.slice(0, echo.index) : command;
   const all = !/\|\||;|\n/.test(body);
   const parts = split(body);
+  const raws = listed.length ? rawParts(raw) : [];
+  // The check a segment is: a listed command (its lines' kinds), else a known runner's.
+  const segment = (i: number) => {
+    const seg = (parts[i] ?? "").trim();
+    const first = seg.split(PIPE)[0] ?? "";
+    const own = first.replace(/(\S)(&?[<>])/g, "$1 $2").replace(PREFIX, "");
+    const key = listed.length ? commandKey(raws[i] ?? "") : "";
+    const hits = listed.filter((l) => l.key === key);
+    const known = hits.length ? undefined : kindOf(own);
+    const kinds = hits.length ? hits.map((l) => l.kind) : known ? [known] : [];
+    return { seg, first, kinds, ids: hits.map(idOf) };
+  };
   const found: CheckKind[] = [];
+  const commands = new Set<string>();
   let piped = false;
   let masked = false;
   // A check's whole segment (its prefix too: `npx --ver"sion"`, `ADDOPTS="--x"`) and a shell
@@ -138,7 +114,8 @@ export function checkOf(raw: string): Check | undefined {
   const quotedFlag = parts.some((p, i) => {
     if (i % 2 !== 0) return false;
     const own = p.trim().replace(PREFIX, "");
-    if (!kindOf(own) && !/^\s*(?:set|shopt)\s/.test(p)) return false;
+    if (!segment(i).kinds.length && !/^\s*(?:set|shopt)\s/.test(p))
+      return false;
     if (NODE_OWN.test(own)) return QUOTED_FLAG.test(p);
     const t = p.trim();
     const [before = "", ...after] = own.split(BARE_DASHES);
@@ -148,13 +125,10 @@ export function checkOf(raw: string): Check | undefined {
     );
   });
   for (let i = 0; i < parts.length; i += 2) {
-    const seg = (parts[i] ?? "").trim();
-    const first = seg.split(/(?<!\|)\|(?!\|)/)[0] ?? "";
-    const head = first.replace(/(\S)(&?[<>])/g, "$1 $2");
-    const own = head.replace(PREFIX, "");
-    const kind = kindOf(own);
-    if (!kind) continue;
-    found.push(kind);
+    const { seg, first, kinds, ids } = segment(i);
+    if (!kinds.length) continue;
+    found.push(...kinds);
+    for (const id of ids) commands.add(id);
     piped ||=
       first.length < seg.length &&
       !(PIPEFAIL.test(command) && (command.match(SETS)?.length ?? 0) === 1);
@@ -193,6 +167,12 @@ export function checkOf(raw: string): Check | undefined {
     if (piped) check.masked = true;
     else check.status = echo[1] ?? "";
   }
+  if (listed.length) {
+    check.commands = [...commands];
+    check.solo =
+      parts.filter((_, i) => i % 2 === 0 && segment(i).kinds.length).length ===
+      1;
+  }
   return check;
 }
 
@@ -205,6 +185,23 @@ export function checkKindOfArgv(
 }
 export const isCheckArgv = (argv: readonly string[]): boolean =>
   checkKindOfArgv(argv) !== undefined;
+// The same, judged against the listed commands too.
+export function checkOfArgv(
+  argv: readonly string[],
+  listed: readonly Listed[] = [],
+): { kinds: CheckKind[]; commands: string[]; solo: true } | undefined {
+  const key = argvKey(argv);
+  const hits = listed.filter((l) => l.key === key);
+  const known = checkKindOfArgv(argv);
+  const kinds = hits.length ? hits.map((l) => l.kind) : known ? [known] : [];
+  return kinds.length
+    ? {
+        kinds: [...new Set(kinds)],
+        commands: [...new Set(hits.map(idOf))],
+        solo: true,
+      }
+    : undefined;
+}
 
 // Words a failing run prints; a count of zero ("0 failed") is not a failure.
 const FAILED =

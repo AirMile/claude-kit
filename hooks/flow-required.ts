@@ -1,13 +1,24 @@
 import type { EngineInterface } from "claude-code";
 
 import { checkOf, hashText, type CheckKind } from "./flow-check";
+import {
+  cdFrom,
+  cdTarget,
+  commandKey,
+  idOf,
+  inFolder,
+  lineCommands,
+  rawParts,
+  type Listed,
+} from "./flow-listed";
 import type { Task } from "./flow-policy";
-import { state } from "./flow-state";
+import { load, state } from "./flow-state";
 import { inRoot } from "./spec";
 
 // Which checks a task must have seen pass, and which failures were there before it began, pure
-// except `ensureRequired`. The project's own commands (`AGENTS.md § Commands`) say which kinds it
-// has; a lint pass is no evidence for tests that never ran, and a suite that was already red
+// except `ensureRequired` and `listedCommands`. The project's own commands (`AGENTS.md §
+// Commands`) say which kinds it has and which commands it wants: another run of the same kind
+// (one test file, one linter of several) stands in for neither. A suite that was already red
 // before the first edit must not hold the task forever.
 
 const HEADING = /^##\s+Commands\b/i;
@@ -15,10 +26,39 @@ const LINE =
   /^\s*(?:[-*]\s*)?(Test|Lint(?:\s*\/\s*typecheck)?|Typecheck|Build)\s*:\s*(.*)$/i;
 const NONE = /^(?:—|–|-|none|n\/a|geen)?$/i;
 
-// The kinds `## Commands` lists: Test → test, Lint (/ typecheck) → static, Build → build. A value
-// of `—`, `-` or none means the project has no such command.
-export function parseRequired(agentsMd: string): CheckKind[] {
-  const found: CheckKind[] = [];
+const PLACEHOLDER = /<[^<>\s](?:[^<>]*[^<>\s])?>/;
+
+// The parts of a listed command that can be seen passing as written: each side of `&&`, with
+// the folder its `cd` names. A masked or piped one cannot, and is wanted by its kind only.
+function exact(code: string, kind: CheckKind): Listed[] {
+  const parts = rawParts(code);
+  if (parts.some((p, i) => i % 2 === 1 && p !== "&&")) return [];
+  const found: Listed[] = [];
+  let dir: string | undefined;
+  for (let i = 0; i < parts.length; i += 2) {
+    const command = (parts[i] ?? "").trim();
+    const to = cdTarget(command);
+    if (to !== undefined) dir = cdFrom(dir, to);
+    if (to !== undefined || !command) continue;
+    const l: Listed = { command, key: commandKey(command), kind };
+    if (dir !== undefined) l.dir = dir;
+    const run = checkOf(command, [{ ...l, dir: undefined }]);
+    if (run?.commands?.length && !run.masked && !run.piped) found.push(l);
+  }
+  return found;
+}
+
+// What `## Commands` asks for, by line: Test → test, Lint (/ typecheck) → static, Build → build.
+// A value of `—`, `-` or none means the project has no such command.
+// `kinds`: the line's first command is one flow knows as that kind. `listed`: the commands
+// wanted as written, each backticked one that stands alone, and the one the value opens with
+// when flow knows it, words after it or not; one with a `<placeholder>` never.
+export function parseCommands(agentsMd: string): {
+  kinds: CheckKind[];
+  listed: Listed[];
+} {
+  const kinds = new Set<CheckKind>();
+  const listed: Listed[] = [];
   let inside = false;
   for (const line of agentsMd.split(/\r?\n/)) {
     if (/^##\s/.test(line)) inside = HEADING.test(line);
@@ -34,13 +74,24 @@ export function parseRequired(agentsMd: string): CheckKind[] {
         : name === "test"
           ? "test"
           : "build";
-    // Only a command flow can recognise as a check can ever be seen passing: another one
-    // (./scripts/test.sh) would hold the task for ever.
-    const command = /`([^`]+)`/.exec(value)?.[1] ?? value.trim();
-    if (!checkOf(command)?.kinds.includes(kind)) continue;
-    if (!found.includes(kind)) found.push(kind);
+    // Words alone name no command flow could see passing: they ask for nothing.
+    const head = /`([^`]+)`/.exec(value)?.[1] ?? value.trim();
+    if (checkOf(head)?.kinds.includes(kind)) kinds.add(kind);
+    for (const { code, opens, alone } of lineCommands(value)) {
+      if (NONE.test(code) || PLACEHOLDER.test(code)) continue;
+      if (!alone && !(opens && checkOf(code))) continue;
+      for (const l of exact(code, kind))
+        if (!listed.some((o) => idOf(o) === idOf(l) && o.kind === l.kind))
+          listed.push(l);
+    }
   }
-  return found;
+  return { kinds: [...kinds], listed };
+}
+
+// Every kind the file asks for.
+export function parseRequired(agentsMd: string): CheckKind[] {
+  const { kinds, listed } = parseCommands(agentsMd);
+  return [...new Set([...kinds, ...listed.map((l) => l.kind)])];
 }
 
 // A required kind with no passing run on the latest code. Light tasks need one passing check
@@ -56,6 +107,23 @@ export function requiredMissing(
     byGit
       ? t.passedPrints?.[k] !== print
       : (t.passedAt?.[k] ?? 0) <= t.lastEditAt,
+  );
+}
+
+// A wanted command with no passing run on the latest code (an unchanged baseline failure of it,
+// run on its own, counts as that run).
+export function commandsMissing(
+  t: Task,
+  print: string | undefined,
+): Listed[] {
+  if (t.track === "light") return [];
+  const byGit = print !== undefined && t.basePrint !== undefined;
+  const missing = (t.listed ?? []).filter((l) => {
+    const run = t.cmdPassed?.[idOf(l)];
+    return byGit ? run?.print !== print : (run?.at ?? 0) <= t.lastEditAt;
+  });
+  return missing.filter(
+    (l, i) => missing.findIndex((o) => idOf(o) === idOf(l)) === i,
   );
 }
 
@@ -93,19 +161,38 @@ export async function ensureRequired($: EngineInterface) {
   if (!task || task.required !== undefined) return;
   const session = await $.session.root().catch(() => undefined);
   // A task with code in another repo (flow.ts's `away`) is held to that repo's commands too: it
-  // may have changed code in both.
+  // may have changed code in both. Only the repo its checks count in names commands as written.
   const roots = [session, task.away].filter((r): r is string => !!r);
+  const own = task.away ?? session;
   const required = new Set<CheckKind>();
+  let listed: Listed[] = [];
   for (const root of roots) {
     const text = String(
       await $.fs.read(inRoot(root, "AGENTS.md")).catch(() => ""),
     );
-    for (const kind of parseRequired(text)) required.add(kind);
+    const found = parseCommands(text);
+    for (const kind of found.kinds) required.add(kind);
+    if (root !== own) continue;
+    listed = found.listed;
+    for (const l of listed) required.add(l.kind);
   }
   if (state.task === task)
     state.task = {
       ...task,
       required: [...required],
-      requiredRoot: task.away ?? session,
+      requiredRoot: own,
+      listed,
     };
+}
+
+// The open task's wanted commands a run in `folder` can be, read first when need be.
+export async function listedCommands(
+  $: EngineInterface,
+  folder: string | undefined,
+): Promise<Listed[]> {
+  await state.lookup; // an edit's repo, still being found, decides which commands count
+  await load($);
+  await ensureRequired($);
+  const task = state.task;
+  return inFolder(task?.listed ?? [], task?.requiredRoot, folder);
 }

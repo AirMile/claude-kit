@@ -1,5 +1,7 @@
 import type { CheckKind } from "./flow-check";
+import { written } from "./flow-listed";
 import type { Task } from "./flow-policy";
+import { commandsMissing, requiredMissing } from "./flow-required";
 
 // What a hold advises the model to do, pure. flow-evidence.ts decides what is missing.
 
@@ -9,7 +11,7 @@ const RECOGNISED =
 export const noCheckNote = (t: Task): string =>
   `no command this task was recognised as a check${t.shellCalls ? ` (${t.shellCalls} shell command${t.shellCalls === 1 ? "" : "s"} ran, none a check)` : ""}`;
 
-export const noCheckAdvice = `Recognised: ${RECOGNISED}. Run the project's test command through the Bash tool (the flow does not see PowerShell calls), or ask the user to add \`Test:\` to AGENTS.md § Commands; that command must start with one of the recognised runners, or it is ignored.`;
+export const noCheckAdvice = `Recognised: ${RECOGNISED}. Run the project's test command through the Bash tool (the flow does not see PowerShell calls), or ask the user to add \`Test:\` to AGENTS.md § Commands; a command listed there in backticks counts when run as written.`;
 
 // The gate sees the whole checkout's fingerprint, so another session's edits hold this chat too.
 // Shell edits are not recorded either: those stay this chat's to verify.
@@ -34,3 +36,26 @@ export const KIND_RUN: Record<CheckKind, string> = {
   static: "typecheck/lint",
   build: "build",
 };
+
+// The checks still owed on this code: failed kinds, listed kinds, then listed commands.
+export function checkNeeds(t: Task, print?: string): string[] {
+  const open = t.openKinds ?? [];
+  const commands = commandsMissing(t, print);
+  return [
+    ...open.map(
+      (kind) =>
+        `a passing ${KIND_RUN[kind]} on this code (${KIND_NAME[kind]} failed earlier)`,
+    ),
+    // a kind with a listed command still to run needs no line of its own
+    ...requiredMissing(t, print)
+      .filter((k) => !open.includes(k) && !commands.some((c) => c.kind === k))
+      .map(
+        (kind) =>
+          `a passing ${KIND_RUN[kind]} on this code (${listedIn(t)} lists it)`,
+      ),
+    ...commands.map(
+      (c) =>
+        `a passing ${KIND_RUN[c.kind]} of \`${written(c)}\` on this code (${listedIn(t)} lists it)`,
+    ),
+  ];
+}

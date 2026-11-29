@@ -12,7 +12,8 @@ import {
   flowCheckStart,
   flowLevels,
 } from "./flow";
-import { checkKindOfArgv } from "./flow-check";
+import { checkOfArgv } from "./flow-check";
+import { listedCommands } from "./flow-required";
 import {
   CHECK_MS,
   TOTAL_MS,
@@ -145,10 +146,10 @@ async function runTask($: EngineInterface, input: RunInput, toolUseId: string) {
       for (const check of input.checks) {
         if ((await $.clock.now()) - began >= TOTAL_MS) break;
         // Flow counts only what a Bash check would count: `["true"]` verifies nothing.
-        const kind = checkKindOfArgv(check);
+        const found = checkOfArgv(check, await listedCommands($, root));
         // It runs in the session root: no evidence for a task whose code is in another repo.
-        const begun = kind
-          ? await flowCheckStart($, [kind], { dir: root })
+        const begun = found
+          ? await flowCheckStart($, found, { dir: root })
           : undefined;
         const start = begun && "startedAt" in begun ? begun : undefined;
         const at = await $.clock.now();

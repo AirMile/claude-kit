@@ -1,4 +1,5 @@
 import type { CheckKind } from "./flow-check";
+import type { Listed } from "./flow-listed";
 import type { Kind } from "./model-policy";
 import type { Level, Levels } from "./task-policy";
 import {
@@ -79,6 +80,9 @@ export type Task = {
   failedAt?: Partial<Record<CheckKind, number>>; // when each kind last failed or was reopened
   required?: CheckKind[]; // the kinds AGENTS.md § Commands lists; undefined: not read yet
   requiredRoot?: string; // the root those commands came from (the session's, or `away`)
+  listed?: Listed[]; // that root's commands wanted as written; absent in older tasks
+  cmdPassed?: Record<string, { print?: string; at: number }>; // each one's last counted run
+  cmdBaseline?: Record<string, string>; // failure hash of one red before the first edit
   passedPrints?: Partial<Record<CheckKind, string>>; // the worktree each kind last passed on
   passedAt?: Partial<Record<CheckKind, number>>; // when each kind last passed (no git)
   baseline?: Partial<Record<CheckKind, string>>; // failure hash of a kind red before the first edit

@@ -5,10 +5,11 @@ import {
   checkOf,
   checkSettled,
   withoutStatus,
+  type Check,
   type CheckKind,
 } from "./flow-check";
 import { flowCommandRun } from "./flow-command";
-import { ensureRequired } from "./flow-required";
+import { ensureRequired, listedCommands } from "./flow-required";
 import { promptLevels, raiseLevels } from "./flow-levels";
 import { classifyPrompt, isResume } from "./flow-prompt";
 import { endEntry, type Ending } from "./flow-log";
@@ -44,7 +45,7 @@ export type CheckStart = {
   startPrint: string | undefined;
   kinds: CheckKind[];
   away?: string; // the task's other repo when the folder was judged
-};
+} & Pick<Check, "commands" | "solo">;
 
 let promptPrint: string | undefined; // the worktree when the last prompt came in
 let endedOnQuestion = false; // the last turn ended on a question to the user
@@ -124,7 +125,7 @@ async function commandDir(
 // evidence from a check outside it, and gets that repo back to say so.
 export async function flowCheckStart(
   $: EngineInterface,
-  kinds: CheckKind[],
+  ran: Pick<CheckStart, "kinds" | "commands" | "solo">,
   where?: { dir: string | undefined },
 ): Promise<CheckStart | { away: string } | undefined> {
   await state.lookup; // an edit's repo, still being found, decides where this check counts
@@ -138,7 +139,9 @@ export async function flowCheckStart(
   return {
     startedAt: await $.clock.now(),
     startPrint: await taskPrint($),
-    kinds,
+    kinds: ran.kinds,
+    commands: ran.commands,
+    solo: ran.solo,
     away,
   };
 }
@@ -171,6 +174,7 @@ export async function flowCheckEnd(
     start.startPrint,
     start.kinds,
     output,
+    start,
   );
   // The task's first failing check raises its levels once; later ones are the same work.
   const note =
@@ -313,8 +317,11 @@ export async function flowEdit(
         basePrint: undefined,
         required: undefined,
         requiredRoot: undefined,
+        listed: undefined,
         // Failures seen before the first edit were the session root's, not that repo's.
         baseline: {},
+        cmdPassed: undefined,
+        cmdBaseline: undefined,
       };
   });
   // Chained: a quicker edit meanwhile must not end the wait for this one.
@@ -524,12 +531,9 @@ export async function resetFlow($: EngineInterface) {
 
 export function flow(on: On) {
   on("tool.call", { tool: "Bash" }, async ($, e, next) => {
-    const found = checkOf(e.command);
-    const begun = found
-      ? await flowCheckStart($, found.kinds, {
-          dir: await commandDir($, e.command),
-        })
-      : undefined;
+    const dir = await commandDir($, e.command);
+    const found = checkOf(e.command, await listedCommands($, dir));
+    const begun = found ? await flowCheckStart($, found, { dir }) : undefined;
     const away = begun && !("startedAt" in begun) ? begun.away : undefined;
     const start = begun && "startedAt" in begun ? begun : undefined;
     const check = away ? undefined : found;

@@ -27,7 +27,8 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   Gemini switches in their hover table (`hooks/gemini-switch.ts`, `/gemini` in
   `hooks/gemini-command.ts`), Gemini's figures from
   `agy --print=/usage` in `hooks/agy-usage.ts`), model/effort per prompt and subagent
-  (`hooks/auto-model.ts` on the pure `hooks/model-policy.ts`, switches kept by `hooks/model-switch.ts`, the Claude plan in `hooks/plan.ts`, `/mode`; every started subagent noted and logged by `hooks/spawn-record.ts`), flow (`hooks/flow.ts` on the pure `hooks/flow-policy.ts`, `hooks/flow-check.ts` and
+  (`hooks/auto-model.ts` on the pure `hooks/model-policy.ts`, switches kept by `hooks/model-switch.ts`, the Claude plan in `hooks/plan.ts`, `/mode`; every started subagent noted and logged by `hooks/spawn-record.ts`), flow (`hooks/flow.ts` on the pure `hooks/flow-policy.ts`, `hooks/flow-check.ts`,
+  `hooks/flow-runners.ts`, `hooks/flow-required.ts`, `hooks/flow-listed.ts` and
   `hooks/flow-log.ts`, review and verifier glue in `hooks/flow-agents.ts`, evidence in
   `hooks/flow-evidence.ts` with hold advice in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, storage and git fingerprint in
   `hooks/flow-store.ts`: each change task's
@@ -109,7 +110,7 @@ product and `§ Backlog`, `setup` for AGENTS/decisions, `task-readiness/referenc
 - Hooks and scripts must work on Windows too (e.g. `npx` is `npx.cmd` there)
 - The mod (`hooks/*.ts*`) costs no context (it runs as code), so no total line budget: one
   purpose per file, ≤ ~300 lines each (larger → split). It reads only specs (`Status` +
-  criteria), `AGENTS.md § Commands` (flow: which kinds of check a task must pass; guard: `Protected:` globs), the title of `docs/product.md` and read-only git state,
+  criteria), `AGENTS.md § Commands` (flow: which commands and kinds of check a task must pass; guard: `Protected:` globs), the title of `docs/product.md` and read-only git state,
   plus `organizationType` from the login's `~/.claude.json` (`hooks/plan.ts`); it writes only
   `$.store` (pins among it). It starts Codex only for `mcp__kit__delegate`,
   `mcp__kit__run_task` and the window-sync ping: what a writing run changes is Codex's work, in

@@ -1,14 +1,12 @@
 import {
-  KIND_NAME,
-  KIND_RUN,
-  listedIn,
+  checkNeeds,
   noCheckAdvice,
   noCheckNote,
   otherSession,
 } from "./flow-advice";
 import type { CheckKind } from "./flow-check";
 import type { Task } from "./flow-policy";
-import { requiredMissing } from "./flow-required";
+import { commandsMissing, requiredMissing } from "./flow-required";
 
 // Evidence, pure: checks and reviews belong to the code they started on, by git's fingerprint
 // or, without git, the order of observed edits. A missing reviewer excuses a hold, not evidence.
@@ -102,7 +100,8 @@ const checked = (t: Task, print: string | undefined) =>
   (byPrint(t, print)
     ? t.checkedPrint === print
     : t.lastCheckAt > t.lastEditAt) &&
-  !requiredMissing(t, print).length;
+  !requiredMissing(t, print).length &&
+  !commandsMissing(t, print).length;
 const verifierCurrent = (t: Task, print: string | undefined) =>
   byPrint(t, print)
     ? t.verifiedPrint === print
@@ -156,18 +155,6 @@ export function reviewProblem(
   return undefined;
 }
 
-const checkNeeds = (t: Task, print?: string): string[] => [
-  ...(t.openKinds ?? []).map(
-    (kind) =>
-      `a passing ${KIND_RUN[kind]} on this code (${KIND_NAME[kind]} failed earlier)`,
-  ),
-  ...requiredMissing(t, print)
-    .filter((kind) => !(t.openKinds ?? []).includes(kind))
-    .map(
-      (kind) =>
-        `a passing ${KIND_RUN[kind]} on this code (${listedIn(t)} lists it)`,
-    ),
-];
 // No command this task was recognised as a check (a masked one counts as seen): the generic
 // "a passing check" would send the model hunting for something it cannot name.
 export const noCheckSeen = (t: Task): boolean =>
@@ -279,6 +266,11 @@ export function openLine(
   );
 }
 
+const asWritten = (t: Task, print: string | undefined): string =>
+  commandsMissing(t, print).length
+    ? " A command in backticks counts only as written, run in that AGENTS.md's folder (or the one its `cd` names; `cd <folder> &&` may precede it), not a part of it or with other arguments."
+    : "";
+
 export function holdText(
   t: Task,
   print: string | undefined,
@@ -292,7 +284,7 @@ export function holdText(
       "code) and fix what fails. This project has no such check → say so and stop.";
     sentences.push(
       needs.length
-        ? `kit flow: ${short(t.files)} still needs ${needs.join("; ")}. Run each missing check ${run}${baselineNote(t)}`
+        ? `kit flow: ${short(t.files)} still needs ${needs.join("; ")}. Run each missing check ${run}${asWritten(t, print)}${baselineNote(t)}`
         : noCheckSeen(t)
           ? `kit flow: ${short(t.files)} changed and ${noCheckNote(t)}. ${noCheckAdvice} Run it without a pipe that hides its exit code and fix what fails. This project has no such check → say so and stop.${baselineNote(t)}`
           : `kit flow: ${short(t.files)} changed after the last passing check. Run the check ${run}${baselineNote(t)}`,

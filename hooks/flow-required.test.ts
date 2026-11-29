@@ -232,10 +232,10 @@ test("a compound run is never recorded as a baseline", () => {
   expect(t.openKinds).toEqual(["static", "test"]);
 });
 
-test("a command flow cannot recognise as a check is not required", () => {
+test("an unrecognised command in words is not required", () => {
   expect(
     parseRequired(
-      "## Commands\n\n- Test: `./scripts/test.sh`\n- Lint: `npm run lint`\n- Typecheck: `tsc --noEmit`\n",
+      "## Commands\n\n- Test: ./scripts/test.sh by hand\n- Lint: `npm run lint`\n- Typecheck: `tsc --noEmit`\n",
     ),
   ).toEqual(["static"]);
 });

@@ -64,7 +64,7 @@ Written → continue here with **A** (don't stop at its report).
    `node "${CLAUDE_SKILL_DIR}/scripts/detect-tools.js" .` (read-only): its `Test`, `Lint / typecheck`,
    `Build`, `Security` and `Quality` lines are what the project evidently has; they fill
    `## Commands` and nothing is added that the output doesn't show. Existing lines stay; only
-   missing keys are filled (a `Lint` or `Typecheck` line counts as `Lint / typecheck`). Several `##` blocks (a monorepo) → one line per key per folder.
+   missing keys are filled (a `Lint` or `Typecheck` line counts as `Lint / typecheck`). Several `##` blocks (a monorepo) → one line per key per folder, as `cd <folder> && <cmd>`. kit's gate wants every `Test`/`Lint`/`Build` command that stands alone on medium and heavy work: put an optional one in parentheses or after a label (`e2e: …`).
 2. Write `AGENTS.md` (aim for ≤ 100 lines) from `${CLAUDE_SKILL_DIR}/references/agents-template.md`,
    filling only what you verified. Unknown → omit the line, never a placeholder. Hand-written
    content there stays as written: add only the sections it lacks. A symlinked `AGENTS.md` →

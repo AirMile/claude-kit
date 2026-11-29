@@ -956,7 +956,17 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   backlog needed.
 
   **The verify gate**: a turn that ends with changed code (not docs) is held until a passing
-  check ran on the code as it is now. Flow judges by what it sees itself: git's fingerprint
+  check ran on the code as it is now. On medium and heavy work the project's own commands
+  decide (`AGENTS.md § Commands`): every command a `Test`, `Lint / typecheck`, `Typecheck` or
+  `Build` line names on its own must itself pass on that code, so one test file or one linter
+  of several does not stand in. Optional: a command in parentheses or after a label (`e2e: …`),
+  a later one followed by words (the one a line opens with counts when flow knows it), and one
+  with a `<placeholder>`. It counts run as written in that file's
+  folder (or the one its listed `cd` names); env assignments, redirects, `npx`, a leading `cd`
+  to that folder and `npm run test` for `npm test` change nothing, other arguments or another
+  folder do. A listed command flow does not know counts too; one with a pipe, `;` or `||` asks only for its kind. One that was red before the first
+  edit counts while its failure is unchanged, run on its own; a failing run of several credits
+  none. `Security`, `Quality` and light tasks are not held to it. Flow judges by what it sees itself: git's fingerprint
   of the code's contents (so edits through the shell, a subagent or GPT count too, and a commit
   changes nothing), compared with the
   one the last passing check started on; without git, the order of the edits and checks.

@@ -34,7 +34,7 @@ const work = (over: Partial<Task> = {}): Task => ({
   ...over,
 });
 const ADVICE =
-  "Recognised: node --test, npm/pnpm/yarn test, vitest, jest, pytest, go test, cargo test, tsc, eslint, claude plugin test, build scripts. Run the project's test command through the Bash tool (the flow does not see PowerShell calls), or ask the user to add `Test:` to AGENTS.md § Commands; that command must start with one of the recognised runners, or it is ignored.";
+  "Recognised: node --test, npm/pnpm/yarn test, vitest, jest, pytest, go test, cargo test, tsc, eslint, claude plugin test, build scripts. Run the project's test command through the Bash tool (the flow does not see PowerShell calls), or ask the user to add `Test:` to AGENTS.md § Commands; a command listed there in backticks counts when run as written.";
 const review = (over: Partial<ReviewRecord> = {}): ReviewRecord => ({
   outcome: "pass",
   family: "gpt",
@@ -594,7 +594,7 @@ test("no shell call at all: the hold says no command was recognised as a check",
   expect(hold).toContain("node --test");
   expect(hold).toContain("`Test:`");
   expect(hold).toContain("through the Bash tool");
-  expect(hold).toContain("must start with one of the recognised runners");
+  expect(hold).toContain("counts when run as written");
   expect(hold).toContain("This project has no such check → say so and stop.");
   expect(hold).toContain("AGENTS.md § Commands");
 });
