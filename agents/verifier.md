@@ -28,7 +28,7 @@ criterion fail).
   `@ts-ignore`, `fallow-ignore` and the like), a skipped, focused or removed test (`.skip`,
   `.only`), or a weaker lint, type, test or quality rule or check command, with no reason in the
   task or next to it. Add each as a criterion line: `- [fail] no loosened check — <path:line,
-  what>`.
+what>`.
 - For each criterion decide **pass / fail / unclear** with evidence (unclear only when no
   human could test it as worded either: name what's vague; never instead of automating): a test name that genuinely exercises
   it (read the assertion: a test that cannot fail, asserts only existence (`toBeDefined()`), or
@@ -37,7 +37,8 @@ criterion fail).
   built-in browser, or a Playwright script). Test **only** the URL you were given: another port
   may serve a different session's code. Nothing answers there → start the dev command from
   `AGENTS.md` on that port; stop **only** processes you started; never `pkill` by name.
-  Check the console for errors on every page you visit.
+  Check the console for errors on every page you visit. A UI criterion → also at 390px wide and
+  with keyboard focus visibly on the touched controls.
 - In doubt whether something needs a human → it doesn't; automate it. Manual only for: real
   credentials, perception (feel, timing smoothness), physical device, audio, screen reader.
 - A check of a permission prompt: read the session's `permissionMode` first (in auto mode a

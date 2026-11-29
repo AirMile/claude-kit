@@ -5,7 +5,8 @@ paths:
 
 # Frontend edit rules
 
-- **Simplest CSS first**: pick one approach, apply it, let the user judge. No trial-and-error loops.
+- **Simplest CSS first**: pick one approach and apply it; look at the rendered result before a
+  second attempt. No blind trial-and-error.
 - **Use the project's tokens**: before an arbitrary value (`#hex`, `13px`, `w-[317px]`), look for an
   existing CSS variable, `@theme` value or Tailwind token and use that. A raw color with a `dark:`
   twin → change both (better: make it a token).

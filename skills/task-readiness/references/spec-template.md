@@ -11,7 +11,7 @@ Criteria are checked [x] when built AND verified. -->
 
 Status: defined
 Backlog: <the item's title or link, or —>
-Design: <Figma URL (or exported frame PNG), or —>
+Design: <Figma URL, frame PNG, or the UI reference (screenshot path, sibling route), or —>
 
 ## Goal
 

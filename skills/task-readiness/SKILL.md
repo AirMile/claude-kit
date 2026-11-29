@@ -17,6 +17,7 @@ flow (the mod) holds the turn's end until the checks of the latest code pass.
 - End result and how we know it is good: acceptance criteria (observable, never "code is
   clean"), an example if there is one, what is out of scope. Read `docs/product.md` non-goals and
   `docs/decisions.md`; a change that brings back a rejected alternative → say so first.
+- It changes what a user sees or does → read [references/ui.md](references/ui.md): a reference first.
 - List the assumptions the goal rests on; test each first or report it as untested. An unknown
   the running app can answer (a timing, a count) → measure it, don't guess.
 - Cannot state it → interview: one question at a time, the most blocking first, with a suggested
@@ -43,7 +44,7 @@ One exact check per criterion, from `AGENTS.md § Commands` first (`Test`, `Lint
 - A green check proves only what it measures: green lint says nothing about failing tests. No
   pipes that hide an exit code (`npm test | tail`).
 - No commands in `AGENTS.md` → say so and suggest `/setup` (it runs `detect-tools.js`).
-- Only a human can judge it (looks, feel, a real device) → report it as pending until they have.
+- Only a human can judge it (taste, feel, a real device) → report it as pending until they have.
 - Work outside the repo (a vault note, an external tool) → check it on that target; a review
   brief names those paths and excludes the repo's changes; a few lines of config need none.
 
@@ -60,7 +61,7 @@ Reply with this block. Goal confirmed (by the request or the user) and Open is "
 at once; otherwise wait for the answer.
 
 ```
-Goal:        <end result + how we know it is good>
+Goal:        <end result + how we know it is good · UI: the reference + what must stay>
 Size:        <files, lines, what was measured>
 Assumptions: <each: tested | untested>
 Tools:       <ready | missing: X → proposed fix>
