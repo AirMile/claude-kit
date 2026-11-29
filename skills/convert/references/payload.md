@@ -39,6 +39,9 @@ One row per section: `section → block (existing · new variant · new) → cor
 ## 4. Fields
 
 - Everything an editor would change is a field; structure and decoration stay code.
+- A page file's `## Search` title and description are editable per page: use the project's SEO
+  fields (`@payloadcms/plugin-seo` adds a `meta` group); none → the smallest fields that fit, a
+  schema change in the CMS table. Never add the plugin unasked. JSON-LD stays code, fed by CMS data.
 - Build fields with the project's own helpers (role scoping, locked lists, optional-when-empty,
   accent/emphasis text); copy an existing block's shape rather than plain Payload fields.
 - A list's `rows` choice must hold in the admin UI, access rules and server guard alike, from one
@@ -76,7 +79,7 @@ Migrations, seed and writing documents change a database other people may use.
   script. Content the client no longer wants (a row to drop) on a page that exists is the same
   case: the seed never removes it, so a script does; freeing a list needs none. The ask offers Draft / Publish; a never-published page stays 404 on its live route as
   a draft: say so in the ask, and in the report when a nav link now points to it (production
-  links to a 404 until then).
+  links to a 404 until then). Its page file stays `built`, never `live`.
 - A local-API script lives as a temp file inside the project (from the scratchpad imports and
   module type don't resolve); delete it afterwards. Writes pass the seed's revalidate opt-out
   (e.g. `context: { disableRevalidate: true }`): revalidate hooks throw outside Next.
@@ -103,7 +106,8 @@ Migrations, seed and writing documents change a database other people may use.
   (also the last one) and a moved row; a `locked` one throws on each. The guard test proves the
   server, not the admin UI: the manual item covers the UI.
 - No schema change intended → the migration create command with `--skip-empty` writes no file.
-- After the database step (if done): one render of the real page through the CMS. A draft page
+- After the database step (if done): one render of the real page through the CMS, with its title,
+  description, JSON-LD and links held against the page file's `## Search`. A draft page
   (preview needs a login) → render it in the temporary dev route via the local API
   (`payload.find({ …, draft: true })` → the block mapping), never through `/admin`.
 - Manual item for the user: read the page in `/admin` with the client role (tabs, labels, which

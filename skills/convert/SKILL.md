@@ -50,16 +50,16 @@ patch: fill the existing props/CMS defaults, skip steps 2, 3 and 5; verify that 
 
 Find the project's design tokens: CSS variables in the global stylesheet (`:root` / `@theme`),
 the Tailwind config, or a theme file. None exist → recommend running `/theme` with this frame
-first (AskUserQuestion: Run /theme first (Recommended) / Derive a minimal set here). Minimal
-set = colors, font families, a spacing scale and radii as CSS variables in the global
-stylesheet; say what you added.
+first (AskUserQuestion: Run /theme first (Recommended) / Derive a minimal set here). Minimal set
+= colors, font families, a spacing scale, radii: CSS variables in the global stylesheet; say so.
 
 ## 4. CMS
 
 `payload` in `package.json` → read `${CLAUDE_SKILL_DIR}/references/payload.md` now and apply it in
 the plan, build and verify steps below. No Payload → components take their content as props.
-Copy: `docs/pages/<slug>.md` for this page is `approved` → its text beats the frame's, and the
-plan lists each difference; no such file, or not approved → the frame, else `docs/product.md`.
+Copy: `docs/pages/<slug>.md` for this page is `approved` → its text beats the frame's; `built` or
+`live` → the text where its `Live in:` points does. The plan lists each difference. No file, `brief`
+or `text` → the frame, else `docs/product.md`. From `approved` on, plan and build its `## Search`.
 
 ## 5. Plan
 
@@ -119,11 +119,11 @@ Each round:
    dialogs): hover (computed cursor and visual change), keyboard focus, disabled and
    reduced-motion states. Group missing feedback as findings.
 
-After the loop: `Read` full-page screenshots at 390, 768 and 1024px against the Responsive rows,
-and at those and 1440 check no horizontal overflow (`scrollWidth === clientWidth`), no fixed box
-clipping text, no stack of equal cards over ~1.5 screens.
-
-Stop when no significant discrepancies remain or after round 3 (list what's left).
+Stop when no significant discrepancies remain or after round 3 (list what's left). Then `Read`
+full-page screenshots at 390, 768 and 1024px against the Responsive rows, and at those and 1440
+check no horizontal overflow (`scrollWidth === clientWidth`), no fixed box clipping text, no stack
+of equal cards over ~1.5 screens. Page file `approved` or later → the served title, description,
+JSON-LD types and links match its `## Search`; a mismatch or no render goes in the report.
 
 ## 8. Refine and finish
 
@@ -131,10 +131,10 @@ Open the page in the browser pane when the session has one (`preview_start` the 
 `navigate` to the route; Payload: the temporary dev route, kept until approval) so the user can
 scroll and click. No pane, or it can't reach the server (e.g. the read-only one) → send the
 final screenshot and the frame's with `SendUserFile`. AskUserQuestion: Looks right
-(Recommended) / Adjust (describe).
-Adjust → targeted edit + re-screenshot, repeat.
+(Recommended) / Adjust (describe) → targeted edit + re-screenshot, repeat.
 
-Record a non-obvious convention with `lessons`; commit when requested.
+Approved text now rendered from code or CMS → page file: `## Text` becomes `Live in: <place>`,
+`Status: built`. Record a non-obvious convention with `lessons`; commit when requested.
 
 ## Report
 

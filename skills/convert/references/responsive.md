@@ -2,7 +2,8 @@
 
 Goal: a deliberate layout per width, not the desktop layout stacked into one column. Authority:
 a mobile/tablet frame > the site's existing collapse pattern (grep its carousel, tabs and section
-components; reuse them with their breakpoints, never a second carousel) > the defaults below.
+components; reuse them with their breakpoints, never a second carousel) > the defaults below. No
+design frame at all → the last two; lines about a frame's values don't apply.
 
 ## Widths
 

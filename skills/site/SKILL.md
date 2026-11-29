@@ -20,8 +20,10 @@ instead of taking text from a frame. These are guidelines: the user may go anoth
   this page → offer `/seo` (the user starts them; a page with search value gets its term and
   questions there). Declined → go on without a main term.
 - The file exists → go on from its `Status`: `brief` → step 3 · `text` → step 4 · `approved` →
-  say so; a requested change that alters the meaning sets it back to `text` · `live` → the text
-  is where `Live in:` says: change it there, and note a change in meaning under `Approved:`.
+  say so (its text already in the code or CMS → step 5); a requested change that alters the
+  meaning sets it back to `text` · `built` or `live` → the text is where `Live in:` says: change
+  it there, and note a change in meaning under `Approved:`. A change that is not public yet →
+  `built`; a `built` page → step 5's live check.
 - A design for this page exists already → say once that the text normally comes first, then
   fill the brief from the design and the answers below. Never block on it.
 
@@ -43,6 +45,9 @@ Write `docs/pages/<slug>.md` from `${CLAUDE_SKILL_DIR}/references/formats.md`, `
   phone questions, the plan's questions).
 - **Sections**, in reading order: each answers a question or serves the action. One that does
   neither goes. No preferred length: as long as the questions need.
+- **Shows**, per section: what the visitor sees besides the words (a photo, screenshot, demo,
+  video or figure that backs it up), or `text only` on purpose. A page that exists → start from
+  what it shows now; a visual that would disappear → say so when you show the brief.
 - **Proof**, per claim a section makes: where it comes from (a client answer, a photo, a case, a
   certificate, a figure with its source). No source → `missing: <what to ask>`. Never invent a
   number, review, client name, price or guarantee, and never soften a missing claim into a
@@ -77,10 +82,17 @@ page goes live each is proven or removed.
 ## 5. After approval
 
 - Design and build come next (`/convert` with a frame, else `task-readiness`). The build task
-  takes its criteria from the file: the sections, title, description, schema and links.
+  takes its criteria from the file: the sections and what each shows, title, description, schema
+  and links.
+- No frame → lay out by `${CLAUDE_PLUGIN_ROOT}/skills/convert/references/responsive.md` (the
+  project uses Payload → also `payload.md` next to it). Before the commit, show the user
+  screenshots at 390, 768 and 1024px, each held against the brief: reading order, primary
+  action, what every section shows. Their yes closes the design.
 - Design may send text back (a heading that does not fit): change the file in the same step and
   note it; a change in meaning → back to `text`.
 - Once the text is in the CMS or the code, replace `## Text` with `Live in: <place>` and set
-  `Status: live`. From then on that place holds the text.
+  `Status: built`. From then on that place holds the text.
+- Live check: set `Status: live` only after the public page answers 200 and shows the text that
+  place holds (WebFetch or the browser). A draft, or a change not pushed or deployed → `built`.
 
 Report in a line or two: the page, its status, how many claims are `missing`, and the next step.

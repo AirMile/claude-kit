@@ -524,6 +524,10 @@ layout and (Payload) a CMS table → build (flex/grid, semantic HTML, real copy,
 → **verify loop** (max 3 rounds: screenshot vs frame, console errors, computed values, motion)
 → check at 390 / 768 / 1440 px → you approve the final screenshot.
 
+**Page file**: with a `docs/pages/<slug>.md` from `/site` that is approved or later, its text
+(once built: the text in the code or CMS) beats the frame, and its title, description, schema and
+links are planned and checked on the served page; on Payload title and description are editable.
+
 **Payload projects** (`references/payload.md`): every text, image, link and list item becomes a
 field the editor can change; existing blocks with a new variant come first, design-only sections
 go in the project's own config, not a shared core. Follows the project's "add a section"
@@ -691,9 +695,13 @@ It reads what is known (`docs/product.md`, the intake answers and page plan in `
 the page as it is now) and writes `docs/pages/<slug>.md`: the page's goal, visitor and primary
 action, the questions it answers, its sections in order, and per claim where the proof comes
 from. A claim without a source is marked `missing` and becomes a question for the client; it is
-never invented or written around. Then it drafts the text from the brief, you edit it, and only
-your (or the client's) yes sets it to `approved`, with the date and who. `/convert` uses approved
-text over the copy in a Figma frame and reports the differences. A line in the project's
+never invented or written around. Each section also says what the visitor sees besides the words.
+Then it drafts the text from the brief, you edit it, and only your (or the client's) yes sets it
+to `approved`, with the date and who. Once the text is in the code or CMS the file points there
+and says `built`; `live` only after the public page shows it. Without a Figma frame the build is
+checked at 390, 768 and 1024px against the brief and you see the screenshots. `/convert` uses the
+approved text (later the text in the code or CMS) over the copy in a frame, reports the
+differences, and takes the file's title, description, schema and links. A line in the project's
 `AGENTS.md` makes later sessions read the page file before designing or building. Research and
 the page plan for a whole site are still `/intake` and `/seo`; this is the first step of the
 website system in `docs/specs/website-system.md`.
