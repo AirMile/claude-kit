@@ -32,8 +32,8 @@ steps or the baseline.
   lives in the vault. The old header has no `## Competitors`.
 - Vault, already asking for this: a brief per URL before design (`evers seo.md` §3), a service
   page template with scope, price factors, proof, FAQ and CTA (`AERTX/website checklist.md` §3).
-- Stale: `skills/seo/references/schema.md:13` says FAQ rich results still show for some sites;
-  Google removed the feature on 2026-05-07 [G-upd].
+- Fixed since: `skills/seo/references/schema.md` said FAQ rich results still show for some
+  sites; Google removed the feature on 2026-05-07 [G-upd].
 - Wrong: a Search Console export (impressions) can fill `volume/mo`
   (`skills/seo/SKILL.md:42`, `:106`). `AGENTS.md` said `task-readiness` reads `docs/seo.md`;
   nothing in that skill does (corrected with increment 1).
@@ -90,6 +90,11 @@ Rules, soft (skills are guidelines):
 | Keep redirects at least a year                                                        | [G-move]         |
 | Bing: IndexNow, sitemap, one topic per URL, key facts early; NOARCHIVE blocks Copilot | [B]              |
 | Local results rest on relevance, distance and prominence                              | [GBP]            |
+| Several robots tags combine, the stricter wins; `nosnippet` also limits AI Overviews  | [G-robots]       |
+| A crawler follows its own robots group, else `*`; its groups are combined             | [RFC9309]        |
+| Search bots and training bots are separate robots agents                              | [OAI] [ANT] [PX] |
+| A permanent redirect is a 301 or 308                                                  | [G-redirect]     |
+| axe ships `target-size` disabled                                                      | [axe]            |
 
 - [NN-cs] https://www.nngroup.com/articles/content-strategy/ (2022)
 - [NN-lc] https://www.nngroup.com/articles/layout-vs-content/ (2015)
@@ -103,6 +108,13 @@ Rules, soft (skills are guidelines):
 - [G-upd] https://developers.google.com/search/updates
 - [B] https://www.bing.com/webmasters/help/webmaster-guidelines-30fba23a
 - [GBP] https://support.google.com/business/answer/7091
+- [G-robots] https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
+- [RFC9309] https://www.rfc-editor.org/rfc/rfc9309.txt
+- [OAI] https://developers.openai.com/api/docs/bots
+- [ANT] https://support.claude.com/en/articles/8896518
+- [PX] https://docs.perplexity.ai/docs/resources/perplexity-crawlers
+- [G-redirect] https://developers.google.com/search/docs/crawling-indexing/301-redirects
+- [axe] https://github.com/dequelabs/axe-core/blob/develop/lib/rules/target-size.json
 
 ## Variants
 
@@ -141,9 +153,11 @@ approval record, the check log, no `--expect` script mode, page route first.
   the user steps (Search Console: verify, sitemap, client as owner, generative AI features
   included; Bing Webmaster Tools), records the baseline and offers a monthly measure item for
   the backlog (added on the user's yes).
-- `site` references: `formats.md` (both formats + the schema "never" rules), `questions.md`
-  (today's client questions, access included, plus texts, photos, tone and who writes). Target
-  about 120 lines.
+- `site` references: `formats.md` (both formats + the schema table and its "never" rules, today
+  `skills/seo/references/schema.md`, which `site` reads), `questions.md` (today's client
+  questions, access included, plus texts, photos, tone and who writes). Target about 120 lines.
+- Hints, no criteria: two main terms whose top 10 mostly overlaps are probably one page; the
+  Search Console generative AI report is extra search data when the user brings it.
 - `site-check` references: `prospect.md` (today's report template). About 100 lines.
 - Scripts (`site-check/scripts/`, deterministic only):
   - `site-facts.js`: today's `seo-facts.js` + test with grouped user agents fixed. The model
@@ -283,6 +297,25 @@ Increment 3:
       protected preview on indexing — check: eval `site-check-log`.
 - [ ] `/site-check` at a first go-live lists the account steps, records a baseline and offers
       the monthly backlog item — check: eval `site-check-first-live`.
+- [ ] `site-facts.js` reads every robots meta tag (`robots` and `googlebot`) and the strictest
+      rule wins (today `index` followed by `noindex` gives `index`) — check:
+      `node skills/site-check/scripts/site-facts.test.cjs`.
+- [ ] `site-facts.js` reports each search bot that has its own robots group (Googlebot, Bingbot,
+      OAI-SearchBot, Claude-SearchBot, PerplexityBot) as `bots: {name: {blocked, allowed}}`,
+      matching without case and combining groups; other bots follow `*`; a robots.txt that does
+      not answer 200 is unknown — check: the same test.
+- [ ] `/site-check` lets a bot's own group override `disallowAll`; High only when Googlebot or
+      Bingbot may not fetch production pages, Medium for a blocked AI search bot or
+      `nosnippet` / `max-snippet:0` on the home or a service page; `noarchive` / `nocache` is a
+      note about Copilot; training bots are not reported — check: eval `site-check-bots` (facts
+      handed over as a file, no network).
+- [ ] `/site-check` runs axe with its `target-size` rule enabled, at 375 px — check: eval
+      `site-check-target-size` (plan only, like `audit-interaction-command`).
+- [ ] `/site-check` requests every `redirects from` URL: 301 or 308 hops ending in a 200 on the
+      planned page; a 404, a 302 or 307, or another target (the home page too, unless planned)
+      is a blocker, more than one hop a should-fix; canonical and sitemap hosts are judged on
+      production only, after the deploy — check: a script test against a local server or a
+      manual run, chosen when built.
 - [ ] No live reference to the four old skills or `docs/seo.md` except the migration line —
       check, expect only that line:
       `git grep --untracked -nE '((^|[^a-z0-9_.])/|kit:)(intake|seo|scan|audit)([^a-z/-]|$)|skills/(intake|seo|scan|audit)([^a-z-]|$)|docs/seo\.md' -- . ':!docs'`
@@ -311,7 +344,14 @@ renamed or removed. Approved by Miles (2026-11-28): two entry points (`site`, `s
 `/site page` alone as increment 1. Open, both manual and the user's: the `/convert` run on a
 frame with an outdated heading, and the proof on one real page (which page, and which shared
 document the client approves text in; advice: the user edits kit's draft). Next: that proof,
-then increment 2. Not done: the stale FAQ line in `skills/seo/references/schema.md`.
+then increment 2.
+
+Approved by Miles (2026-11-29), after reviews by Claude Fable, GPT Sol and Gemini: the FAQ line
+is fixed (eval `site-faq-schema`), the schema table moves to `site` in increment 2, and
+increment 3 gained the criteria on robots tags, search bots, `target-size` and redirects. A
+scan, audit, prospect check or site move before increment 3 → build its criterion first, in the
+old skill (`/improve`). The impressions-as-volume error waits for increment 2 unless `/seo` runs
+on a Search Console export before then.
 
 ## Verify
 
@@ -319,6 +359,9 @@ Increment 1 (2026-11-28): evals `site-page-brief` and `site-on-demand` 1.00 (one
 `node skills/scan/scripts/seo-facts.test.cjs`, `claude plugin validate .` (root and scratch
 copy), `node hooks/push-guard.test.cjs`, `node hooks/codex-hooks.test.cjs` pass; a Gemini review
 failed on eval graders, then passed after the fixes. The two manual criteria are open.
+FAQ line (2026-11-29): eval `site-faq-schema` 0.67 on the old line (the brief added `FAQPage`),
+1.00 after; `site-page-brief`, `site-on-demand` and `seo-no-invented-volumes` 1.00 before and
+after (one run each). The increment 3 criteria added that day are not built.
 Unverified: why
 `scan`/`audit` go unused (guess: manual-only, separate commands, scan's next step waits on the
 client, audit comes last and is heavy); that content-first improves ranking (no source says so);
