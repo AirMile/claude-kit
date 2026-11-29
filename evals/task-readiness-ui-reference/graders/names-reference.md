@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: "(reference|referentie).{0,400}(must stay|stays|keep|blijft|difference|verschil|compare)"
+pattern: "Goal:(?:(?!\\n\\s*Size:).)*\\b(reference|referentie|compar\\w+|vergelijk\\w*|screenshot|sketch|schets|sibling)\\b"
 flags: is
 ---
