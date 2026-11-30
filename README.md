@@ -800,7 +800,9 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
 
 - **Before native compaction** (auto, `/compact`, plugin or precompute), it adds preservation
   priorities: the current request and user corrections, decisions and reasons, failed attempts,
-  test evidence, blockers, next steps and developments since the spec's last `Handoff`. Explicit
+  test evidence, blockers, next steps and the state of the work as the chat last showed it
+  (uncommitted files, commits, pushes, branch, running subagents; unseen state is called
+  unknown). With an open spec also developments since its last `Handoff`. Explicit
   `/compact <instructions>` take priority. It does not prune history or call a second summarizer.
 - **After a compaction** (auto or `/compact`) it adds one line to the new context: slug,
   `Status`, criteria done, and "re-read the spec, `## Handoff` first". That line comes from

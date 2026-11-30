@@ -167,9 +167,15 @@ test("every main compaction trigger adds preservation priorities and keeps user 
       "failed",
       "tests",
       "next",
-      "Handoff",
+      "uncommitted",
+      "pushed",
+      "branch",
+      "subagents",
+      "unknown",
     ])
       expect(e.instructions).toContain(word);
+    // Without an open spec there is no Handoff to measure from.
+    expect(e.instructions).not.toContain("Handoff");
     expect(e.messages).toEqual(HISTORY);
   }
   expect(w.modelCalls).toEqual([]);
@@ -186,6 +192,7 @@ test("feature branches retain the spec recovery note after the native summary", 
   const w = world(on, { branch: "feat/login", spec: "login" });
   const result = completed(await compactNoReply($, input()));
   expect(w.seen[0]!.instructions).toContain("docs/specs/login.md");
+  expect(w.seen[0]!.instructions).toContain("since its last Handoff");
   expect(result.messages[0]).toEqual(NATIVE.messages[0]);
   expect(result.messages[1]!.text).toContain("Status: building");
   expect(result.messages[1]!.text).toContain("criteria 1/2");
