@@ -32,6 +32,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/improve](#improve)
   - [/codex](#codex-1)
   - [/audit](#audit)
+  - [/prospects](#prospects)
   - [/scan](#scan)
   - [/intake](#intake)
   - [/seo](#seo)
@@ -109,7 +110,7 @@ On Windows, copy the file instead (symlinks need admin rights there).
 
 - A local-folder install reads this repo directly: start a new session to use edits. A release for the copies (Codex, claude.ai) bumps `version` in both
   `plugin.json` files. A GitHub install updates with `claude plugin marketplace update airmile
-  && claude plugin update kit@airmile`.
+&& claude plugin update kit@airmile`.
 - The desktop app can load its own copy from the claude.ai marketplace `claude-kit` (synced from
   GitHub) instead. Updating it is manual: after a push, open the plugins section of claude.ai,
   press **Check for updates** (Add › Manage marketplaces; "Sync automatically" has lagged
@@ -239,15 +240,15 @@ your-project/
         └── <slug>.md      one per feature: criteria, status, verify result, later fixes
 ```
 
-| File                   | Written by                    | Read by                                        | Loaded into context                          |
-| ---------------------- | ----------------------------- | ---------------------------------------------- | -------------------------------------------- |
-| `AGENTS.md` (root)     | `/setup`, `lessons`           | every session                                  | always, at session start                     |
-| `<dir>/AGENTS.md`      | `lessons`                     | every session                                  | lazily, when Claude reads a file in that dir |
-| `docs/product.md`      | `/product`                    | `/task-readiness`, `/convert`, `/setup`        | on demand                                    |
-| `docs/specs/<slug>.md` | `/task-readiness`             | `/task-readiness`, verifier                    | on demand                                    |
-| `docs/decisions.md`    | `/task-readiness`, `/setup`   | `/task-readiness`                              | on demand                                    |
-| `docs/seo.md`          | `/scan`, `/intake`, `/seo`    | `/seo`, `/site`, `/audit`                      | on demand                                    |
-| `docs/pages/<slug>.md` | `/site`                       | `/convert`, design and build sessions          | on demand                                    |
+| File                   | Written by                  | Read by                                 | Loaded into context                          |
+| ---------------------- | --------------------------- | --------------------------------------- | -------------------------------------------- |
+| `AGENTS.md` (root)     | `/setup`, `lessons`         | every session                           | always, at session start                     |
+| `<dir>/AGENTS.md`      | `lessons`                   | every session                           | lazily, when Claude reads a file in that dir |
+| `docs/product.md`      | `/product`                  | `/task-readiness`, `/convert`, `/setup` | on demand                                    |
+| `docs/specs/<slug>.md` | `/task-readiness`           | `/task-readiness`, verifier             | on demand                                    |
+| `docs/decisions.md`    | `/task-readiness`, `/setup` | `/task-readiness`                       | on demand                                    |
+| `docs/seo.md`          | `/scan`, `/intake`, `/seo`  | `/seo`, `/site`, `/audit`               | on demand                                    |
+| `docs/pages/<slug>.md` | `/site`                     | `/convert`, design and build sessions   | on demand                                    |
 
 ### AGENTS.md
 
@@ -440,14 +441,14 @@ It detects one of five situations:
 **Migrate (v1 → kit)** moves the durable parts of v1's state and leaves `.project/` untouched so
 you can delete it when satisfied:
 
-| v1 source                                        | kit destination                                                       |
-| ------------------------------------------------ | --------------------------------------------------------------------- |
-| Generated `CLAUDE.md`                            | real rules/runbooks/pitfalls → `AGENTS.md`; template sections dropped |
-| `AGENTS.md` symlinked to `CLAUDE.md`             | replaced by a real file                                               |
-| `.project/project-seed.md`                       | `docs/product.md`                                                     |
-| `.project/backlog.json` (open, board order)      | the backlog named in `AGENTS.md § Backlog`; cancelled items stay out  |
-| `.project/conventions.md`                        | project rules → `AGENTS.md § Conventions`                             |
-| `.project/project-context.json` learnings        | ≤ ~15 non-derivable ones → root or nested `AGENTS.md`                 |
+| v1 source                                   | kit destination                                                       |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| Generated `CLAUDE.md`                       | real rules/runbooks/pitfalls → `AGENTS.md`; template sections dropped |
+| `AGENTS.md` symlinked to `CLAUDE.md`        | replaced by a real file                                               |
+| `.project/project-seed.md`                  | `docs/product.md`                                                     |
+| `.project/backlog.json` (open, board order) | the backlog named in `AGENTS.md § Backlog`; cancelled items stay out  |
+| `.project/conventions.md`                   | project rules → `AGENTS.md § Conventions`                             |
+| `.project/project-context.json` learnings   | ≤ ~15 non-derivable ones → root or nested `AGENTS.md`                 |
 
 You get a preview and one confirmation before anything is written. A run that stops halfway
 leaves a `migrating from v1` line in `docs/decisions.md`, so the next `/setup` picks it up.
@@ -644,6 +645,26 @@ which groups to fix now (the small safe ones are recommended); the rest becomes 
 after your confirmation. The report can be saved as `docs/audits/<date>.md` to show a client what was
 checked. With a `docs/seo.md` it also checks each planned SEO page: its main term in title or
 h1, the page in the sitemap, its schema types.
+
+### /prospects
+
+Builds a short list of local businesses in one sector whose own site gives a reason to contact
+them. It never contacts anyone and never collects e-mail addresses.
+
+```
+/prospects schilders, Vlaardingen Schiedam   one sector, named places
+/prospects                                   asks for the sector; places from the project
+```
+
+The reasons come from the client case the letter will cite. Names come from a business register
+or trade list and web search; a domain is never guessed. A script (`scripts/site-facts.js`)
+counts what the home page offers a visitor (a phone number to tap, a way to ask for a quote,
+forms, images) and names a certificate error. Those counts only say where to look: every site
+is then opened in the browser at phone width, up to a budget (default 20), and only what was
+seen there counts. A business is usable with two seen reasons; size and legal form are checked
+or marked "not checked", never guessed. The note holds the list, one letter point per seen
+reason and what was dropped and why. A business that made the list gets its one-page check from
+`/scan`, run from outside the project folder.
 
 ### /scan
 
@@ -854,7 +875,7 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   up. A `/task-readiness` command quoted in any kit note never selects a spec. A store kit can't
   read is never taken as empty: flow keeps its task and writes nothing over other chats'.
 - **You see what came back**: a toast after each main-chat compaction (`kit: compacted 320k →
-  28k · restored …`), with what was shortened or unreadable. Every completed compaction (native,
+28k · restored …`), with what was shortened or unreadable. Every completed compaction (native,
   yours or kit's) goes into a per-project ledger of the last 50 (tokens before/after, who
   started it, what was restored). `/kitcompact status` shows the state, the threshold and the latest rows;
   `/kitcompact off|on` per project (`/autocompact` is Claude Code's own command). A compact that fails turns it off until `/clear`.
@@ -1173,7 +1194,8 @@ small changes; use `/task-readiness` once it's a feature.
 | Small tweak               | just ask in chat, then `/commit`                                                           |
 | Several things at once    | one desktop session per task, each with the **worktree** option; `/task-readiness` in each |
 | Go live / release         | `/commit feature=<slug>` (checks, a scan of what goes out, merge and push)                 |
-| Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                        |
+| Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                       |
+| Find prospects            | `/prospects <sector>, <places>` → a short list with what was seen on each site             |
 | Free check for a prospect | `/scan <url>` outside a project → send the one-page report                                 |
 | SEO for a client          | `/scan` → `/intake` (once) → `/seo` → `/site page` + build per page → `/audit` → go live   |
 | Monthly SEO               | `/scan` → `/task-readiness` the points it adds; `/seo` again each quarter                  |
