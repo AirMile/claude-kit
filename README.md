@@ -584,11 +584,15 @@ The chain: `/theme` (tokens) → `/intake` and `/seo` (research, page plan) → 
 (goal, sections, proof, approved text) → `/design-page <slug>`. A page with a Figma frame goes to
 `/convert` instead.
 
+**Mobile first**: every composition is decided on the phone width first and then widened; the
+CSS, the checks and your final approval follow that order.
+
 **Steps**: read the page file, the tokens and what the project already has (section components,
 CMS blocks, a built page as the look to continue) → **a proposal you accept or revise**: what
-the first screen leads with, then per section its job, composition, what it shows, the component
-(reused, a variant, or new), the phone and tablet layout, the one or two sections that carry
-the page, the rhythm across sections and what it costs (new components, Payload migrations) →
+the first screen leads with, then per section its job, what it shows, the component (reused, a
+variant, or new) and its composition on phone, tablet and desktop, the one or two sections that
+carry the page, the rhythm across sections and what it costs (new components, Payload
+migrations) →
 where it matters, **two or three working variants of one section on a temporary page** you
 pick from in the browser → build in the project's stack with the text word for
 word → **verify loop** (max 3 rounds: screenshots at 390 / 768 / 1024 / 1440 px, console,

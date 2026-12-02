@@ -10,6 +10,9 @@ The words are decided (`/site`), the values are decided (`/theme`). This skill d
 layout: which composition carries each section, in which order of weight, and builds it. One
 page per run. These are guidelines: the user may go another way.
 
+**Mobile first.** Every composition is decided at 390, then widened at 768 and from 1024: a
+wider screen adds columns and room, it is never the design the phone gets squeezed from.
+
 ## 0. Route
 
 - Not a kit project (no `AGENTS.md`) → stop: `/setup` first.
@@ -19,9 +22,9 @@ page per run. These are guidelines: the user may go another way.
   text comes first and offer `/site page <slug>`; the user goes on anyway → design from what
   the file holds, never write text it lacks.
 - `built` or `live` → a redesign: the text is where `Live in:` points. Screenshot the route
-  first (dev server: step 4's rule); the proposal lists only what changes. The user finds the
-  page too plain → one section at a time through step 2's variants, each placed before the
-  next; still at most two moments, and step 4 runs once on the whole page at the end.
+  first at 390 and 1440 (dev server: step 4's rule); the proposal lists only what changes. The
+  user finds the page too plain → one section at a time through step 2's variants, each placed
+  before the next; still at most two moments, and step 4 runs once on the whole page at the end.
 - No design tokens (`@theme`, `tailwind.config.*`, `:root` variables, a theme file) →
   AskUserQuestion: Run `/theme` first (Recommended) / Derive a minimal set in step 3 (colors,
   fonts, spacing, radii as CSS variables in the global stylesheet; say so).
@@ -34,7 +37,7 @@ page per run. These are guidelines: the user may go another way.
   components.
 - What exists: the section components and CMS blocks with their variants (glob and grep, don't
   guess), the shared Section wrapper, header and footer. A page is already built → screenshot it
-  at 1440: that is the look this page continues.
+  at 390 and 1440: that is the look this page continues.
 - `payload` in `package.json` → read `${CLAUDE_PLUGIN_ROOT}/skills/convert/references/payload.md`
   now; its lines about a frame's values don't apply.
 - Assets: per `shows:`, is the file there? List what is missing before the proposal. Proof is
@@ -44,14 +47,16 @@ page per run. These are guidelines: the user may go another way.
 
 Read `${CLAUDE_SKILL_DIR}/references/craft.md`. Nothing is written yet. Show, in the chat:
 
-- **Lead**: the one thing the first screen shows, taken from this subject (its place, product,
-  work), and where the primary action sits.
+- **Lead**: the one thing the first screen shows at 390, taken from this subject (its place,
+  product, work), and where the primary action sits.
 - **Sections**, one row each in reading order: `section · job (the question it answers) ·
-composition · shows · component (reuse <name> | variant of <name> | new) · 390 / 768`. The
-  two widths follow `${CLAUDE_PLUGIN_ROOT}/skills/convert/references/responsive.md`.
+shows · component (reuse <name> | variant of <name> | new) · 390 · 768 · ≥1024`, the
+  composition written per width, 390 first. 390 and 768 follow
+  `${CLAUDE_PLUGIN_ROOT}/skills/convert/references/responsive.md`, ≥1024 craft.md § Composition.
 - **Moments**: the one or two sections that carry the page, each with what the visitor sees
-  and does there (craft.md § Moments). The other sections get care in the detail, not an
-  effect. No section's content has such a shape → say so; never force one.
+  and does there at 390 (touch, no hover), then what a wider screen adds (craft.md § Moments).
+  The other sections get care in the detail, not an effect. No section's content has such a
+  shape → say so; never force one.
 - **Rhythm**: per section its background role and density, so the alternation is visible.
 - **Cost**: how many components or blocks are new; on Payload the CMS table from
   `payload.md` and how many schema migrations. Header or footer missing → named here.
@@ -65,7 +70,7 @@ changed. Ask: Accept / Revise. Revise → rework the named sections and show the
 brief does not settle, or a section the user calls plain: build two or three variants of that
 section on a temporary route (`noindex`, the real components, the page's own text, props
 instead of CMS fields: no migration or seed for a variant), never two whole pages. They differ
-in composition, not in a detail. The user picks in the browser, at 1440 and 390. Still
+in composition, not in a detail. The user picks in the browser, at 390 and then 1440. Still
 undecided → a blind opinion from another model family (`mcp__kit__delegate` role `plan`: the
 files, what the user said, not your own preference; not available → skip it), weigh it, then
 propose one. Place the choice and delete the route. Nobody to pick (a non-interactive run) →
@@ -75,6 +80,10 @@ no variants: build the proposal's composition and say so.
 
 - Reuse first: an existing component or block with a variant beats a new one. Payload: follow
   `payload.md` and the project's recipe; migrations and seeding are asked first.
+- Mobile first in the CSS: unprefixed styles are the phone, `min-width` breakpoints (`md:`,
+  `lg:`) add to it; no `max-width` media queries (`max-md:`, `@media (max-width: …)`) in new
+  code. A reused component written the other way is not rewritten; wrong at 390 → fix it there
+  and re-check a built page that uses it.
 - Tokens only (`rules/frontend.md`); layout with flex/grid + gap; semantic HTML, one `h1`, alt
   text, labelled controls, visible focus.
 - Text word for word from the page file. A sentence may be split up (a list, a figure set
@@ -83,8 +92,10 @@ no variants: build the proposal's composition and say so.
 - `## Search`: title, description, schema types and links.
 - Motion: the project's patterns first. New motion only where it carries a moment: driven by
   the visitor (scroll, open, hover), never endless, off under `prefers-reduced-motion`, all text
-  in the DOM, and the plain layout where it does not fit (a small or low screen, no script).
-  Nothing depends on hover alone: touch and keyboard reach it and a visible cue says it responds.
+  in the DOM, and the plain layout where it does not fit (a low screen, no script). A moment
+  works at 390 by touch; if one can only work wide, the proposal says so and the phone gets the
+  plain layout. Nothing depends on hover alone: touch and keyboard reach it and a visible cue
+  says it responds.
 - A `modern-web-guidance` skill installed → use it for a concrete HTML/CSS choice.
 
 ## 4. Verify (max 3 rounds)
@@ -94,11 +105,12 @@ refused → the running one read-only; see `AGENTS.md § Git`). Stop only what y
 
 Each round:
 
-1. Scroll top to bottom once, then `Read` full-page screenshots at 390, 768, 1024 and 1440.
+1. Scroll top to bottom once, then `Read` full-page screenshots at 390, 768, 1024 and 1440,
+   in that order; fix 390 before judging the wider ones.
 2. Console errors → fix first. No horizontal overflow (`scrollWidth === clientWidth`).
 3. The checks in craft.md: its Measure list on the render (computed values), the rest on the
    screenshots.
-4. A moment: scroll through it at 1440×900, 1366×600 and 390, with reduced motion and by
+4. A moment: scroll through it at 390, 1440×900 and 1366×600, with reduced motion and by
    keyboard; its text is in the DOM in every state and the distance to the sections above and
    below is the site's own section spacing. The temporary variant route is gone (404).
 5. Against the page file: reading order, the primary action, what every section shows, and the
@@ -113,9 +125,10 @@ after round 3 (list what is left).
 
 ## 5. Finish
 
-Open the page in the browser pane when the session has one, else send the screenshots with
-`SendUserFile`. AskUserQuestion: Looks right (Recommended) / Adjust (describe) → targeted edit +
-new screenshot. Whether it looks good is the user's call: only their yes closes the design.
+Send the 390 and 1440 screenshots with `SendUserFile`, 390 first, and open the page in the
+browser pane when the session has one. AskUserQuestion: Looks right (Recommended) / Adjust
+(describe) → targeted edit + new screenshots. Whether it looks good is the user's call: only
+their yes closes the design.
 
 Then the page file: `## Text` becomes `Live in: <place>`, `Status: built` (a redesign keeps both). Record a non-obvious
 convention with `lessons`; commit when requested.

@@ -8,7 +8,8 @@ or the site gives a reason; name it in the proposal.
 
 ## Composition
 
-Each section's composition comes from its content, not from a habit:
+Each section's composition comes from its content, not from a habit. The table names the form
+from 1024; the 390 and 768 forms come from `/convert`'s `responsive.md`.
 
 | Content                   | Composition                                              |
 | ------------------------- | -------------------------------------------------------- |
@@ -19,9 +20,10 @@ Each section's composition comes from its content, not from a habit:
 | parallel items (services) | one large + the rest smaller, or a grid of equal cards   |
 | a quote or review         | one at reading size with name and source, not a card row |
 
-- No two adjacent sections share both column layout and background role.
-- At most one grid of equal cards on the page. A second set of parallel items takes another
-  composition from the table.
+- No two adjacent sections share both column layout and background role (judged from 1024: a
+  phone is one column).
+- At most one grid of equal cards on the page (judged from 1024). A second set of parallel
+  items takes another composition from the table.
 - The first screen leads with what the page file's first section `shows`. A row of big numbers
   under the heading only when the figures are the proof and have a source.
 - Numbers such as 01 / 02 / 03 only where the order is real.
@@ -72,5 +74,5 @@ sections carry it; more and nothing stands out.
 Measured in the page, per width: the distances under Rhythm from `getBoundingClientRect()`;
 font sizes and `max-width` from `getComputedStyle()`; the primary action's `top` and `bottom`
 against `innerHeight`; the count of sibling groups with ≥ 3 children of equal size and
-structure (the equal-card grids). The other lines are held against the screenshots. A default
-that fails without a named reason is a finding.
+structure (the equal-card grids, from 1024). The other lines are held against the screenshots.
+A default that fails without a named reason is a finding.
