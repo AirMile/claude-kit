@@ -1,9 +1,10 @@
 # Craft: a page that does not look generated
 
 A generated page is recognised by sameness: every section the same shape, every item a card,
-every heading the same weight. Authority for the defaults: what this site's built pages already
-do > the page file > the lines below. A default may be left when the brief or the site gives a
-reason; name it in the proposal.
+every heading the same weight. Authority for the defaults: the page file > the site's idiom
+(tokens, components, type, surfaces) > the lines below. The built pages fix the idiom, not the
+composition: a section may take a form no built page has. A default may be left when the brief
+or the site gives a reason; name it in the proposal.
 
 ## Composition
 
@@ -24,8 +25,26 @@ Each section's composition comes from its content, not from a habit:
 - The first screen leads with what the page file's first section `shows`. A row of big numbers
   under the heading only when the figures are the proof and have a source.
 - Numbers such as 01 / 02 / 03 only where the order is real.
-- No label above a heading, no entrance animation per section and no icon + title + line
-  pattern in more than one section, unless the site's built pages already work that way.
+- No label above a heading, no entrance animation per section (a moment's own motion is not
+  one) and no icon + title + line pattern in more than one section, unless the site's built
+  pages already work that way.
+
+## Moments
+
+A page where every section is a tidy text block is correct and forgettable. One or two
+sections carry it; more and nothing stands out.
+
+- A moment sits where the content has a shape: a sequence (a scene that stays put while one
+  step replaces the other), promises with their proof (a specimen that lights up what each
+  covers), a price built from parts. Not on plain running text, not on the questions.
+- It saves reading effort. Something that only moves is decoration: leave it out.
+- The visitor can tell it responds without trying: a counter, a progress mark, a first state
+  that is already lit.
+- The rest is refinement: one panel for what belongs together, hairlines instead of boxes,
+  figures in tabular numbers, a control that answers hover and focus.
+- Two columns side by side are about equally tall. One far taller → stack them: full width
+  first, the other as a band below.
+- A figure shown large once is not shown that large again on the same screen.
 
 ## Hierarchy
 

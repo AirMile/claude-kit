@@ -587,8 +587,10 @@ The chain: `/theme` (tokens) → `/intake` and `/seo` (research, page plan) → 
 **Steps**: read the page file, the tokens and what the project already has (section components,
 CMS blocks, a built page as the look to continue) → **a proposal you accept or revise**: what
 the first screen leads with, then per section its job, composition, what it shows, the component
-(reused, a variant, or new), the phone and tablet layout, the rhythm across sections and what it
-costs (new components, Payload migrations) → build in the project's stack with the text word for
+(reused, a variant, or new), the phone and tablet layout, the one or two sections that carry
+the page, the rhythm across sections and what it costs (new components, Payload migrations) →
+where it matters, **two or three working variants of one section on a temporary page** you
+pick from in the browser → build in the project's stack with the text word for
 word → **verify loop** (max 3 rounds: screenshots at 390 / 768 / 1024 / 1440 px, console,
 overflow, the craft checks measured on the render, title/description/schema as served) → you
 approve the result. Then the page file says `built`.
@@ -597,7 +599,9 @@ approve the result. Then the page file says `built`.
 composition per kind of content (a sequence is a list, a comparison a table), no two adjacent
 sections with the same layout and background, at most one grid of equal cards, one primary
 action per section, heading sizes and line length as ratios, more space between sections than
-inside them. What the site's built pages already do wins over these defaults; a short "never"
+inside them. The site's built pages fix the idiom (tokens, components, type), not the
+composition: one or two sections may take a form of their own, with motion only where the
+visitor drives it. A short "never"
 list (gradient text, a label above every heading, invented figures to fill a layout) has no
 exceptions. Whether the page looks good stays your call.
 

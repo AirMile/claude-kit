@@ -19,7 +19,9 @@ page per run. These are guidelines: the user may go another way.
   text comes first and offer `/site page <slug>`; the user goes on anyway → design from what
   the file holds, never write text it lacks.
 - `built` or `live` → a redesign: the text is where `Live in:` points. Screenshot the route
-  first (dev server: step 4's rule); the proposal lists only what changes.
+  first (dev server: step 4's rule); the proposal lists only what changes. The user finds the
+  page too plain → one section at a time through step 2's variants, each placed before the
+  next; still at most two moments, and step 4 runs once on the whole page at the end.
 - No design tokens (`@theme`, `tailwind.config.*`, `:root` variables, a theme file) →
   AskUserQuestion: Run `/theme` first (Recommended) / Derive a minimal set in step 3 (colors,
   fonts, spacing, radii as CSS variables in the global stylesheet; say so).
@@ -47,6 +49,9 @@ Read `${CLAUDE_SKILL_DIR}/references/craft.md`. Nothing is written yet. Show, in
 - **Sections**, one row each in reading order: `section · job (the question it answers) ·
 composition · shows · component (reuse <name> | variant of <name> | new) · 390 / 768`. The
   two widths follow `${CLAUDE_PLUGIN_ROOT}/skills/convert/references/responsive.md`.
+- **Moments**: the one or two sections that carry the page, each with what the visitor sees
+  and does there (craft.md § Moments). The other sections get care in the detail, not an
+  effect. No section's content has such a shape → say so; never force one.
 - **Rhythm**: per section its background role and density, so the alternation is visible.
 - **Cost**: how many components or blocks are new; on Payload the CMS table from
   `payload.md` and how many schema migrations. Header or footer missing → named here.
@@ -55,8 +60,16 @@ composition · shows · component (reuse <name> | variant of <name> | new) · 39
 
 Before showing it, hold the proposal against craft.md, fix what fails and say in one line what
 changed. Ask: Accept / Revise. Revise → rework the named sections and show the table again.
-One section with a real fork the brief does not settle → two compositions for that section
-only, never two whole pages.
+
+**After Accept, variants are shown working, not described.** For a moment, a real fork the
+brief does not settle, or a section the user calls plain: build two or three variants of that
+section on a temporary route (`noindex`, the real components, the page's own text, props
+instead of CMS fields: no migration or seed for a variant), never two whole pages. They differ
+in composition, not in a detail. The user picks in the browser, at 1440 and 390. Still
+undecided → a blind opinion from another model family (`mcp__kit__delegate` role `plan`: the
+files, what the user said, not your own preference; not available → skip it), weigh it, then
+propose one. Place the choice and delete the route. Nobody to pick (a non-interactive run) →
+no variants: build the proposal's composition and say so.
 
 ## 3. Build
 
@@ -64,11 +77,14 @@ only, never two whole pages.
   `payload.md` and the project's recipe; migrations and seeding are asked first.
 - Tokens only (`rules/frontend.md`); layout with flex/grid + gap; semantic HTML, one `h1`, alt
   text, labelled controls, visible focus.
-- Text word for word from the page file. A `[missing: …]` claim is left out and goes in the
-  report; never written around.
+- Text word for word from the page file. A sentence may be split up (a list, a figure set
+  apart); no word is added or dropped and each section's `shows` line still holds. A
+  `[missing: …]` claim is left out and goes in the report; never written around.
 - `## Search`: title, description, schema types and links.
-- Motion: only the project's existing patterns, with `prefers-reduced-motion`. New motion is a
-  separate `/task-readiness` item.
+- Motion: the project's patterns first. New motion only where it carries a moment: driven by
+  the visitor (scroll, open, hover), never endless, off under `prefers-reduced-motion`, all text
+  in the DOM, and the plain layout where it does not fit (a small or low screen, no script).
+  Nothing depends on hover alone: touch and keyboard reach it and a visible cue says it responds.
 - A `modern-web-guidance` skill installed → use it for a concrete HTML/CSS choice.
 
 ## 4. Verify (max 3 rounds)
@@ -82,11 +98,14 @@ Each round:
 2. Console errors → fix first. No horizontal overflow (`scrollWidth === clientWidth`).
 3. The checks in craft.md: its Measure list on the render (computed values), the rest on the
    screenshots.
-4. Against the page file: reading order, the primary action, what every section shows, and the
+4. A moment: scroll through it at 1440×900, 1366×600 and 390, with reduced motion and by
+   keyboard; its text is in the DOM in every state and the distance to the sections above and
+   below is the site's own section spacing. The temporary variant route is gone (404).
+5. Against the page file: reading order, the primary action, what every section shows, and the
    served title, description, JSON-LD types and links.
    Payload with the database step still open → on the temporary dev route `payload.md` names;
    the served check waits for that step and goes in the report.
-5. The project has a `test:interactions` script → run it; else hover, keyboard focus and
+6. The project has a `test:interactions` script → run it; else hover, keyboard focus and
    disabled state of each control. A `web-design-guidelines` skill installed → run it.
 
 Fix in order: structure → spacing and size → details. Stop when nothing significant remains or
@@ -106,6 +125,7 @@ convention with `lessons`; commit when requested.
 ```
 DESIGN-PAGE · <slug> · <new | redesign>
 sections  <n> · reused <n> · variants <n> · new <n>
+moments   <the one or two, or none>
 craft     <all pass | deviations: … | failing: …>
 widths    <ok | issues at 390, 768, 1024, 1440>
 search    <title, description, schema, links served | mismatch: …>
