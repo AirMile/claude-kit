@@ -359,6 +359,10 @@ Every increment:
 
 ## Handoff
 
+2026-12-02, outside the increments: steps 5-6 without a Figma frame are the skill `design-page`
+(layout proposal per section, build, craft checks); `site` step 5 points there, `convert` says it
+needs a frame. The line under Out of scope about `convert` and `theme` stands for the increments.
+
 Increment 1 is built (2026-11-28): `skills/site` with only the `page <slug>` route and
 `references/formats.md` (page format only), the copy lines in `convert` and its `payload.md`,
 two evals. The `parseRobots` fix landed early in `skills/scan/scripts/seo-facts.js`. Nothing

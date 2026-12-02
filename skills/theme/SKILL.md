@@ -8,7 +8,7 @@ argument-hint: "[brief | image | url | from-code]"
 # Theme
 
 Gives a project one source of truth for its visual values, in the project's own idiom, so
-`/convert`, `/task-readiness` and the frontend rule can use tokens instead of raw values.
+`/design-page`, `/convert`, `/task-readiness` and the frontend rule use tokens, not raw values.
 
 ## 0. Detect
 
@@ -93,7 +93,7 @@ file       <path>
 colors     <n> roles · contrast: all pass (lowest <ratio>)
 type       <families> · <n> steps
 replaced   <n raw values> (from-code only)
-next       /convert or /task-readiness
+next       /design-page, /convert (with a frame) or /task-readiness
 ```
 
 Then offer `/commit`.

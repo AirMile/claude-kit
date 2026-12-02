@@ -81,13 +81,10 @@ page goes live each is proven or removed.
 
 ## 5. After approval
 
-- Design and build come next (`/convert` with a frame, else `task-readiness`). The build task
-  takes its criteria from the file: the sections and what each shows, title, description, schema
-  and links.
-- No frame → lay out by `${CLAUDE_PLUGIN_ROOT}/skills/convert/references/responsive.md` (the
-  project uses Payload → also `payload.md` next to it). Before the commit, show the user
-  screenshots at 390, 768 and 1024px, each held against the brief: reading order, primary
-  action, what every section shows. Their yes closes the design.
+- Design and build come next: a Figma frame for this page → `/convert`; none →
+  `/design-page <slug>` (a layout proposal per section, the build, then screenshots per width
+  held against the brief for the user's yes). Either takes its criteria from the
+  file: the sections and what each shows, title, description, schema and links.
 - Design may send text back (a heading that does not fit): change the file in the same step and
   note it; a change in meaning → back to `text`.
 - Once the text is in the CMS or the code, replace `## Text` with `Live in: <place>` and set

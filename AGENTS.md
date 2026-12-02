@@ -93,8 +93,8 @@ each file carries its own format in a `<!-- format: … -->` header:
 - `docs/seo.md`: intake, keywords, page plan, measurements (`scan`, `intake`, `seo` write it;
   `site`, `audit` read it)
 - `docs/pages/<slug>.md`: one website page's brief, proof per claim and approved text (`site`
-  writes it; `convert` and build sessions read it, pointed there by a line `site` adds to the
-  project's `AGENTS.md § Conventions`)
+  writes it; `design-page` (no frame), `convert` (a Figma frame) and build sessions read it,
+  pointed there by a line `site` adds to the project's `AGENTS.md § Conventions`)
 
 Change a format → update the header template in the skill that writes it (`product` for
 product and `§ Backlog`, `setup` for AGENTS/decisions, `task-readiness/references/spec-template.md` for specs,

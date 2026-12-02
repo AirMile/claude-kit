@@ -127,6 +127,7 @@ const COMMANDS: Record<string, Kind> = {
   product: "planning",
   seo: "planning",
   theme: "planning",
+  "design-page": "planning",
   improve: "planning",
   commit: "question",
   explain: "question",

@@ -1,6 +1,6 @@
 ---
 name: convert
-description: Turn a Figma frame into working UI code, wired to the project's Payload CMS when it has one. Use with /convert.
+description: Turn a Figma frame into working UI code, wired to the project's Payload CMS when it has one. Only with a frame; a page without one is /design-page. Use with /convert.
 disable-model-invocation: true
 argument-hint: "[figma url | exported frame png] [target page/component]"
 ---
@@ -8,7 +8,7 @@ argument-hint: "[figma url | exported frame png] [target page/component]"
 # Convert
 
 Figma frame → code in the project's stack and tokens, verified against the frame in the browser.
-Use it for the UI part of a task; follow the task’s verification and commit instructions.
+A page that has no frame → `/design-page`. Follow the task’s verification and commit instructions.
 
 ## 1. Input
 

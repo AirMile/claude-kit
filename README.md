@@ -12,7 +12,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
 `/security-review`) kit uses it instead of rebuilding it.
 
 ```
-17 skills · 1 agent · 2 hooks + 1 mod (1 pane) · 7 scripts · ~1750 lines of skills · ~420 tokens always-on
+19 skills · 1 agent · 2 hooks + 1 mod (1 pane) · 7 scripts · ~2000 lines of skills · ~420 tokens always-on
 ```
 
 ---
@@ -29,6 +29,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/commit](#commit)
   - [/convert](#convert)
   - [/theme](#theme)
+  - [/design-page](#design-page)
   - [/improve](#improve)
   - [/codex](#codex-1)
   - [/audit](#audit)
@@ -77,7 +78,7 @@ claude plugin install kit@airmile
 The plugin is read straight from the clone, uncommitted edits included (see
 [Update](#update--uninstall)); `/commit` pushes them to GitHub.
 
-Check with `claude plugin details kit`: it should list 17 skills, 1 agent and 2 hooks. Skills
+Check with `claude plugin details kit`: it should list 19 skills, 1 agent and 2 hooks. Skills
 are available in **new** sessions.
 
 Skills are namespaced as `/kit:<skill>` (e.g. `/kit:task-readiness`). The bare name (`/task-readiness`) also works as
@@ -240,15 +241,15 @@ your-project/
         └── <slug>.md      one per feature: criteria, status, verify result, later fixes
 ```
 
-| File                   | Written by                  | Read by                                 | Loaded into context                          |
-| ---------------------- | --------------------------- | --------------------------------------- | -------------------------------------------- |
-| `AGENTS.md` (root)     | `/setup`, `lessons`         | every session                           | always, at session start                     |
-| `<dir>/AGENTS.md`      | `lessons`                   | every session                           | lazily, when Claude reads a file in that dir |
-| `docs/product.md`      | `/product`                  | `/task-readiness`, `/convert`, `/setup` | on demand                                    |
-| `docs/specs/<slug>.md` | `/task-readiness`           | `/task-readiness`, verifier             | on demand                                    |
-| `docs/decisions.md`    | `/task-readiness`, `/setup` | `/task-readiness`                       | on demand                                    |
-| `docs/seo.md`          | `/scan`, `/intake`, `/seo`  | `/seo`, `/site`, `/audit`               | on demand                                    |
-| `docs/pages/<slug>.md` | `/site`                     | `/convert`, design and build sessions   | on demand                                    |
+| File                   | Written by                  | Read by                                    | Loaded into context                          |
+| ---------------------- | --------------------------- | ------------------------------------------ | -------------------------------------------- |
+| `AGENTS.md` (root)     | `/setup`, `lessons`         | every session                              | always, at session start                     |
+| `<dir>/AGENTS.md`      | `lessons`                   | every session                              | lazily, when Claude reads a file in that dir |
+| `docs/product.md`      | `/product`                  | `/task-readiness`, `/convert`, `/setup`    | on demand                                    |
+| `docs/specs/<slug>.md` | `/task-readiness`           | `/task-readiness`, verifier                | on demand                                    |
+| `docs/decisions.md`    | `/task-readiness`, `/setup` | `/task-readiness`                          | on demand                                    |
+| `docs/seo.md`          | `/scan`, `/intake`, `/seo`  | `/seo`, `/site`, `/audit`                  | on demand                                    |
+| `docs/pages/<slug>.md` | `/site`                     | `/design-page`, `/convert`, build sessions | on demand                                    |
 
 ### AGENTS.md
 
@@ -505,7 +506,8 @@ Safe staging and a clean message. Called when you request a commit or the flow n
 ### /convert
 
 Figma frame → UI code in your stack, checked against the frame in the browser, and editable in
-your Payload CMS when the project has one.
+your Payload CMS when the project has one. Only for work that comes with a frame (an agency's
+design); a page you design with Claude goes through [`/design-page`](#design-page).
 
 ```
 /convert <figma-url | exported-frame.png> [target file or route]
@@ -542,7 +544,8 @@ fetching, props, handlers, real copy) is kept. Standalone it ends with `/commit`
 ### /theme
 
 One source of truth for colors, type, spacing, radii, shadows and motion, written in the
-project's own idiom so `/convert`, `/task-readiness` and the frontend rule use tokens instead of raw values.
+project's own idiom so `/design-page`, `/convert`, `/task-readiness` and the frontend rule use
+tokens instead of raw values.
 
 ```
 /theme "calm, trustworthy, B2B"     from a brief (+ the product's audience)
@@ -566,6 +569,40 @@ project's own idiom so `/convert`, `/task-readiness` and the frontend rule use t
 5. **Verify** existing pages in both themes in the browser.
 
 `/convert` recommends running `/theme` first when a project has no tokens yet.
+
+### /design-page
+
+Designs and builds one page from its approved page file and the project's tokens, without a
+Figma frame. Claude also loads it by itself when you ask for a page to be designed or built
+from its approved text.
+
+```
+/design-page <slug>
+```
+
+The chain: `/theme` (tokens) → `/intake` and `/seo` (research, page plan) → `/site page <slug>`
+(goal, sections, proof, approved text) → `/design-page <slug>`. A page with a Figma frame goes to
+`/convert` instead.
+
+**Steps**: read the page file, the tokens and what the project already has (section components,
+CMS blocks, a built page as the look to continue) → **a proposal you accept or revise**: what
+the first screen leads with, then per section its job, composition, what it shows, the component
+(reused, a variant, or new), the phone and tablet layout, the rhythm across sections and what it
+costs (new components, Payload migrations) → build in the project's stack with the text word for
+word → **verify loop** (max 3 rounds: screenshots at 390 / 768 / 1024 / 1440 px, console,
+overflow, the craft checks measured on the render, title/description/schema as served) → you
+approve the result. Then the page file says `built`.
+
+**Craft** (`references/craft.md`): rules against the generated look that can be checked: a
+composition per kind of content (a sequence is a list, a comparison a table), no two adjacent
+sections with the same layout and background, at most one grid of equal cards, one primary
+action per section, heading sizes and line length as ratios, more space between sections than
+inside them. What the site's built pages already do wins over these defaults; a short "never"
+list (gradient text, a label above every heading, invented figures to fill a layout) has no
+exceptions. Whether the page looks good stays your call.
+
+One page per run; a missing header or footer is named in the proposal and built with the first
+page. A claim still marked `missing` is left out and reported.
 
 ### /improve
 
@@ -719,8 +756,8 @@ from. A claim without a source is marked `missing` and becomes a question for th
 never invented or written around. Each section also says what the visitor sees besides the words.
 Then it drafts the text from the brief, you edit it, and only your (or the client's) yes sets it
 to `approved`, with the date and who. Once the text is in the code or CMS the file points there
-and says `built`; `live` only after the public page shows it. Without a Figma frame the build is
-checked at 390, 768 and 1024px against the brief and you see the screenshots. `/convert` uses the
+and says `built`; `live` only after the public page shows it. Without a Figma frame
+`/design-page` designs and builds the page from this file. `/convert` uses the
 approved text (later the text in the code or CMS) over the copy in a frame, reports the
 differences, and takes the file's title, description, schema and links. A line in the project's
 `AGENTS.md` makes later sessions read the page file before designing or building. Research and
@@ -1184,28 +1221,29 @@ small changes; use `/task-readiness` once it's a feature.
 
 ## Common flows, step by step
 
-| Situation                 | Flow                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------ |
-| New idea                  | `/setup <idea>` (folder, interview, scaffold) → `/task-readiness <task>`                   |
-| Existing repo, no kit yet | `/setup` → `/product` → `/task-readiness <slug>`                                           |
-| v1 project                | `/setup` (migrate) → check the backlog → `/task-readiness <slug>`                          |
-| Interrupted work          | new chat → `/task-readiness <slug>`                                                        |
-| Bug in a finished feature | `/task-readiness "fix: …"` → reproduce, fix and verify                                     |
-| Small tweak               | just ask in chat, then `/commit`                                                           |
-| Several things at once    | one desktop session per task, each with the **worktree** option; `/task-readiness` in each |
-| Go live / release         | `/commit feature=<slug>` (checks, a scan of what goes out, merge and push)                 |
-| Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                       |
-| Find prospects            | `/prospects <sector>, <places>` → a short list with what was seen on each site             |
-| Free check for a prospect | `/scan <url>` outside a project → send the one-page report                                 |
-| SEO for a client          | `/scan` → `/intake` (once) → `/seo` → `/site page` + build per page → `/audit` → go live   |
-| Monthly SEO               | `/scan` → `/task-readiness` the points it adds; `/seo` again each quarter                  |
-| Understand what was built | `/explain` (last change), `/explain <slug>` or `/explain <file>`                           |
-| New idea mid-project      | `/product add <idea>`; verifier notes are also offered as backlog items                    |
-| Rethink the plan          | `/product critique`                                                                        |
-| Design → code             | `/convert <source>`, or put the source in a spec's `Design:` and `/task-readiness`         |
-| Visual foundation         | `/theme` before the first UI work, or `/theme from-code` to clean up                       |
-| A kit skill annoyed you   | `/improve <skill> "what happened"`                                                         |
-| Commit stray work         | `/commit`                                                                                  |
+| Situation                 | Flow                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------- |
+| New idea                  | `/setup <idea>` (folder, interview, scaffold) → `/task-readiness <task>`                          |
+| Existing repo, no kit yet | `/setup` → `/product` → `/task-readiness <slug>`                                                  |
+| v1 project                | `/setup` (migrate) → check the backlog → `/task-readiness <slug>`                                 |
+| Interrupted work          | new chat → `/task-readiness <slug>`                                                               |
+| Bug in a finished feature | `/task-readiness "fix: …"` → reproduce, fix and verify                                            |
+| Small tweak               | just ask in chat, then `/commit`                                                                  |
+| Several things at once    | one desktop session per task, each with the **worktree** option; `/task-readiness` in each        |
+| Go live / release         | `/commit feature=<slug>` (checks, a scan of what goes out, merge and push)                        |
+| Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                              |
+| Find prospects            | `/prospects <sector>, <places>` → a short list with what was seen on each site                    |
+| Free check for a prospect | `/scan <url>` outside a project → send the one-page report                                        |
+| SEO for a client          | `/scan` → `/intake` (once) → `/seo` → `/site page` + `/design-page` per page → `/audit` → go live |
+| Monthly SEO               | `/scan` → `/task-readiness` the points it adds; `/seo` again each quarter                         |
+| Understand what was built | `/explain` (last change), `/explain <slug>` or `/explain <file>`                                  |
+| New idea mid-project      | `/product add <idea>`; verifier notes are also offered as backlog items                           |
+| Rethink the plan          | `/product critique`                                                                               |
+| Figma frame → code        | `/convert <source>`, or put the source in a spec's `Design:` and `/task-readiness`                |
+| Page without a frame      | `/site page <slug>` → `/design-page <slug>`                                                       |
+| Visual foundation         | `/theme` before the first UI work, or `/theme from-code` to clean up                              |
+| A kit skill annoyed you   | `/improve <skill> "what happened"`                                                                |
+| Commit stray work         | `/commit`                                                                                         |
 
 **Example:** `/task-readiness habit-crud` resumes the spec, checks the goal and
 baseline, then works toward the criteria and reports verification evidence.
