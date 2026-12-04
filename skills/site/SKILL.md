@@ -31,7 +31,8 @@ instead of taking text from a frame. These are guidelines: the user may go anoth
 
 Read, don't ask: `docs/product.md` (what, for whom, non-goals), `docs/seo.md` (the client's
 answers under `## Intake`, this page's entry under `## Pages`: term, questions, schema, links),
-and the page as it is now (the code or CMS; a live site → WebFetch). Ask only what these leave
+the other files in `docs/pages/` (what each answers, proves and shows), and the page as it is
+now (the code or CMS; a live site → WebFetch). Ask only what these leave
 open and the brief needs, one question at a time, with a suggested answer.
 
 ## 2. Brief
@@ -52,6 +53,13 @@ Write `docs/pages/<slug>.md` from `${CLAUDE_SKILL_DIR}/references/formats.md`, `
   certificate, a figure with its source). No source → `missing: <what to ask>`. Never invent a
   number, review, client name, price or guarantee, and never soften a missing claim into a
   vague one; a claim the user asks for without a source is `missing` too.
+- **One home per answer**: a question, figure or visual has one page that holds it in full:
+  the page whose `docs/seo.md` entry lists that question, else the page file that has it
+  already. Elsewhere it gets no figure and no section of its own, only a sentence that points
+  there (`see: <slug>` in the section line), so a price, the process or a set of screenshots is
+  not on every page. This page should be the home for something another page holds in full →
+  name that page and what to cut there when you show the brief; changing it is the user's call
+  (its meaning changes, so it goes back to `text`).
 - **Search**: title, description, schema types (`${CLAUDE_PLUGIN_ROOT}/skills/seo/references/schema.md`)
   and links to related pages. No main term → say `none`; not every page has search value.
 

@@ -37,7 +37,8 @@ wider screen adds columns and room, it is never the design the phone gets squeez
   components.
 - What exists: the section components and CMS blocks with their variants (glob and grep, don't
   guess), the shared Section wrapper, header and footer. A page is already built → screenshot it
-  at 390 and 1440: that is the look this page continues.
+  at 390 and 1440: that is the look this page continues. The other page files and built pages:
+  which blocks and visuals they already show (a price card, mockups, the same case).
 - `payload` in `package.json` → read `${CLAUDE_PLUGIN_ROOT}/skills/convert/references/payload.md`
   now; its lines about a frame's values don't apply.
 - Assets: per `shows:`, is the file there? List what is missing before the proposal. Proof is
@@ -60,8 +61,10 @@ shows · component (reuse <name> | variant of <name> | new) · 390 · 768 · ≥
 - **Rhythm**: per section its background role and density, so the alternation is visible.
 - **Cost**: how many components or blocks are new; on Payload the CMS table from
   `payload.md` and how many schema migrations. Header or footer missing → named here.
-- **Deviations** from a craft.md default, each with its reason from the brief; and any text the
-  layout sends back to the page file (a heading that does not fit).
+- **Deviations** from a craft.md default, each with its reason from the brief; any text the
+  layout sends back to the page file (a heading that does not fit); and any block or visual
+  another page already shows, with a proposal (a link there, or a different visual). A `see:`
+  section stays a sentence with a link, never that page's block.
 
 Before showing it, hold the proposal against craft.md, fix what fails and say in one line what
 changed. Ask: Accept / Revise. Revise → rework the named sections and show the table again.

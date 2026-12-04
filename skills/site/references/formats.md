@@ -32,6 +32,7 @@ Design: <link | —>
 ## Sections
 
 1. <heading> · answers: <question> · proof: <source | missing: what to ask the client> · shows: <photo, screenshot, demo, video, figure | text only>
+2. <heading> · answers: <question another page holds in full> · see: <slug> · shows: text only
 
 ## Search
 
