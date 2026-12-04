@@ -3,11 +3,13 @@ import { expect, test } from "claude-code/testing";
 import {
   ABSOLUTE,
   COOLDOWN_TURNS,
+  IDLE_MS,
   LEDGER_CAP,
   addRow,
   boundaryOf,
   endsOnQuestion,
   isBusy,
+  isCold,
   ledgerText,
   shouldCompact,
   threshold,
@@ -117,4 +119,13 @@ test("a turn that goes on is no boundary; a closed one is done; open work or a q
   expect(boundaryOf({ goesOn: false, closed: true, question: false })).toBe("done");
   expect(boundaryOf({ goesOn: false, closed: false, question: false })).toBe("waiting");
   expect(boundaryOf({ goesOn: false, closed: true, question: true })).toBe("waiting");
+});
+
+test("open work waits inside the cache's hour, a closed task less; past the hour it is cold", () => {
+  expect(IDLE_MS.done).toBe(15 * 60_000);
+  expect(IDLE_MS.waiting).toBe(50 * 60_000);
+  expect(IDLE_MS.done).toBeLessThan(IDLE_MS.waiting);
+  expect(isCold(0, IDLE_MS.waiting)).toBe(false);
+  expect(isCold(0, 60 * 60_000 - 1)).toBe(false);
+  expect(isCold(0, 60 * 60_000)).toBe(true);
 });

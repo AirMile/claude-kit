@@ -4,6 +4,7 @@ import {
   addRow,
   IDLE_MS,
   isBusy,
+  isCold,
   ledgerText,
   shouldCompact,
   threshold,
@@ -14,12 +15,15 @@ import {
 
 export type { Restored };
 import { clean } from "./guard-policy";
+import { noteCompactPlan } from "./keep-warm";
 import { limitPaused } from "./limit-guard";
 
 // The chat compacts itself once it sits idle after a turn (context-policy.ts says when).
 // classic.Stop notes the boundary (register.tsx, after flow's verdict); register.tsx's
 // turn.complete, the mod's only one, calls afterTurn, which runs /compact outside the hook after
-// the boundary's idle wait. compaction.ts records every completed compaction in a per-project
+// the boundary's idle wait, unless the prompt cache went cold meanwhile (a laptop that slept).
+// keep-warm.ts sends no ping while a compact is planned. compaction.ts records every completed
+// compaction in a per-project
 // ledger. On by default; /kitcompact off turns it off for this project (/autocompact is Claude
 // Code's own).
 
@@ -122,38 +126,58 @@ export async function afterTurn($: EngineInterface): Promise<void> {
   if (!d.compact) return;
   // Outside the hook, after the idle wait: $.command.run rejects inside a hook the turn waits
   // on. When it fires, everything is checked again after the last await: a prompt, a turn, /clear,
-  // a compaction, the plan-limit pause or /kitcompact off since the boundary cancels it.
+  // a compaction, the plan-limit pause or /kitcompact off since the boundary cancels it, and so
+  // does a wait that outlasted the cache (the turn's last request wrote it about now).
   const idle = IDLE_MS[noted.kind];
+  const from = await $.clock.now();
+  const due = from + idle;
+  noteCompactPlan(due);
   $.clock.after(idle, async () => {
-    const on = await isOn($, dir);
-    if (!on || broken || epoch !== planned || typed !== typedAt || limitPaused())
-      return;
-    kitStarted = true;
-    const why = noted.kind === "done" ? "task done" : "work waits on you";
-    $.ui.toast(
-      `kit: ${why}, idle ${Math.round(idle / 60_000)} min, context at ${Math.round(used / 1000)}k ` +
-        `(threshold ${Math.round(threshold(window) / 1000)}k): compacting`,
-    );
     try {
-      const ran = await $.command.run({ command: "compact" });
-      // A completed compaction cleared the flag (recordCompaction). Still set: core skipped it,
-      // which starts no cooldown and must not mark a later compaction as ours.
-      if (kitStarted) {
-        kitStarted = false;
-        const why = (ran as { text?: unknown } | undefined)?.text;
-        $.ui.toast(
-          `kit: auto-compact did not run${typeof why === "string" && why.trim() ? ` (${why.trim().slice(0, 120)})` : ""}; the next idle turn tries again`,
-        );
-      }
-    } catch (err) {
-      kitStarted = false;
-      if (isBusy(err)) return; // the user went on: next boundary
-      broken = true;
-      $.ui.toast(
-        `kit: auto-compact could not run here (${String(err)}); off for this session`,
-      );
+      const now = await $.clock.now();
+      const on = await isOn($, dir);
+      if (!on || broken || epoch !== planned || typed !== typedAt || limitPaused())
+        return;
+      if (isCold(from, now)) return;
+      await runCompact($, noted.kind, idle, used, window);
+    } finally {
+      noteCompactPlan(null, due);
     }
   });
+}
+
+async function runCompact(
+  $: EngineInterface,
+  kind: Boundary,
+  idle: number,
+  used: number,
+  window: number,
+): Promise<void> {
+  kitStarted = true;
+  const why = kind === "done" ? "task done" : "work waits on you";
+  $.ui.toast(
+    `kit: ${why}, idle ${Math.round(idle / 60_000)} min, context at ${Math.round(used / 1000)}k ` +
+      `(threshold ${Math.round(threshold(window) / 1000)}k): compacting`,
+  );
+  try {
+    const ran = await $.command.run({ command: "compact" });
+    // A completed compaction cleared the flag (recordCompaction). Still set: core skipped it,
+    // which starts no cooldown and must not mark a later compaction as ours.
+    if (kitStarted) {
+      kitStarted = false;
+      const why = (ran as { text?: unknown } | undefined)?.text;
+      $.ui.toast(
+        `kit: auto-compact did not run${typeof why === "string" && why.trim() ? ` (${why.trim().slice(0, 120)})` : ""}; the next idle turn tries again`,
+      );
+    }
+  } catch (err) {
+    kitStarted = false;
+    if (isBusy(err)) return; // the user went on: next boundary
+    broken = true;
+    $.ui.toast(
+      `kit: auto-compact could not run here (${String(err)}); off for this session`,
+    );
+  }
 }
 
 // A completed compaction (compaction.ts), any trigger but precompute.

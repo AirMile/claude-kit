@@ -899,9 +899,13 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   These figures measure the integration, not summary quality or guaranteed dollar savings.
 - **Auto-compact when the chat sits idle**: when a turn ends (not held by flow, no background
   work, no prompt queued behind it) and the context is at or above half the window (capped at
-  160k tokens), kit runs `/compact` after the chat sat idle, with a toast saying why: 3 minutes
-  after a turn that closed every task, so a follow-up question still finds the full context;
-  10 minutes while work waits on you (an open flow task, a question). Not within 3 turns of the
+  160k tokens), kit runs `/compact` after the chat sat idle, with a toast saying why: 15 minutes
+  after a turn that closed every task, so a follow-up question still finds the full context
+  and a later prompt runs on a small one; 50 minutes while work waits on you (an open flow
+  task, a question), so its details last as long as the prompt cache does (an hour) and the
+  summary still reads that cache. Past the hour (a laptop that slept) it does not run: the
+  summary would pay for the whole context uncached. Keep warm sends no ping while a compact is
+  planned; after it, pings keep the small context warm. Not within 3 turns of the
   last compaction, not while the plan-limit pause holds; a prompt you send, typing in the
   prompt box or a turn that starts first cancels it. A compaction Claude Code skips is said in
   a toast and starts no cooldown.

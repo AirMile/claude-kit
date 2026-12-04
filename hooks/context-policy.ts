@@ -1,9 +1,14 @@
 // When the main chat compacts itself, pure: once the chat has sat idle after a turn that ended
 // (not held, no background work), with the context at or above half the window capped at an
 // absolute limit, and not within a few turns of the last compaction. A turn that closed every
-// task waits a few minutes, so a follow-up question still finds the full context; one that left
-// work waiting on the user (an open flow task, a question) waits longer. auto-compact.ts wires
-// it; the ledger of compactions lets the threshold be tuned from data.
+// task waits a quarter of an hour: a follow-up still finds the full context, and a later prompt
+// (likely a new subject) runs on a small one. One that left work waiting on the user (an open
+// flow task, a question) keeps its details as long as the prompt cache lives, and compacts just
+// before that hour is over; once it is over (a laptop that slept) the summary would pay the
+// full context for nobody, so it does not run. auto-compact.ts wires it; the ledger of
+// compactions lets the threshold be tuned from data.
+
+import { CACHE_LIFE_MS, PING_EVERY_MS } from "./limit-policy";
 
 export const SHARE = 0.5;
 export const ABSOLUTE = 160_000;
@@ -12,9 +17,13 @@ export const LEDGER_CAP = 50;
 
 export type Boundary = "done" | "waiting";
 export const IDLE_MS: Record<Boundary, number> = {
-  done: 3 * 60_000,
-  waiting: 10 * 60_000,
+  done: 15 * 60_000,
+  waiting: PING_EVERY_MS, // inside the cache's hour, where keep-warm would ping
 };
+
+// The prompt cache written at `since` has expired: compacting now would read it all uncached.
+export const isCold = (since: number, now: number): boolean =>
+  now - since >= CACHE_LIFE_MS;
 
 // What a turn's end is: no boundary when it goes on (a hold) or work still runs in the background.
 export function boundaryOf(i: {

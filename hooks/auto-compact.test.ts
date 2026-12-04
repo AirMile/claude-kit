@@ -18,6 +18,7 @@ function world(
   } = {},
 ) {
   const s = {
+    now: Date.parse("2026-11-25T12:00:00Z"),
     store: {} as Record<string, unknown>,
     compacts: 0,
     waits: [] as number[],
@@ -28,7 +29,7 @@ function world(
     onCompact: undefined as (() => Promise<unknown>) | undefined,
   };
   on("session.id", async () => ({ value: "s1" }));
-  on("clock.now", async () => ({ value: Date.parse("2026-11-25T12:00:00Z") }));
+  on("clock.now", async () => ({ value: s.now }));
   // Resolving fires the timer: at once, or 50 ms later for a race.
   on("clock.after", (_$, e) => (
     s.waits.push((e as { ms: number }).ms),
@@ -124,25 +125,25 @@ const ledger = (s: { store: Record<string, unknown> }) =>
   ((s.store["kit:context-ledger"] ?? {}) as Record<string, unknown[]>)["/p/app"] ??
   [];
 
-test("a closed turn over the threshold compacts after 3 idle minutes", async ($, on) => {
+test("a closed turn over the threshold compacts after 15 idle minutes", async ($, on) => {
   const s = world(on);
   await fresh($);
   expect((await turn($)).block).toBe(undefined);
   expect(s.compacts).toBe(1);
-  expect(s.waits.at(-1)).toBe(3 * 60_000);
-  expect(s.toasts.join(" ")).toContain("task done, idle 3 min");
+  expect(s.waits.at(-1)).toBe(15 * 60_000);
+  expect(s.toasts.join(" ")).toContain("task done, idle 15 min");
 });
 
-test("a turn that ends on a question compacts only after 10 idle minutes", async ($, on) => {
+test("a turn that ends on a question compacts only near the end of the cache's hour", async ($, on) => {
   const s = world(on);
   for (const last of ["Zal ik het bouwen?", "**Zal ik het bouwen?**", "Akkoord? (ja/nee)"]) {
     await fresh($);
     const before = s.compacts;
     await turn($, last);
     expect(s.compacts).toBe(before + 1);
-    expect(s.waits.at(-1)).toBe(10 * 60_000);
+    expect(s.waits.at(-1)).toBe(50 * 60_000);
   }
-  expect(s.toasts.join(" ")).toContain("work waits on you, idle 10 min");
+  expect(s.toasts.join(" ")).toContain("work waits on you, idle 50 min");
 });
 
 test("an open task let through unverified compacts after the longer idle wait", async ($, on) => {
@@ -154,7 +155,24 @@ test("an open task let through unverified compacts after the longer idle wait", 
   expect((await stop($)).block).toBe(undefined); // the same round again: let through, still open
   await answered($);
   expect(s.compacts).toBe(1);
-  expect(s.waits.at(-1)).toBe(10 * 60_000);
+  expect(s.waits.at(-1)).toBe(50 * 60_000);
+});
+
+// The laptop slept: the timer fires after the cache's hour, where a summary would read the
+// whole context uncached for a chat nobody may return to.
+test("a planned compact that fires after the cache went cold does not run", async ($, on) => {
+  const s = world(on, { late: true });
+  await fresh($);
+  await begin($);
+  await stop($);
+  await $.turn.complete({ answer: "Done.", reason: "answer" } as never);
+  s.now += 61 * 60_000;
+  await new Promise((r) => setTimeout(r, 120));
+  expect(s.compacts).toBe(0);
+  s.now += 60_000;
+  await turn($); // the next idle turn, its cache fresh, compacts as usual
+  await new Promise((r) => setTimeout(r, 120));
+  expect(s.compacts).toBe(1);
 });
 
 test("below the threshold, an aborted or errored turn, a subagent: no compact", async ($, on) => {

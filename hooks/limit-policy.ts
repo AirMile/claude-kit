@@ -60,17 +60,20 @@ export type WarmState = {
   pauseRefused: boolean; // a ping during the pause hit the limit
   lastTurn: number; // when the chat last ended a turn
   lastActive: number; // when the cache was last renewed (a request or a ping)
+  compactDue?: boolean; // auto-compact.ts planned a compact that has not fired or finished yet
 };
 
 // Only in the last 10 minutes of the cache's hour: earlier it is still warm, later (a laptop
 // that slept) it is already cold and a ping would pay the full rebuild for nobody. Then a
 // pause stays warm while its reset is near, Limit while work is still open, Warm until a
-// day without a turn, Off never.
+// day without a turn, Off never. Outside a pause (which holds the compact back), a compact
+// that is due goes first: it reads the same cache and leaves a small context to keep warm.
 export function wantsPing(s: WarmState, now: number): boolean {
   const idle = now - s.lastActive;
   if (idle < PING_EVERY_MS || idle >= CACHE_LIFE_MS) return false;
   if (s.pauseUntil !== null)
     return !s.pauseRefused && shouldPing(s.pauseUntil, now);
+  if (s.compactDue) return false;
   if (s.hold === "warm") return now - s.lastTurn < ALWAYS_FOR_MS;
   return s.hold === "pause" && s.openWork;
 }

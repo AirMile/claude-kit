@@ -37,6 +37,15 @@ let lastActive = 0; // when the chat last made a request
 let pings = 0;
 let pinging = false; // a ping's own turn end is not the chat's
 let ticker: Timer | null = null;
+// When auto-compact.ts's planned compact fires; null when none is planned or it is over.
+let compactAt: number | null = null;
+
+// A compact is planned for `at`, or (null) the one planned for `was` fired and is over. A
+// cancelled plan stays until its timer fires: by then the user was back, or a ping still fits.
+export function noteCompactPlan(at: number | null, was?: number) {
+  if (at !== null) compactAt = at;
+  else if (compactAt === was) compactAt = null;
+}
 
 // A response arrived (session.measure): the cache was just renewed.
 export async function noteActive($: EngineInterface) {
@@ -80,7 +89,15 @@ async function tick($: EngineInterface) {
   const now = await $.clock.now();
   lastActive ||= now; // no request or turn yet since a reload: count from here
   lastTurn ||= now;
-  const state = { hold, openWork, pauseUntil, pauseRefused, lastTurn, lastActive };
+  const state = {
+    hold,
+    openWork,
+    pauseUntil,
+    pauseRefused,
+    lastTurn,
+    lastActive,
+    compactDue: compactAt !== null,
+  };
   if (pinging || !wantsPing(state, now)) return;
   pinging = true;
   const r = await $.model

@@ -102,6 +102,10 @@ test("Limit pings while work is open, Always for a day, Off never", async () => 
   const paused = { ...idle, pauseUntil: Date.parse(IN_2H) };
   expect(wantsPing(paused, NOW)).toBe(true);
   expect(wantsPing({ ...paused, pauseRefused: true }, NOW)).toBe(false);
+  // A planned compact goes before a ping, except in a pause, which holds the compact back.
+  expect(wantsPing({ ...idle, hold: "warm", compactDue: true }, NOW)).toBe(false);
+  expect(wantsPing({ ...idle, openWork: true, compactDue: true }, NOW)).toBe(false);
+  expect(wantsPing({ ...paused, compactDue: true }, NOW)).toBe(true);
 });
 
 test("no ping while the cache is fresh, nor once a sleep let it go cold", async () => {
