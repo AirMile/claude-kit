@@ -104,27 +104,27 @@ no variants: build the proposal's composition and say so.
 ## 4. Verify (max 3 rounds)
 
 Dev server: only one this session started (default port taken → a free one; a second one
-refused → the running one read-only; see `AGENTS.md § Git`). Stop only what you started.
-
-Each round:
+refused → the running one read-only; see `AGENTS.md § Git`). Stop only what you started. Each round:
 
 1. Scroll top to bottom once, then `Read` full-page screenshots at 390, 768, 1024 and 1440,
    in that order; fix 390 before judging the wider ones.
-2. Console errors → fix first. No horizontal overflow (`scrollWidth === clientWidth`).
-3. The checks in craft.md: its Measure list on the render (computed values), the rest on the
-   screenshots.
-4. A moment: scroll through it at 390, 1440×900 and 1366×600, with reduced motion and by
+2. Console errors → fix first. Per width, evaluate `${CLAUDE_SKILL_DIR}/scripts/craft-check.js`
+   in the page: fix its `findings` or name the deviation; craft.md's other lines on the screenshots.
+3. A moment: scroll through it at 390, 1440×900 and 1366×600, with reduced motion and by
    keyboard; its text is in the DOM in every state and the distance to the sections above and
    below is the site's own section spacing. The temporary variant route is gone (404).
-5. Against the page file: reading order, the primary action, what every section shows, and the
+4. Against the page file: reading order, the primary action, what every section shows, and the
    served title, description, JSON-LD types and links.
    Payload with the database step still open → on the temporary dev route `payload.md` names;
    the served check waits for that step and goes in the report.
-6. The project has a `test:interactions` script → run it; else hover, keyboard focus and
+5. The project has a `test:interactions` script → run it; else hover, keyboard focus and
    disabled state of each control. A `web-design-guidelines` skill installed → run it.
 
 Fix in order: structure → spacing and size → details. Stop when nothing significant remains or
 after round 3 (list what is left).
+Then one review in fresh context: a subagent that is no fork of this chat gets only the paths of
+`${CLAUDE_SKILL_DIR}/references/review.md` and `craft.md`, the page file and the 390 and 1440
+screenshots. `fix` → fix what holds in one batch, re-check what changed; no second review. No subagent → say so.
 
 ## 5. Finish
 
@@ -146,5 +146,5 @@ craft     <all pass | deviations: … | failing: …>
 widths    <ok | issues at 390, 768, 1024, 1440>
 search    <title, description, schema, links served | mismatch: …>
 missing   <claims or assets left out, or none>
-rounds    <n> · remaining: <issues or none>
+rounds    <n> · review <ship | fix: n fixed, n dropped | none> · remaining: <issues or none>
 ```
