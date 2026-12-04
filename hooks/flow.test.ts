@@ -34,10 +34,21 @@ test("a script in the scratchpad or a test worktree there starts no task and hol
   expect((await stop($)).block).toBe(undefined);
 });
 
-test("a project in a temp folder keeps its edits, a session in its subfolder too", async ($, on) => {
-  const repo = { root: "/tmp/case/app", top: "/tmp/case" };
+test("an eval sandbox in a temp folder keeps its edits when git cannot tell", async ($, on) => {
+  // the eval sandbox: files under /private/tmp/e-*/home/cwd, another root, git not working
+  const w = world(on, {}, undefined, () => "", undefined, {
+    root: "/private/tmp/e-abc/config",
+    top: "",
+  });
+  await write($, "/private/tmp/e-abc/home/cwd/src/streak.js");
+  w.later(1000);
+  expect((await stop($)).block).toContain("no command this task was recognised as a check");
+});
+
+test("a project in Claude's temp folder keeps its edits, a session in its subfolder too", async ($, on) => {
+  const repo = { root: "/tmp/claude-501/case/app", top: "/tmp/claude-501/case" };
   const w = world(on, {}, { index: "a", work: "a" }, () => "", undefined, repo);
-  await write($, "/tmp/case/lib/a.ts"); // the same repo, outside the session's folder
+  await write($, "/tmp/claude-501/case/lib/a.ts"); // the same repo, outside the session's folder
   w.later(1000);
   expect((await stop($)).block).toContain("no command this task was recognised as a check");
 });

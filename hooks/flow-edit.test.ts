@@ -37,20 +37,19 @@ test("only source edits set writers and the GPT parameter stays optional", async
   expect(t.lastEditAt).toBe(0);
 });
 
-test("a temp-folder file outside the session root is scratch, not task code", async () => {
+test("a file in Claude Code's temp folder outside the session root is scratch", async () => {
   const root = "/Users/me/Projects/app";
   // the session scratchpad and a `git worktree add --detach` made there
   expect(scratch("/private/tmp/claude-501/s/1/scratchpad/probe.js", root)).toBe(true);
   expect(scratch("/tmp/claude-501/s/1/scratchpad/wt/src/a.ts", root)).toBe(true);
-  expect(scratch("/var/folders/xy/T/run.py", root)).toBe(true);
-  expect(scratch("C:\\Users\\me\\AppData\\Local\\Temp\\x\\a.ts", "C:\\work")).toBe(true);
-  // a project that itself lives in a temp folder (an eval sandbox) keeps its code
-  expect(scratch("/tmp/case-1/src/a.ts", "/tmp/case-1")).toBe(false);
+  // any other temp folder is a project's: an eval sandbox, a system temp file
+  expect(scratch("/private/tmp/e-abc/home/cwd/src/a.ts", "/private/tmp/e-abc/config")).toBe(false);
+  expect(scratch("/var/folders/xy/T/run.py", root)).toBe(false);
+  expect(scratch("/tmp/case-1/src/a.ts", root)).toBe(false);
+  expect(scratch("/tmp/claude-migration/src/a.ts", root)).toBe(false); // not a uid
+  // inside the root, or no root: never scratch; macOS's /private alias is the same folder
+  expect(scratch("/private/tmp/claude-501/case/src/a.ts", "/tmp/claude-501/case")).toBe(false);
   expect(scratch(`${root}/src/a.ts`, root)).toBe(false);
-  expect(scratch("/Users/me/Projects/other/src/a.ts", root)).toBe(false);
+  expect(scratch("/tmp/claude-501/x/a.ts", undefined)).toBe(false);
   expect(scratch("src/a.ts", undefined)).toBe(false);
-  // no root: nothing is skipped; macOS's /private alias and a drive's case are the same folder
-  expect(scratch("/private/tmp/x/a.ts", undefined)).toBe(false);
-  expect(scratch("/private/tmp/case/src/a.ts", "/tmp/case")).toBe(false);
-  expect(scratch("C:\\Users\\Me\\AppData\\Local\\Temp\\c\\a.ts", "c:\\users\\me\\appdata\\local\\temp\\c")).toBe(false);
 });

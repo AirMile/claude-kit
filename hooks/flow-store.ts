@@ -119,16 +119,14 @@ export function within(dir: string, root: string): boolean {
   return d === r || d.startsWith(`${r}/`);
 }
 
-// A throwaway file: in a temp folder (the session scratchpad, a `git worktree add --detach` made
-// there to test on HEAD) outside the session root. Flow counts it neither as task code nor as
-// another repo, so a removed test worktree never becomes where the task's checks must run.
-// Without a root nothing is scratch. macOS's /private alias and a drive path's case are ignored.
-const TEMP =
-  /^\/(?:tmp|var\/folders)\/|^[a-z]:\/users\/[^/]+\/appdata\/local\/temp\//i;
-const bare = (path: string): string => {
-  const p = plain(path).replace(/^\/private(?=\/)/, "");
-  return /^[a-z]:\//i.test(p) ? p.toLowerCase() : p;
-};
+// A throwaway file: in Claude Code's own temp folder (`/tmp/claude-<uid>/`: the session
+// scratchpad, a `git worktree add --detach` made there to test on HEAD) outside the session
+// root. Flow counts it neither as task code nor as another repo, so a removed test worktree never
+// becomes where the task's checks must run. Any other temp folder (an eval sandbox in
+// /private/tmp/e-*) is a project's. Without a root nothing is scratch; macOS's /private is ignored.
+const TEMP = /^\/tmp\/claude-\d+\//;
+const bare = (path: string): string =>
+  plain(path).replace(/^\/private(?=\/)/, "");
 export function scratch(path: string, root: string | undefined): boolean {
   if (root === undefined) return false;
   const p = bare(path);
@@ -167,7 +165,7 @@ async function repoOf(
 }
 
 // A throwaway file (`scratch`) that git does not place in the session root's own repo: a
-// project in a temp folder (an eval sandbox, a session in one of its subfolders) keeps its edits.
+// project in that folder (a session in one of its subfolders) keeps its edits.
 export async function scratchFile(
   $: EngineInterface,
   path: string,
