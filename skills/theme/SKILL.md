@@ -68,6 +68,9 @@ Show it and ask: Accept / Revise. Revise → adjust the proposal and preview.
 | Plain CSS / other | `:root { --… }` in the global stylesheet + a dark block                                     |
 
 - Fonts: load them the framework's way (`next/font`, `@fontsource`, or a `<link>`).
+- Browser defaults, in the same stylesheet and from the tokens: `::selection`, `accent-color`,
+  `caret-color`, a `:focus-visible` outline (≥ 3:1 against `bg`) and `text-underline-offset`
+  for links. A rule the project already has stays as it is.
 - Update mode: change values in place; never rename a token that code already uses without
   updating its usages.
 - `from-code`: replace the raw values with the new tokens only after the user picks
