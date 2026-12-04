@@ -57,7 +57,9 @@ for a one-off.
 For each observation that shows up without a user in the loop (routing, files written, tools
 called, safety rules), add a regression case `evals/<skill>-<what>/`: copy the closest existing
 case, adapt `fixture.sh`, `prompt.md` and the graders, and prefer free graders (`regex`,
-`tool_used`, `tool_order`, `file_exists`) over `llm`. Run it alone (`--case <name>`): it must
+`tool_used`, `tool_order`, `file_exists`) over `llm`; a `tool_used` `input_match` on a path
+anchors on `"file_path"\s*:\s*"`, else Write's content matches too. Run each new case in its
+own call (`--case <name>`; a second `--case` is ignored): it must
 **fail** on the current skill, otherwise it doesn't capture the problem. Needs a human answer
 to reproduce → skip and say so.
 
