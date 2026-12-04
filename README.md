@@ -34,6 +34,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/codex](#codex-1)
   - [/audit](#audit)
   - [/prospects](#prospects)
+  - [/outreach](#outreach)
   - [/scan](#scan)
   - [/intake](#intake)
   - [/seo](#seo)
@@ -711,6 +712,26 @@ or marked "not checked", never guessed. The note holds the list, one letter poin
 reason and what was dropped and why. A business that made the list gets its one-page check from
 `/scan`, run from outside the project folder.
 
+### /outreach
+
+Runs one round of client acquisition and remembers what was tried. It never sends, posts or
+calls: it writes drafts, you send them and tell the next round what came back.
+
+```
+/outreach                                    asks what happened since the last round
+/outreach both letters sent, no answer       settles that first, then picks the next step
+```
+
+It reads the acquisition plan (proof, offer, allowed channels, capacity), every prospect note
+and `Outreach log.md` in the project's Obsidian folder (or cwd). Open work comes first: answers,
+follow-ups that are due, unsent drafts, usable prospects still on `new`. At or over the plan's
+capacity it starts no new search. An approach is a combination of sector, places, source or
+introducer, channel and angle; a combination the log holds with a result is not proposed again,
+a second touch to the same business takes another angle, and against a round without result
+only one thing changes at a time. A channel the plan forbids or has not verified (cold e-mail
+in the Netherlands) is never drafted for. A new search is handed to `/prospects` as a frame.
+Drafts land in `Outreach drafts.md`, one log row per step.
+
 ### /scan
 
 Measures how findable a live site is. It never fixes or plans anything.
@@ -1245,6 +1266,7 @@ small changes; use `/task-readiness` once it's a feature.
 | Go live / release         | `/commit feature=<slug>` (checks, a scan of what goes out, merge and push)                        |
 | Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                              |
 | Find prospects            | `/prospects <sector>, <places>` → a short list with what was seen on each site                    |
+| Keep acquisition going    | `/outreach` → drafts for the next step, by what the log says was tried                            |
 | Free check for a prospect | `/scan <url>` outside a project → send the one-page report                                        |
 | SEO for a client          | `/scan` → `/intake` (once) → `/seo` → `/site page` + `/design-page` per page → `/audit` → go live |
 | Monthly SEO               | `/scan` → `/task-readiness` the points it adds; `/seo` again each quarter                         |
