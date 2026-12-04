@@ -90,6 +90,19 @@ const edge = page(
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);text-align:center}`,
 );
 
+// Touch targets: two icon links side by side fail; a lone small link, a link in a sentence
+// and a labelled checkbox pass; a low button is only listed.
+const touch = page(
+  `<main><h1 style="font-size:48px">Touch</h1>
+  <p>Read the <a href="/t">terms</a> first.</p>
+  <div><a href="/a" class="i">M</a><a href="/b" class="i">P</a></div>
+  <a href="/c" class="i" style="margin:40px">A</a>
+  <label><input type="checkbox"> Agree</label>
+  <button style="display:block;height:32px;margin:40px 0">Low</button>
+  <button style="display:block;height:48px">Send</button></main>`,
+  `.i{display:inline-block;width:16px;height:16px;overflow:hidden;font-size:10px;line-height:16px}`,
+);
+
 (async () => {
   const pw = findPlaywright();
   let browser;
@@ -199,7 +212,34 @@ const edge = page(
     assert.ok(e.actionsInFirstViewport.includes("Pinned")),
   );
 
+  const t = await run(touch, 390);
+  check("touch: adjacent small controls are found, exempt ones are not", () =>
+    assert.deepStrictEqual(
+      t.smallTargets.map((x) => [x.el, x.width, x.height]),
+      [
+        ['a "M"', 16, 16],
+        ['a "P"', 16, 16],
+      ],
+    ),
+  );
+  check("touch: a low button is listed, not a finding", () =>
+    assert.deepStrictEqual(
+      t.buttonsUnder44.map((x) => [x.el, x.height]),
+      [['button "Low"', 32]],
+    ),
+  );
+  check("touch: one finding below 1024", () =>
+    assert.deepStrictEqual(t.findings, [
+      '2 × control under 24px with another control within reach: a "M"',
+    ]),
+  );
+  const tw = await run(touch, 1280);
+  check("touch: measured but no finding from 1024", () => {
+    assert.strictEqual(tw.smallTargets.length, 2);
+    assert.deepStrictEqual(tw.findings, []);
+  });
+
   await browser.close();
   if (failed) process.exit(1);
-  console.log("all 20 passed");
+  console.log("all 24 passed");
 })();

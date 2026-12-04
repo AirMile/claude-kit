@@ -74,6 +74,9 @@ sections carry it; more and nothing stands out.
 `scripts/craft-check.js`, evaluated in the page per width, measures: horizontal overflow; centred
 text of more than three lines; lines of running text over 75ch (it cannot tell a card: drop
 those); heading sizes against the body size (from 1024) and skipped levels; a heading's gap
-above against its gap below; the equal-card grids (from 1024); the links and buttons fully
-inside the first viewport (the primary action is among them at 390 and 1024). The other lines
-are held against the screenshots. A default that fails without a named reason is a finding.
+above against its gap below; the equal-card grids (from 1024); below 1024 the controls under
+24px with another control within reach (`responsive.md`'s touch targets), with the buttons
+under 44px high listed: a primary button or menu item among them is a finding; the links and
+buttons fully inside the first viewport (the primary action is among them at 390 and 1024).
+The other lines are held against the screenshots. A default that fails without a named reason
+is a finding.

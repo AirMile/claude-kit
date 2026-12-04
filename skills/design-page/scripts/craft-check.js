@@ -209,6 +209,67 @@
     })
     .filter(Boolean);
 
+  // Touch targets (WCAG 2.5.8): a control under 24px fails when a 24px circle on its centre
+  // reaches another control (half a pixel of slack). A link inside a sentence and a labelled
+  // checkbox or radio are exempt. Buttons under 44px high are listed for the caller.
+  const labelled = (el) =>
+    /^(checkbox|radio)$/.test(el.type) &&
+    (el.closest("label") ||
+      (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)));
+  const inSentence = (el) =>
+    getComputedStyle(el).display === "inline" && hasOwnText(blockOf(el));
+  const targets = [
+    ...document.querySelectorAll(
+      'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"]',
+    ),
+  ]
+    .filter(
+      (el) => visible(el) && !el.disabled && !labelled(el) && !inSentence(el),
+    )
+    .map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        el,
+        r,
+        x: r.left + r.width / 2,
+        y: r.top + r.height / 2,
+        small: Math.min(r.width, r.height) < 24,
+      };
+    });
+  const reaches = (a, b) => {
+    if (b.small) return Math.hypot(a.x - b.x, a.y - b.y) < 23.5;
+    const dx = Math.max(b.r.left - a.x, 0, a.x - b.r.right);
+    const dy = Math.max(b.r.top - a.y, 0, a.y - b.r.bottom);
+    return Math.hypot(dx, dy) < 11.5;
+  };
+  const sized = (t) => ({
+    el: name(t.el),
+    width: Math.round(t.r.width),
+    height: Math.round(t.r.height),
+    top: top(t.el),
+  });
+  const smallTargets = targets
+    .filter(
+      (a) =>
+        a.small &&
+        targets.some(
+          (b) =>
+            b !== a &&
+            !a.el.contains(b.el) &&
+            !b.el.contains(a.el) &&
+            reaches(a, b),
+        ),
+    )
+    .map(sized);
+  const buttonsUnder44 = targets
+    .filter(
+      (t) =>
+        t.el.matches(
+          'button, summary, [role="button"], input[type="submit"]',
+        ) && t.r.height < 44,
+    )
+    .map(sized);
+
   // Links and buttons outside header, nav and footer that sit fully inside the first viewport.
   const actionsInFirstViewport = [
     ...document.querySelectorAll("a[href], button"),
@@ -245,6 +306,8 @@
     add(headingsTooSmall, "heading font-size under 2× (h1) or 1.4× (h2) body");
   if (wide && equalCardGrids.length > 1)
     add(equalCardGrids, "grid of equal cards (at most one per page)");
+  if (!wide)
+    add(smallTargets, "control under 24px with another control within reach");
   if (!actionsInFirstViewport.length)
     findings.push("no link or button fully inside the first viewport");
 
@@ -260,6 +323,8 @@
     skippedLevels,
     headingsCloserToPrevious,
     equalCardGrids,
+    smallTargets,
+    buttonsUnder44,
     actionsInFirstViewport,
   };
 })();
