@@ -28,10 +28,10 @@ Say the page count and target in one line before starting.
 Open each page in the browser at 1280px, scroll to the bottom once (scroll-triggered content),
 then evaluate `${CLAUDE_SKILL_DIR}/references/page-check.js` in the page (it returns JSON: title,
 description, robots meta, h1 count and text, lang, canonical, og:image, JSON-LD types, images
-without alt or oversized, inputs without label, horizontal overflow, links with their `#fragment`,
-page ids, same-page anchors without a target). Also collect console errors (minus extension,
-HMR and favicon noise) and failed requests (4xx/5xx). A `test:interactions` script in the
-project → run it once and add its findings.
+without alt or oversized, inputs without label, icon links, each form's field names, horizontal
+overflow, links with their `#fragment`, page ids, same-page anchors without a target). Also
+collect console errors (minus extension, HMR and favicon noise) and failed requests (4xx/5xx).
+A `test:interactions` script in the project → run it once and add its findings.
 
 Then, per page:
 
@@ -48,6 +48,14 @@ Once for the whole site:
 - **Speed** (only if `npx lighthouse` works): performance score + LCP/CLS for the home page and
   the heaviest page.
 - **404**: a non-existent route → the app's own 404 page with a link home.
+- **Forms**: each distinct form (the script's `forms`) once: fill it with made-up values, leave
+  one required field empty or invalid and submit; never send a valid one. The entered values
+  are still there, the error stands at its field in words, and focus is on that field or on an
+  error summary.
+- **Delivery**: `icons` empty and `/favicon.ico` not 2xx → no favicon. A form or an analytics
+  script, and no privacy page linked from the footer → finding. A URL target: `curl -sI` the
+  home page → `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, and
+  `X-Frame-Options` or a CSP `frame-ancestors`.
 - **Code** (only when `AGENTS.md § Commands` has `Quality:` or `Security:`): run them once, no
   pipe; findings → `Nice` (a security finding → `Should fix`), grouped, parked in § 3 rather than fixed.
 - **Raw HTML**: `curl` the home + one content page → the h1 text is in the served HTML.
@@ -55,16 +63,18 @@ Once for the whole site:
   page while the rest is indexable → finding; the whole site → one line "indexing off", which
   is switched on at go-live), `jsonLdTypes` and `jsonLdErrors`. `docs/seo.md` exists → each
   § Pages entry: its main term in title or `h1Text`, the page in the sitemap, its schema types.
-- **Dark mode / reduced motion** (only when the browser tool can emulate media): identical
-  screenshots, or animations still running → finding.
+- **Dark mode** (only when the browser tool can emulate media): the screenshot equals the light
+  one → finding.
+- **Reduced motion** (same condition): trigger one animated interaction or scroll reveal → it
+  still moves, or its end state (the content) is missing → finding.
 
 ## 2. Findings
 
-| Severity   | Examples                                                                                                                                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Blocker    | console errors, broken links, missing anchor targets, failed requests, critical axe violations, mobile overflow, noindex on one page of an indexable site                                                                             |
-| Should fix | missing title/description, missing alt, unlabeled inputs, serious axe violations, images > 300 KB, no og:image, no own 404, h1 missing from raw HTML, JSON-LD parse error, SEO page without its main term or missing from the sitemap |
-| Nice       | duplicate titles, h1 count ≠ 1, missing canonical, speed below 80, no robots.txt/JSON-LD, an SEO page without its schema types, dark mode/reduced motion ignored                                                                      |
+| Severity   | Examples                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Blocker    | console errors, broken links, missing anchor targets, failed requests, critical axe violations, mobile overflow, noindex on one page of an indexable site                                                                                                                                                                                                                      |
+| Should fix | missing title/description, missing alt, unlabeled inputs, serious axe violations, images > 300 KB, no og:image, no own 404, h1 missing from raw HTML, JSON-LD parse error, SEO page without its main term or missing from the sitemap, a form that loses its values or shows no error at the field on a failed submit, no favicon, no privacy page next to a form or analytics |
+| Nice       | duplicate titles, h1 count ≠ 1, missing canonical, speed below 80, no robots.txt/JSON-LD, an SEO page without its schema types, dark mode/reduced motion ignored, a missing security header                                                                                                                                                                                    |
 
 Group identical findings across pages (one line, page count), don't list them per page.
 

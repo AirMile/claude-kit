@@ -90,6 +90,18 @@
       )
       .map((i) => ({ src: i.src, natural: i.natural, rendered: i.rendered })),
     unlabeledInputs: unlabeled,
+    icons: [
+      ...document.querySelectorAll(
+        'link[rel~="icon"], link[rel="apple-touch-icon"]',
+      ),
+    ].map((l) => `${l.rel} ${l.href}`),
+    // One entry per form: its field names, so the same form on several pages is recognised.
+    forms: [...document.forms].map((f) =>
+      [...f.elements]
+        .map((e) => e.name || e.type)
+        .filter(Boolean)
+        .join(","),
+    ),
     // null when there is no real viewport (hidden or zero-width window): not measurable
     horizontalOverflow:
       document.documentElement.clientWidth === 0
