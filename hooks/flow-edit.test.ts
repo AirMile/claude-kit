@@ -1,6 +1,7 @@
 import { expect, test } from "claude-code/testing";
 
 import { isSource, newTask, onEdit, type Task } from "./flow-policy";
+import { scratch } from "./flow-store";
 
 test("edits grow the track at 4 and 9 files or on a migration; a spec marks the task", async () => {
   let t: Task | undefined;
@@ -34,4 +35,22 @@ test("only source edits set writers and the GPT parameter stays optional", async
   expect(both.gptWrote).toBe(true);
   expect(both.claudeWrote).toBe(true);
   expect(t.lastEditAt).toBe(0);
+});
+
+test("a temp-folder file outside the session root is scratch, not task code", async () => {
+  const root = "/Users/me/Projects/app";
+  // the session scratchpad and a `git worktree add --detach` made there
+  expect(scratch("/private/tmp/claude-501/s/1/scratchpad/probe.js", root)).toBe(true);
+  expect(scratch("/tmp/claude-501/s/1/scratchpad/wt/src/a.ts", root)).toBe(true);
+  expect(scratch("/var/folders/xy/T/run.py", root)).toBe(true);
+  expect(scratch("C:\\Users\\me\\AppData\\Local\\Temp\\x\\a.ts", "C:\\work")).toBe(true);
+  // a project that itself lives in a temp folder (an eval sandbox) keeps its code
+  expect(scratch("/tmp/case-1/src/a.ts", "/tmp/case-1")).toBe(false);
+  expect(scratch(`${root}/src/a.ts`, root)).toBe(false);
+  expect(scratch("/Users/me/Projects/other/src/a.ts", root)).toBe(false);
+  expect(scratch("src/a.ts", undefined)).toBe(false);
+  // no root: nothing is skipped; macOS's /private alias and a drive's case are the same folder
+  expect(scratch("/private/tmp/x/a.ts", undefined)).toBe(false);
+  expect(scratch("/private/tmp/case/src/a.ts", "/tmp/case")).toBe(false);
+  expect(scratch("C:\\Users\\Me\\AppData\\Local\\Temp\\c\\a.ts", "c:\\users\\me\\appdata\\local\\temp\\c")).toBe(false);
 });

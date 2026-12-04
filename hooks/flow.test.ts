@@ -26,6 +26,22 @@ test("flow holds a turn that ends with unchecked changes, once per round", async
   expect(String((out as { text?: string }).text)).toContain("holds 1");
 });
 
+test("a script in the scratchpad or a test worktree there starts no task and holds nothing", async ($, on) => {
+  const w = world(on);
+  await write($, "/private/tmp/claude-501/s/1/scratchpad/probe.js");
+  await write($, "/tmp/claude-501/s/1/scratchpad/wt/src/a.ts");
+  w.later(1000);
+  expect((await stop($)).block).toBe(undefined);
+});
+
+test("a project in a temp folder keeps its edits, a session in its subfolder too", async ($, on) => {
+  const repo = { root: "/tmp/case/app", top: "/tmp/case" };
+  const w = world(on, {}, { index: "a", work: "a" }, () => "", undefined, repo);
+  await write($, "/tmp/case/lib/a.ts"); // the same repo, outside the session's folder
+  w.later(1000);
+  expect((await stop($)).block).toContain("no command this task was recognised as a check");
+});
+
 test("a task growing past three files gets a note on the tool's result", async ($, on) => {
   world(on);
   for (const f of ["a", "b", "c"]) await write($, `/p/app/src/${f}.ts`);

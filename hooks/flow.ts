@@ -14,7 +14,7 @@ import { promptLevels, raiseLevels } from "./flow-levels";
 import { classifyPrompt, isResume } from "./flow-prompt";
 import { endEntry, type Ending } from "./flow-log";
 import * as policy from "./flow-policy";
-import { awayRoot, log, within, worktreePrint } from "./flow-store";
+import { awayRoot, log, scratchFile, within, worktreePrint } from "./flow-store";
 import { state, load, save, taskPrint } from "./flow-state";
 import { FLOW_NOTE, isKitNote } from "./kit-notes";
 import { isThin, type Kind } from "./model-policy";
@@ -294,6 +294,7 @@ export async function flowEdit(
   fromAgent = false,
   gpt: boolean | "gemini" = false,
 ): Promise<string | undefined> {
+  if (await scratchFile($, path)) return undefined; // a scratchpad script or test worktree
   await load($);
   const now = await $.clock.now();
   const unedited = !state.task || state.task.lastEditAt === 0;

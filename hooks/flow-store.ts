@@ -119,6 +119,22 @@ export function within(dir: string, root: string): boolean {
   return d === r || d.startsWith(`${r}/`);
 }
 
+// A throwaway file: in a temp folder (the session scratchpad, a `git worktree add --detach` made
+// there to test on HEAD) outside the session root. Flow counts it neither as task code nor as
+// another repo, so a removed test worktree never becomes where the task's checks must run.
+// Without a root nothing is scratch. macOS's /private alias and a drive path's case are ignored.
+const TEMP =
+  /^\/(?:tmp|var\/folders)\/|^[a-z]:\/users\/[^/]+\/appdata\/local\/temp\//i;
+const bare = (path: string): string => {
+  const p = plain(path).replace(/^\/private(?=\/)/, "");
+  return /^[a-z]:\//i.test(p) ? p.toLowerCase() : p;
+};
+export function scratch(path: string, root: string | undefined): boolean {
+  if (root === undefined) return false;
+  const p = bare(path);
+  return TEMP.test(p) && !within(p, bare(root));
+}
+
 // The git root of a file in another repo than the session root's (a worktree under it, or a
 // second checkout); undefined when it is the same repo or either cannot be told. A new file's
 // folder may not exist yet: its nearest parents are asked, three at most.
@@ -130,15 +146,36 @@ export async function awayRoot(
   if (!root) return undefined;
   const mine = await toplevel($, root);
   if (!mine) return undefined;
+  const theirs = await repoOf($, path);
+  return theirs && theirs !== mine ? theirs : undefined;
+}
+
+// The git root of a file's nearest existing folder, three parents at most.
+async function repoOf(
+  $: EngineInterface,
+  path: string,
+): Promise<string | undefined> {
   let dir = path.replace(/\\/g, "/");
   for (let i = 0; i < 4; i += 1) {
     const up = dir.replace(/\/[^/]*$/, "");
     if (!up || up === dir) return undefined;
     dir = up;
-    const theirs = await toplevel($, dir);
-    if (theirs) return theirs === mine ? undefined : theirs;
+    const top = await toplevel($, dir);
+    if (top) return top;
   }
   return undefined;
+}
+
+// A throwaway file (`scratch`) that git does not place in the session root's own repo: a
+// project in a temp folder (an eval sandbox, a session in one of its subfolders) keeps its edits.
+export async function scratchFile(
+  $: EngineInterface,
+  path: string,
+): Promise<boolean> {
+  const root = await $.session.root().catch(() => undefined);
+  if (!root || !scratch(path, root)) return false;
+  const mine = await toplevel($, root);
+  return !mine || (await repoOf($, path)) !== mine;
 }
 
 // The worktree's fingerprint: each code file's content (git's blob id, never written), docs

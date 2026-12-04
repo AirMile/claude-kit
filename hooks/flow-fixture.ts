@@ -26,12 +26,13 @@ export function world(
   },
   out: (command: string) => string = () => "",
   tokens?: number, // the context reading; absent: none
+  repo = { root: "/p/app", top: "/p/app" }, // the session root and its repo's top
 ) {
   let now = Date.parse("2026-10-27T12:00:00Z");
   on("session.id", async () => ({ value: "s1" }));
   on("clock.now", async () => ({ value: now }));
   on("clock.after", async () => ({ value: undefined }));
-  on("session.root", async () => ({ value: "/p/app" }));
+  on("session.root", async () => ({ value: repo.root }));
   on("session.usage", async () => ({
     value: {
       startedAt: 0,
@@ -56,7 +57,7 @@ export function world(
       };
     const edited = git.work !== git.index;
     // A worktree under the session root is a repo of its own; the rest is the root's.
-    const cwd = e.init?.cwd ?? "/p/app";
+    const cwd = e.init?.cwd ?? repo.root;
     const hold = git.hold;
     const at =
       hold?.at ??
@@ -69,7 +70,7 @@ export function world(
     }
     const stdout =
       sub === "rev-parse"
-        ? `${/\/\.claude\/worktrees\/[^/]+/.exec(cwd)?.[0] ? cwd.replace(/(\/\.claude\/worktrees\/[^/]+).*/, "$1") : "/p/app"}\n`
+        ? `${/\/\.claude\/worktrees\/[^/]+/.exec(cwd)?.[0] ? cwd.replace(/(\/\.claude\/worktrees\/[^/]+).*/, "$1") : repo.top}\n`
         : sub === "ls-files"
           ? flag === "-s"
             ? `100644 ${git.index} 0\tsrc/a.ts\n`

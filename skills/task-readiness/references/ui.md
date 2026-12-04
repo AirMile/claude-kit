@@ -21,9 +21,10 @@ Every state and behaviour the task touches is a criterion with its own check. Th
 1. The project's component or integration tests → states: empty, very long text, error, loading,
    disabled.
 2. The browser tool on the dev URL → at 390, 768 and 1024px (the project's own breakpoints win):
-   no horizontal overflow (`scrollWidth <= clientWidth`), no new console error, a visible focus
-   ring on the touched controls (a screenshot after Tab; `toBeFocused()` proves no ring), dark mode
-   when the project has one. axe as `audit` runs it: a new `critical` fails, `serious` is a note.
+   no horizontal overflow (`scrollWidth <= clientWidth`), no new console error, dark mode when the
+   project has one. Touches controls or a form → also a visible focus ring on them (a screenshot
+   after Tab; `toBeFocused()` proves no ring) and axe as `audit` runs it: a new `critical` fails,
+   `serious` is a note.
 3. A kept Playwright test → only where the project already runs Playwright, for a user path that
    must not regress.
 
