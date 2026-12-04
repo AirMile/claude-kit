@@ -8,17 +8,17 @@ argument-hint: "<slug>"
 
 The words are decided (`/site`), the values are decided (`/theme`). This skill decides the
 layout: which composition carries each section, in which order of weight, and builds it. One
-page per run. These are guidelines: the user may go another way.
-
-**Mobile first.** Every composition is decided at 390, then widened at 768 and from 1024: a
-wider screen adds columns and room, it is never the design the phone gets squeezed from.
+page per run, **mobile first**: decided at 390, widened at 768 and from 1024, never squeezed
+from the wide one. These are guidelines: the user may go another way.
 
 ## 0. Route
 
 - Not a kit project (no `AGENTS.md`) → stop: `/setup` first.
 - A Figma frame exists for this page (given, or the page file's `Design:`) → stop: `/convert`.
 - The page: the argument, or the page the request names; none → ask which.
-- No page file → stop: `/site page <slug>` first. `brief` or `text` → say once that approved
+- No page file → stop: `/site page <slug>` first; a shared layout part (header, footer) needs
+  none: design it from its component and the site config, name any new words in the proposal,
+  skip the page-file and Search steps. `brief` or `text` → say once that approved
   text comes first and offer `/site page <slug>`; the user goes on anyway → design from what
   the file holds, never write text it lacks.
 - `built` or `live` → a redesign: the text is where `Live in:` points. Screenshot the route
@@ -76,7 +76,8 @@ instead of CMS fields: no migration or seed for a variant), never two whole page
 in composition, not in a detail. The user picks in the browser, at 390 and then 1440. Still
 undecided → a blind opinion from another model family (`mcp__kit__delegate` role `plan`: the
 files, what the user said, not your own preference; not available → skip it), weigh it, then
-propose one. Place the choice and delete the route. Nobody to pick (a non-interactive run) →
+propose one. Place the choice, then delete the route and the types generated for it (Next:
+`.next/dev/types`), or the next build fails on them. Nobody to pick (a non-interactive run) →
 no variants: build the proposal's composition and say so.
 
 ## 3. Build
@@ -99,7 +100,6 @@ no variants: build the proposal's composition and say so.
   works at 390 by touch; if one can only work wide, the proposal says so and the phone gets the
   plain layout. Nothing depends on hover alone: touch and keyboard reach it and a visible cue
   says it responds.
-- A `modern-web-guidance` skill installed → use it for a concrete HTML/CSS choice.
 
 ## 4. Verify (max 3 rounds)
 
@@ -107,7 +107,8 @@ Dev server: only one this session started (default port taken → a free one; a 
 refused → the running one read-only; see `AGENTS.md § Git`). Stop only what you started. Each round:
 
 1. Scroll top to bottom once, then `Read` full-page screenshots at 390, 768, 1024 and 1440,
-   in that order; fix 390 before judging the wider ones.
+   in that order; fix 390 before judging the wider ones. The Playwright MCP saves only inside
+   the project: use `.playwright-mcp/` (add it to `.gitignore` if missing).
 2. Console errors → fix first. Per width, evaluate `${CLAUDE_SKILL_DIR}/scripts/craft-check.js`
    in the page: fix its `findings` or name the deviation; craft.md's other lines on the screenshots.
 3. A moment: scroll through it at 390, 1440×900 and 1366×600, with reduced motion and by
@@ -133,8 +134,7 @@ browser pane when the session has one. AskUserQuestion: Looks right (Recommended
 (describe) → targeted edit + new screenshots. Whether it looks good is the user's call: only
 their yes closes the design.
 
-Then the page file: `## Text` becomes `Live in: <place>`, `Status: built` (a redesign keeps both). Record a non-obvious
-convention with `lessons`; commit when requested.
+Then the page file: `## Text` becomes `Live in: <place>`, `Status: built` (a redesign keeps both); commit when requested.
 
 ## Report
 

@@ -89,10 +89,11 @@ page goes live each is proven or removed.
 
 ## 5. After approval
 
-- Design and build come next: a Figma frame for this page → `/convert`; none →
-  `/design-page <slug>` (a layout proposal per section, the build, then screenshots per width
-  held against the brief for the user's yes). Either takes its criteria from the
-  file: the sections and what each shows, title, description, schema and links.
+- Approval ends this run: design and build are their own run, which the user starts. Name it
+  as the next step: a Figma frame → `/convert`; none → `/design-page <slug>` (a layout
+  proposal per section, the build, then screenshots per width held against the brief for the
+  user's yes). Either takes its criteria from the file: the sections and what each shows,
+  title, description, schema and links. Never build the page in this run.
 - Design may send text back (a heading that does not fit): change the file in the same step and
   note it; a change in meaning → back to `text`.
 - Once the text is in the CMS or the code, replace `## Text` with `Live in: <place>` and set
