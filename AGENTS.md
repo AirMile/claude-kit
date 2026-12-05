@@ -42,8 +42,11 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   Stop gate's own evidence, `/commitgate off | observe` per project (observe logs what it would
   hold to flow's log as `gate-observe`); a `git commit --dry-run` is answered with /commit's
   `Verified:` stamp; any commit is also held for a loosened check in its staged diff, the
-  verifier's rule, by the pure `hooks/commit-gate-policy-scan.ts`, waived by "skip verify", a
-  reason next to it or a `Loosened: <why>` line in the message),
+  verifier's rule, by the pure `hooks/commit-gate-policy-scan.ts` on what every commit of the
+  Bash call takes in (`hooks/commit-gate-policy-plan.ts`: a `git add` in the call predicted;
+  held when it cannot know, a failed diff too), waived by "skip verify", a reason of three
+  words or more next to it or a `Loosened: <why>` line in that commit's own message; what it
+  misses is in `agents/verifier.md`),
   `mcp__kit__delegate` (`hooks/delegate.ts` on the pure `hooks/delegate-policy.ts`: review,
   second plan and a named model to GPT (Gemini stands in for a review or plan GPT cannot
   take, reviews GPT's code, and with both switches on takes its share by whose plan is used

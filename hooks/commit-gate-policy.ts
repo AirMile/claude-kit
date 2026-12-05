@@ -22,21 +22,26 @@ const COMMIT = new RegExp(
 
 // What the shell runs, not what it prints: line continuations joined, heredoc bodies and quoted
 // strings (a commit message that mentions `--dry-run`, a script that contains `git commit`)
-// blanked first.
-const bare = (command: string): string =>
+// blanked first. Length is kept, so an index into it is an index into the command.
+export const bare = (command: string): string =>
   command
-    .replace(/\\\r?\n/g, " ")
-    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, "")
-    .replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""');
+    .replace(/\\\r?\n/g, (m) => " ".repeat(m.length))
+    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, (m) =>
+      m.replace(/[^\n]/g, " "),
+    )
+    .replace(
+      /"(?:[^"\\]|\\.)*"|'[^']*'/g,
+      (m) => `${m[0]}${"_".repeat(m.length - 2)}${m[0]}`,
+    );
 
-// Each commit in the command: its own arguments (quotes blanked), whether a `--dry-run` belongs
-// to it, and the text before it.
-function commits(command: string) {
+// Each commit in the command: where its own arguments start and end (in `bare`, so also in the
+// command), those arguments (quotes blanked), and whether a `--dry-run` belongs to it.
+export function commits(command: string) {
   const text = bare(command);
   return [...text.matchAll(COMMIT)].map((m) => {
     const at = (m.index ?? 0) + m[0].length;
     const rest = text.slice(at).split(/[;&|\n]/)[0] ?? "";
-    return { rest, dry: /--dry-run/.test(rest), head: text.slice(0, at) };
+    return { at, end: at + rest.length, rest, dry: /--dry-run/.test(rest) };
   });
 }
 // Some commit in the command is a real one: a `--dry-run` only excuses the commit it belongs to.
@@ -45,18 +50,6 @@ export const isCommit = (command: string): boolean =>
 // A dry-run commit: /commit's way to ask for the stamp (the hook answers with it).
 export const isDryRunCommit = (command: string): boolean =>
   commits(command).some((c) => c.dry);
-
-// What the real commit takes in, for the loosened-check scan: the folder it runs in (a `git -C`
-// or the last `cd` before it; undefined: the session root) and whether `-a`/`--all` stages the
-// tracked changes too (then the diff is against HEAD, not the index).
-export function commitScope(command: string): { dir?: string; all: boolean } {
-  const c = commits(command).find((x) => !x.dry);
-  if (!c) return { all: false };
-  const dash = /\bgit(?:\.exe)?\s.*?-C\s+(\S+)[^;&|\n]*$/.exec(c.head)?.[1];
-  const cd = [...c.head.matchAll(/(?:^|[;&|(]\s*)cd\s+([^\s;&|)]+)/g)].pop()?.[1];
-  const all = /(?:^|\s)(?:--all|-(?!-)[a-zA-Z]*a[a-zA-Z]*)(?=\s|$)/.test(c.rest);
-  return { dir: dash ?? cd, all };
-}
 
 // The gate per project: on (the default) holds, observe logs what it would hold, off neither.
 export type GateMode = "on" | "observe" | "off";

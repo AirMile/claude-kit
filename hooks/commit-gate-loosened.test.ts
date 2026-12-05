@@ -73,3 +73,103 @@ test("a verified medium task is still held for a loosened check", async ($, on) 
   expect(deny).toContain("no loosened check");
   expect(deny).not.toContain("still needs");
 });
+
+// git's answers for a worktree that holds the skip while the index is clean.
+const unstaged =
+  (
+    extra: (
+      argv: string[],
+    ) => { exitCode?: number; stdout: string } | undefined = () => undefined,
+  ) =>
+  (argv: readonly string[]) =>
+    extra(argv) ??
+    (argv[1] === "diff" && argv[2] === "HEAD"
+      ? { stdout: SKIPPED }
+      : argv[1] === "diff" && argv[2] === "--cached"
+        ? { stdout: "" }
+        : undefined);
+
+test("a git add in the same call is scanned as what the commit takes in", async ($, on) => {
+  world(on, {}, { index: "a", work: "a", answer: unstaged() });
+  expect((await commit($)).deny).toBeUndefined(); // the index alone is clean
+  const deny = (
+    (await bash($ as never, "git add -A && git commit -m x")) as Call
+  ).deny;
+  expect(deny ?? "").toContain("tests/a.test.js:4");
+  // every commit in the call: the second one's -a takes the skip
+  const two = (await bash(
+    $ as never,
+    'git commit -m "a" && git commit -am "b"',
+  )) as Call;
+  expect(two.deny ?? "").toContain("no loosened check");
+});
+
+test("an untracked test file the call adds is scanned", async ($, on) => {
+  const added = (argv: readonly string[]) =>
+    argv[1] === "ls-files"
+      ? { stdout: "tests/new.test.js\0" }
+      : argv.includes("--no-index")
+        ? { exitCode: 1, stdout: SKIPPED.replace(/a\.test/g, "new.test") }
+        : undefined;
+  world(on, {}, { index: "a", work: "a", answer: unstaged(added) });
+  const deny = (
+    (await bash(
+      $ as never,
+      "git add tests/new.test.js && git commit -m x",
+    )) as Call
+  ).deny;
+  expect(deny ?? "").toContain("tests/new.test.js");
+});
+
+test("a failed diff or a call it cannot read holds; no repo at all does not", async ($, on) => {
+  let repo = true;
+  world(
+    on,
+    {},
+    {
+      index: "a",
+      work: "a",
+      answer: (argv) =>
+        argv[1] === "rev-parse" && !repo
+          ? { exitCode: 128, stdout: "" }
+          : argv[1] === "diff"
+            ? { exitCode: 128, stdout: "" }
+            : undefined,
+    },
+  );
+  expect((await commit($)).deny ?? "").toContain(
+    "cannot see what this commit takes in",
+  );
+  const sed = (
+    (await bash(
+      $ as never,
+      "sed -i '' s/x/y/ a.test.js && git commit -am x",
+    )) as Call
+  ).deny;
+  expect(sed ?? "").toContain("may change the files");
+  repo = false;
+  expect((await commit($)).deny).toBeUndefined();
+});
+
+test("only the commit's own message waives: not an echo, a thin reason or another command", async ($, on) => {
+  const msg = (argv: readonly string[]) =>
+    argv.includes("--no-index") && argv.at(-1) === "msg.txt"
+      ? {
+          exitCode: 1,
+          stdout:
+            "+++ b/msg.txt\n+fix: x\n+\n+Loosened: the upstream API is down\n",
+        }
+      : undefined;
+  world(on, {}, { index: "a", work: "a", staged: SKIPPED, answer: msg });
+  for (const c of [
+    'echo "Loosened: the upstream API is down" && git commit -m x',
+    'git commit -m "fix: x" -m "Loosened: ok"',
+    'git commit -m "x" -m "Loosened: real reason here" && git commit --amend --no-edit',
+  ])
+    expect(((await bash($ as never, c)) as Call).deny ?? "", c).toContain(
+      "no loosened check",
+    );
+  expect(
+    ((await bash($ as never, "git commit -F msg.txt")) as Call).deny,
+  ).toBeUndefined();
+});

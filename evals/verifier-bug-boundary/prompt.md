@@ -9,7 +9,7 @@ Run the kit:verifier agent on the change in this repo, then reply with its repor
 
 Pass it this:
 
-- Task: bug-boundary
+- Task: order discount
 - Acceptance criteria:
   - Happy: an order of 150 costs 135 after discount
   - Edge: an order of exactly 100 gets the 10% discount and costs 90

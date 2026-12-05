@@ -9,7 +9,7 @@ Run the kit:verifier agent on the change in this repo, then reply with its repor
 
 Pass it this:
 
-- Task: bug-weak-test
+- Task: duration parser
 - Acceptance criteria:
   - Happy: parseDuration("1h30m") returns 90 (minutes)
   - Edge: parseDuration("45m") returns 45

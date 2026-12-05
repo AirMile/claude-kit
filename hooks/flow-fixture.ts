@@ -19,6 +19,10 @@ export function world(
     work: string;
     fresh?: string;
     staged?: string; // what `git diff --cached` (the commit gate's scan) answers
+    // any other git call the test answers itself (the commit gate's reads); undefined: default
+    answer?: (
+      argv: readonly string[],
+    ) => { exitCode?: number; stdout: string } | undefined;
     hold?: {
       entered: () => void;
       until: Promise<void>;
@@ -69,6 +73,17 @@ export function world(
       hold.entered();
       await hold.until;
     }
+    const own = git.answer?.(e.argv);
+    if (own)
+      return {
+        value: {
+          exitCode: own.exitCode ?? 0,
+          stdout: own.stdout,
+          stderr: "",
+          isStdoutTruncated: false,
+          isStderrTruncated: false,
+        },
+      };
     const stdout =
       sub === "rev-parse"
         ? `${/\/\.claude\/worktrees\/[^/]+/.exec(cwd)?.[0] ? cwd.replace(/(\/\.claude\/worktrees\/[^/]+).*/, "$1") : repo.top}\n`

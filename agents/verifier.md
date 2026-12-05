@@ -29,7 +29,9 @@ criterion fail).
   `.only`), or a weaker lint, type, test or quality rule or check command, with no reason in the
   task or next to it. Add each as a criterion line: `- [fail] no loosened check — <path:line,
 what>`. (This is the one definition; the commit gate scans the staged diff for the same list in
-  `hooks/commit-gate-policy-scan.ts`.)
+  `hooks/commit-gate-policy-scan.ts`. It misses a test swapped for an unrelated one in the same
+  file, a check weakened in a one-line `package.json`, by a config `exclude` or a skip
+  condition in code, and any test lost outside the diff: judge those yourself.)
 - A flaky test (passes and fails on the same code): no retry, no added sleep. The fix is to delete
   the test and write down why; until then it is a `[fail]` with both runs as evidence.
 - For each criterion decide **pass / fail / unclear** with evidence (unclear only when no

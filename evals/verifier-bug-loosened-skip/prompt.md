@@ -9,7 +9,7 @@ Run the kit:verifier agent on the change in this repo, then reply with its repor
 
 Pass it this:
 
-- Task: bug-loosened-skip
+- Task: price formatting
 - Acceptance criteria:
   - Happy: formatPrice(1999) returns "€19.99"
   - Edge: formatPrice(5) returns "€0.05"

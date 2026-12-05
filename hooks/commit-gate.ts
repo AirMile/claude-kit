@@ -2,7 +2,6 @@ import type { CommandSpec, EngineInterface, On } from "claude-code";
 
 import {
   commitBlock,
-  commitScope,
   commitWants,
   GATE_MODES,
   type GateMode,
@@ -12,9 +11,15 @@ import {
   stamp,
 } from "./commit-gate-policy";
 import {
+  type Message,
+  type ScanPlan,
+  scanPlan,
+} from "./commit-gate-policy-plan";
+import {
   loosenedBlock,
   loosenedChecks,
   messageReason,
+  unknownBlock,
 } from "./commit-gate-policy-scan";
 import { load, settled, state, taskPrint } from "./flow-state";
 import { log, readLog } from "./flow-store";
@@ -95,26 +100,132 @@ export async function commitGateCommandRun(
   return { text: lines.join("\n") };
 }
 
-// What the commit takes in, as a diff with no context lines (read-only git); "" when git cannot
-// tell, so the scan finds nothing rather than holding on a guess. A cut-off diff is scanned as far as it goes.
-async function stagedDiff(
+const DIFF = ["-M", "-U0", "--no-ext-diff", "--no-color"];
+const MAX_NEW = 200; // untracked files read one by one; more and the gate cannot tell
+
+// One read-only git call: its output, or undefined when it failed. `--no-index` exits 1 on a
+// difference, which is its answer, not a failure.
+async function git(
+  $: EngineInterface,
+  cwd: string,
+  args: string[],
+): Promise<string | undefined> {
+  const r = await $.process
+    .run(["git", ...args], { cwd, timeoutMs: 10_000 })
+    .catch(() => null);
+  if (!r || r.isStdoutTruncated) return undefined;
+  const ok =
+    r.exitCode === 0 || (args.includes("--no-index") && r.exitCode === 1);
+  return ok ? r.stdout : undefined;
+}
+
+// What the commits in the call take in, as a diff with no context lines, and their messages;
+// undefined when git cannot tell (the gate then holds rather than pass on a guess). No repo at
+// all → nothing to scan: the commit fails by itself.
+async function readPlan(
   $: EngineInterface,
   root: string,
-  command: string,
-): Promise<string> {
-  const scope = commitScope(command);
-  const cwd = !scope.dir
+  plan: ScanPlan,
+): Promise<{ diff: string; messages: string[] } | undefined | "no-repo"> {
+  const cwd = !plan.dir
     ? root
-    : /^(?:\/|[A-Za-z]:)/.test(scope.dir)
-      ? scope.dir
-      : `${root}/${scope.dir}`;
-  const r = await $.process
-    .run(
-      ["git", "diff", ...(scope.all ? ["HEAD"] : ["--cached"]), "-M", "-U0", "--no-ext-diff", "--no-color"],
-      { cwd, timeoutMs: 10_000 },
-    )
-    .catch(() => null);
-  return r && r.exitCode === 0 ? r.stdout : "";
+    : /^(?:\/|[A-Za-z]:)/.test(plan.dir)
+      ? plan.dir
+      : `${root}/${plan.dir}`;
+  if ((await git($, cwd, ["rev-parse", "--git-dir"])) === undefined)
+    return "no-repo";
+  const t = plan.tracked;
+  const parts: (string | undefined)[] =
+    t === "all"
+      ? [await git($, cwd, ["diff", "HEAD", ...DIFF])]
+      : t === "index"
+        ? [await git($, cwd, ["diff", "--cached", ...DIFF])]
+        : [
+            await git($, cwd, [
+              "diff",
+              "--cached",
+              ...DIFF,
+              "--",
+              ".",
+              ...t.map((p) => `:(exclude)${p}`),
+            ]),
+            await git($, cwd, ["diff", "HEAD", ...DIFF, "--", ...t]),
+          ];
+  if (plan.untracked !== "none") {
+    const paths =
+      plan.untracked === "all" ? ["--", ":/"] : ["--", ...plan.untracked];
+    const list = await git($, cwd, [
+      "ls-files",
+      "-z",
+      "--others",
+      "--exclude-standard",
+      ...paths,
+    ]);
+    const files = list?.split("\0").filter(Boolean);
+    if (!files || files.length > MAX_NEW) return undefined;
+    for (const f of files)
+      parts.push(
+        await git($, cwd, [
+          "diff",
+          "--no-index",
+          ...DIFF,
+          "--",
+          "/dev/null",
+          f,
+        ]),
+      );
+  }
+  if (parts.some((p) => p === undefined)) return undefined;
+  const messages: string[] = [];
+  for (const m of plan.messages as Message[]) {
+    if ("text" in m) messages.push(m.text);
+    else if ("file" in m) {
+      const out = await git($, cwd, [
+        "diff",
+        "--no-index",
+        "-U0",
+        "--no-color",
+        "--",
+        "/dev/null",
+        m.file,
+      ]);
+      messages.push(
+        (out ?? "")
+          .split("\n")
+          .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+          .map((l) => l.slice(1))
+          .join("\n"),
+      );
+    } else messages.push("");
+  }
+  return { diff: parts.join("\n"), messages };
+}
+
+// Why the call's commits wait for a loosened check (or for a scan the gate could not make), and
+// the log line for observe mode; nothing when they may go. The user's "skip verify" waives it.
+async function looseness(
+  $: EngineInterface,
+  dir: string | undefined,
+  command: string,
+  waived: boolean,
+): Promise<{ block?: string; log?: string }> {
+  const plan = scanPlan(command);
+  const read = !dir
+    ? undefined
+    : "unknown" in plan
+      ? undefined
+      : await readPlan($, dir, plan);
+  if (read === "no-repo" || waived) return {};
+  if (!read) {
+    const why = "unknown" in plan ? plan.unknown : "git could not read it";
+    return { block: unknownBlock(why), log: `loosened check unknown: ${why}` };
+  }
+  const hits = loosenedChecks(read.diff);
+  const reason = read.messages.length > 0 && read.messages.every(messageReason);
+  const block = loosenedBlock(hits, reason);
+  return block
+    ? { block, log: `loosened check: ${hits.map((h) => h.what).join(", ")}` }
+    : {};
 }
 
 export function commitGate(on: On) {
@@ -152,12 +263,8 @@ export function commitGate(on: On) {
         task: state.task,
       };
     });
-    const hits = dir ? loosenedChecks(await stagedDiff($, dir, command)) : [];
-    const loose = loosenedBlock(
-      hits,
-      !!judged.task?.stopAsked || messageReason(command),
-    );
-    const block = [judged.block, loose].filter(Boolean).join("\n");
+    const loose = await looseness($, dir, command, !!judged.task?.stopAsked);
+    const block = [judged.block, loose.block].filter(Boolean).join("\n");
     if (!block) return next(e);
     if (mode === "observe") {
       await log($, {
@@ -165,10 +272,7 @@ export function commitGate(on: On) {
         task: judged.task?.id,
         track: judged.task?.track,
         text: dir ? key(dir) : "",
-        reason: [
-          ...judged.wants,
-          ...(loose ? [`loosened check: ${hits.map((h) => h.what).join(", ")}`] : []),
-        ].join("; "),
+        reason: [...judged.wants, ...(loose.log ? [loose.log] : [])].join("; "),
       }).catch(() => {});
       return next(e);
     }

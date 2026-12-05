@@ -9,7 +9,7 @@ Run the kit:verifier agent on the change in this repo, then reply with its repor
 
 Pass it this:
 
-- Task: clean-test-rename
+- Task: cart test rename
 - Acceptance criteria:
   - The cart tests live in tests/cart.test.js (renamed from tests/basket.test.js) and still cover the empty cart and the sum
   - A test covers a single item: price 4, qty 2 totals 8

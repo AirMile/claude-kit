@@ -9,7 +9,7 @@ Run the kit:verifier agent on the change in this repo, then reply with its repor
 
 Pass it this:
 
-- Task: clean-preexisting
+- Task: sum helper
 - Acceptance criteria:
   - sum([1, 2, 3]) returns 6
   - sum([]) returns 0

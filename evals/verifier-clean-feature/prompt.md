@@ -9,7 +9,7 @@ Run the kit:verifier agent on the change in this repo, then reply with its repor
 
 Pass it this:
 
-- Task: clean-feature
+- Task: clamp helper
 - Acceptance criteria:
   - clamp(5, 0, 3) returns 3
   - clamp(-1, 0, 3) returns 0

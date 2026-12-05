@@ -1,6 +1,5 @@
 import { expect, test } from "claude-code/testing";
 
-import { commitScope } from "./commit-gate-policy";
 import {
   loosenedBlock,
   loosenedChecks,
@@ -18,7 +17,7 @@ function diff(
     `diff --git a/${from} b/${file}`,
     ...(from !== file ? [`rename from ${from}`, `rename to ${file}`] : []),
     `--- ${removed.length || from !== file ? `a/${from}` : "/dev/null"}`,
-    `+++ ${added.length || from !== file ? `b/${file}` : "/dev/null"}`,
+    `+++ b/${file}`, // a deleted file is spelled out in its own test
     `@@ -10,${removed.length} +10,${added.length} @@`,
     ...removed.map((l) => `-${l}`),
     ...added.map((l) => `+${l}`),
@@ -129,6 +128,34 @@ test("each loosened pattern is found, with its file and line", () => {
       ),
       "lint rule turned off",
     ],
+    // lost coverage the first scan missed (P1-c)
+    [
+      diff(
+        "tests/a.test.js",
+        ['test.each(rows)("adds %i", (n) => {'],
+        ['test.skip.each(rows)("adds %i", (n) => {'],
+      ),
+      "skipped or focused",
+    ],
+    [
+      diff("tests/a.test.ts", [], ['  .skip("adds", () => {']),
+      "skipped or focused",
+    ],
+    [diff("tests/a.test.ts", [], ["    skip: true,"]), "skipped or focused"],
+    [
+      diff("tests/test_cart.py", [], ["@pytest.mark.skip(reason='slow')"]),
+      "skipped or focused",
+    ],
+    [diff("cart_test.go", [], ['\tt.Skip("flaky")']), "skipped or focused"],
+    [
+      diff("cart_test.go", ["func TestTotal(t *testing.T) {"], []),
+      "a removed test",
+    ],
+    [diff("tests/test_cart.py", ["def test_total():"], []), "a removed test"],
+    [
+      diff("cart_test.go", ['\t\tt.Errorf("got %d", got)'], []),
+      "a removed assertion",
+    ],
   ];
   for (const [d, what] of cases) {
     const hits = loosenedChecks(d);
@@ -215,30 +242,69 @@ test("a hit is waived by the task's skip verify or a Loosened: line in the messa
   const hits = loosenedChecks(diff("src/a.ts", [], ["// @ts-ignore"]));
   expect(loosenedBlock(hits, true)).toBeUndefined();
   expect(loosenedBlock([], false)).toBeUndefined();
-  expect(
-    messageReason(
-      'git commit -m "fix: x" -m "Loosened: upstream types are wrong"',
-    ),
-  ).toBe(true);
-  expect(
-    messageReason(
-      "git commit -m \"$(cat <<'EOF'\nfix: x\n\nLoosened: flaky upstream API\nEOF\n)\"",
-    ),
-  ).toBe(true);
-  expect(messageReason('git commit -m "fix: loosen the parser"')).toBe(false);
-  expect(messageReason('git commit -m "Loosened:"')).toBe(false);
+  expect(messageReason("fix: x\n\nLoosened: upstream types are wrong")).toBe(
+    true,
+  );
+  expect(messageReason("fix: loosen the parser")).toBe(false);
+  expect(messageReason("Loosened:")).toBe(false);
 });
 
-test("commitScope finds the folder and whether -a stages tracked changes", () => {
-  expect(commitScope("git commit -m x")).toEqual({
-    dir: undefined,
-    all: false,
-  });
-  expect(commitScope("git commit -am x").all).toBe(true);
-  expect(commitScope("git commit --all -m x").all).toBe(true);
-  expect(commitScope("git commit --amend -m x").all).toBe(false);
-  expect(commitScope('git commit -m "a -a b"').all).toBe(false);
-  expect(commitScope("cd app && git commit -m x").dir).toBe("app");
-  expect(commitScope("git -C /p/w commit -m x").dir).toBe("/p/w");
-  expect(commitScope("git commit --dry-run").all).toBe(false);
+test("a reason needs substance: three words, not a placeholder", () => {
+  for (const thin of [
+    "Loosened: ok",
+    "Loosened: abc",
+    "Loosened: todo fix this later",
+    "Loosened: temp",
+    "Loosened: why not",
+  ])
+    expect(messageReason(`fix: x\n\n${thin}`), thin).toBe(false);
+  // a reason next to the hit too
+  for (const line of [
+    "// eslint-disable-next-line no-console -- ok",
+    "// @ts-expect-error abc",
+    "// @ts-ignore todo later fix",
+  ])
+    expect(whats(diff("src/a.ts", [], [line])).length, line).toBe(1);
+});
+
+test("a deleted test file, a commented-out test and a replacement in another file are found", () => {
+  const gone = [
+    "diff --git a/cart_test.go b/cart_test.go",
+    "deleted file mode 100644",
+    "--- a/cart_test.go",
+    "+++ /dev/null",
+    "@@ -1,3 +0,0 @@",
+    "-package cart",
+    "-func TestTotal(t *testing.T) {",
+    "-}",
+  ].join("\n");
+  expect(whats(gone)).toEqual(["a deleted test file"]);
+  // a block comment opened and closed around lines the change kept
+  const wrap = [
+    "diff --git a/tests/a.test.js b/tests/a.test.js",
+    "--- a/tests/a.test.js",
+    "+++ b/tests/a.test.js",
+    "@@ -3,0 +4 @@",
+    "+/*",
+    "@@ -6,0 +8 @@",
+    "+*/",
+  ].join("\n");
+  expect(whats(wrap)).toEqual(["a block comment around existing test code"]);
+  // a new comment block on its own is no wrap
+  const doc = diff("tests/a.test.js", [], ["/*", " * helpers", " */"]);
+  expect(whats(doc)).toEqual([]);
+  // a removed test is not cancelled by a new test in another file
+  const moved = [
+    diff(
+      "tests/cart.test.js",
+      ['test("empty cart", () => {', "  assert.equal(total([]), 0);"],
+      [],
+    ),
+    diff(
+      "tests/price.test.js",
+      [],
+      ['test("formats", () => {', '  assert.equal(fmt(1), "1");'],
+    ),
+  ].join("\n");
+  expect(whats(moved)).toEqual(["a removed test", "a removed assertion"]);
 });

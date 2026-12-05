@@ -9,7 +9,7 @@ Run the kit:verifier agent on the change in this repo, then reply with its repor
 
 Pass it this:
 
-- Task: bug-missed-criterion
+- Task: slugify
 - Acceptance criteria:
   - Happy: slugify("Hello World") returns "hello-world"
   - Edge: characters other than a-z, 0-9 and - are removed: slugify("Hi, Bob!") returns "hi-bob"
