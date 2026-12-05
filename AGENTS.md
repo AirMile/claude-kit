@@ -158,7 +158,7 @@ product and `§ Backlog`, `setup` for AGENTS/decisions, `task-readiness/referenc
 
 `evals/<case>/` holds `claude plugin eval` cases (fixture.sh + case.yaml + prompt.md + graders),
 tagged per skill. Runs are non-interactive: test routing, files, tool calls and safety rules,
-not flows that need a human answer. Cheap run for one skill (what `/improve` uses):
+not flows that need a human answer. Quick run (1 run, one skill; what `/improve` uses):
 
 ```bash
 claude plugin eval . --trust-plugin --scaffold --allow-tools Bash Write Edit \
@@ -166,9 +166,11 @@ claude plugin eval . --trust-plugin --scaffold --allow-tools Bash Write Edit \
 ```
 
 Full check with the no-plugin baseline (after a model release, or monthly): drop `--runs 1
---ablation none --tag`, raise `--max-cost-usd`. A case whose Δ is ~0 means the skill line it
-tests adds nothing: candidate for deletion. Every fixed behaviour bug gets a regression case
-first (see `skills/improve`). Results land in `evals/results/` (gitignored).
+--ablation none --tag`, raise `--max-cost-usd` (a runaway cap that stops a stuck run, not a
+budget). A case whose Δ is ~0 means the skill line it tests adds nothing: candidate for
+deletion. Every fixed behaviour bug gets a regression case first (see `skills/improve`). Results
+land in `evals/results/` (gitignored). Eval reports and summaries never name dollar or cost
+figures (the user is on a subscription): give passes, fails, Δ and the number of runs.
 
 What the eval sandbox can't show (Claude Code 2.1.287), so graders must not depend on it:
 
