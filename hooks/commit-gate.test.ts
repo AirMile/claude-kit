@@ -229,3 +229,44 @@ test("/commitgate off lets the commit through, on holds it again", async ($, on)
   expect((await commit($)).deny).toContain("kit commit gate");
   expect(String((await run($, "status")).text)).toContain("on");
 });
+
+test("/commitgate observe never denies, logs what it would hold, and status shows it", async ($, on) => {
+  const w = world(on);
+  await medium($, w);
+  expect(String((await run($, "observe")).text)).toContain("observe");
+  expect((await commit($)).deny).toBeUndefined();
+  const logged = (
+    w.store.flowLog as { event: string; track?: string; reason?: string; at: number }[]
+  ).filter((e) => e.event === "gate-observe");
+  expect(logged.length).toBe(1);
+  expect(logged[0]?.track).toBe("medium");
+  expect(logged[0]?.reason).toContain("a passing check");
+  expect(typeof logged[0]?.at).toBe("number");
+  const status = String((await run($, "status")).text);
+  expect(status).toContain("observe");
+  expect(status).toContain("would have held 1 commit");
+  // A verified commit is not logged.
+  await bash($ as never, "npm test");
+  w.later(1000);
+  expect((await commit($)).deny).toBeUndefined();
+  expect(
+    (w.store.flowLog as { event: string }[]).filter(
+      (e) => e.event === "gate-observe",
+    ).length,
+  ).toBe(1);
+  expect(String((await run($, "on")).text)).toContain("on");
+});
+
+test("a dry-run commit is answered with the stamp, a light task too", async ($, on) => {
+  const w = world(on);
+  await write($ as never, "/p/app/src/a.ts");
+  w.later(1000);
+  const ask = async () =>
+    ((await bash($ as never, "git commit --dry-run --short")) as {
+      context?: string[];
+    }).context?.join("\n") ?? "";
+  expect(await ask()).toContain("`Verified: none`");
+  await bash($ as never, "npm test");
+  w.later(1000);
+  expect(await ask()).toContain("`Verified: tests`");
+});

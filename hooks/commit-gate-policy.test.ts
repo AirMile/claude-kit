@@ -1,6 +1,12 @@
 import { expect, test } from "claude-code/testing";
 
-import { commitBlock, isCommit } from "./commit-gate-policy";
+import {
+  commitBlock,
+  isCommit,
+  isDryRunCommit,
+  modeOf,
+  stamp,
+} from "./commit-gate-policy";
 import { newTask, onCheck, type Task } from "./flow-policy";
 
 test("isCommit finds a git commit in command position only", () => {
@@ -119,4 +125,51 @@ test("commitBlock keeps the old wording for a failing check and for a stale pass
   const stale = commitBlock(onCheck(medium(), true, 6, "p1", "test"), "p2");
   expect(stale).toContain("a passing check on this code");
   expect(stale).not.toContain(NONE);
+});
+
+test("isDryRunCommit finds the dry run that asks for the stamp, not a real commit alone", () => {
+  expect(isDryRunCommit("git commit --dry-run --short")).toBe(true);
+  expect(isDryRunCommit("git commit -m x")).toBe(false);
+  expect(isDryRunCommit('git commit -m "add --dry-run"')).toBe(false);
+});
+
+test("modeOf: on by default, the older `true` means off, the deepest root wins", () => {
+  expect(modeOf(undefined, "/p/app")).toBe("on");
+  expect(modeOf({ "/p/app": true }, "/p/app/sub")).toBe("off");
+  expect(modeOf({ "/p/app": "observe" }, "/p/app")).toBe("observe");
+  expect(modeOf({ "/p": "off", "/p/app": "observe" }, "/p/app")).toBe("observe");
+  expect(modeOf({ "/p/app": "observe" }, "/p/apple")).toBe("on");
+});
+
+test("stamp names the evidence on this code, for every track", () => {
+  expect(stamp(undefined, "p1")).toBe("Verified: none");
+  expect(stamp(medium(), "p1")).toBe("Verified: none");
+  const tested = onCheck(medium(), true, 6, "p1", "test");
+  expect(stamp(tested, "p1")).toBe("Verified: tests");
+  expect(stamp(tested, "p2")).toBe("Verified: none"); // code changed after the check
+  expect(stamp({ ...tested, track: "light" }, "p1")).toBe("Verified: tests");
+  expect(stamp({ ...medium(), track: "light" }, "p1")).toBe("Verified: none");
+  const full: Task = { ...tested, verifier: "pass", verifiedPrint: "p1" };
+  expect(stamp(full, "p1")).toBe("Verified: verifier+tests");
+  const reviewed: Task = {
+    ...full,
+    review: { outcome: "pass", family: "gpt", depth: true, print: "p1", at: 7 },
+  };
+  expect(stamp(reviewed, "p1")).toBe("Verified: verifier+review(gpt)+tests");
+});
+
+test("stamp gives the waiver when unverified work goes through", () => {
+  expect(stamp({ ...medium(), stopAsked: true }, "p1")).toBe(
+    "Verified: none (waived: skip verify)",
+  );
+  expect(stamp(medium(), "p1", "observe")).toBe(
+    "Verified: none (waived: commit gate observe)",
+  );
+  expect(stamp(medium(), "p1", "off")).toBe(
+    "Verified: none (waived: commit gate off)",
+  );
+  // light work is never held, so the gate waives nothing there
+  expect(stamp({ ...medium(), track: "light" }, "p1", "off")).toBe(
+    "Verified: none",
+  );
 });

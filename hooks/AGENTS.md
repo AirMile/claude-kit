@@ -35,3 +35,6 @@
   `agent.spawn`. The test harness shows none of this: confirm such a path with a live debug log.
 - A headless `claude -p "/<command>"` runs it for real (`/kit:commit` staged this repo): run it
   in a scratch folder with `--disallowedTools Bash,Edit,Write`, and check a probe mod loaded.
+- To hand mod-only state to a skill without a new tool, answer a harmless Bash call in `tool.call`
+  with `context` added to `next(e)`'s result (`commit-gate.ts`: `git commit --dry-run` → stamp).
+  Skip only a deny: an errored call (`isError`, a non-zero exit) takes `context` too (types).

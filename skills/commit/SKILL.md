@@ -76,6 +76,11 @@ Conventional: `<type>(<scope>)!: <description>`, then a body that says why, not 
 - Body unless the change is self-evident: why it exists, the alternative rejected and why, any
   constraint a future reader would trip over. Later sessions find it with `git log`, not by default.
 - Branch name contains `ABC-123` → use it per the repo's style.
+- Verification stamp, every commit of the run, any track: after staging, run
+  `git commit --dry-run --short` once; the kit mod answers with a `Verified: …` line (e.g.
+  `Verified: verifier+tests`, `Verified: none (waived: skip verify)`). End the message with a
+  blank line and that line, as given; never re-run checks for it. No such note (no kit mod) →
+  `Verified: none (no kit evidence)`.
 
 ## 5. Confirm and commit
 

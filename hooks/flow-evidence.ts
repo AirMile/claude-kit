@@ -95,14 +95,14 @@ export function verifierReason(
 export const needsVerifier = (t: Task, print: string | undefined): boolean =>
   verifierReason(t, print) !== undefined;
 
-const checked = (t: Task, print: string | undefined) =>
+export const checked = (t: Task, print: string | undefined) =>
   !(t.openKinds ?? []).length &&
   (byPrint(t, print)
     ? t.checkedPrint === print
     : t.lastCheckAt > t.lastEditAt) &&
   !requiredMissing(t, print).length &&
   !commandsMissing(t, print).length;
-const verifierCurrent = (t: Task, print: string | undefined) =>
+export const verifierCurrent = (t: Task, print: string | undefined) =>
   byPrint(t, print)
     ? t.verifiedPrint === print
     : t.lastVerifierAt > t.lastEditAt;

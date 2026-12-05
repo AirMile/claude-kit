@@ -39,7 +39,9 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   the checker guard (`hooks/guard.ts` on the pure `hooks/guard-policy.ts`: `/guard on` denies edits to the
   `Protected:` globs of `AGENTS.md § Commands`, the lock in `$.store`), the commit gate (`hooks/commit-gate.ts` on
   `hooks/commit-gate-policy.ts`: `git commit` is denied while the open medium or heavy task is unverified, by the
-  Stop gate's own evidence, `/commitgate off` per project),
+  Stop gate's own evidence, `/commitgate off | observe` per project (observe logs what it would
+  hold to flow's log as `gate-observe`); a `git commit --dry-run` is answered with /commit's
+  `Verified:` stamp),
   `mcp__kit__delegate` (`hooks/delegate.ts` on the pure `hooks/delegate-policy.ts`: review,
   second plan and a named model to GPT (Gemini stands in for a review or plan GPT cannot
   take, reviews GPT's code, and with both switches on takes its share by whose plan is used
