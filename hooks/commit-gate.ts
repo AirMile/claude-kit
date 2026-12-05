@@ -2,6 +2,7 @@ import type { CommandSpec, EngineInterface, On } from "claude-code";
 
 import {
   commitBlock,
+  commitScope,
   commitWants,
   GATE_MODES,
   type GateMode,
@@ -10,6 +11,11 @@ import {
   modeOf,
   stamp,
 } from "./commit-gate-policy";
+import {
+  loosenedBlock,
+  loosenedChecks,
+  messageReason,
+} from "./commit-gate-policy-scan";
 import { load, settled, state, taskPrint } from "./flow-state";
 import { log, readLog } from "./flow-store";
 import { clean } from "./guard-policy";
@@ -18,7 +24,8 @@ import { clean } from "./guard-policy";
 // while the open medium or heavy task is unverified. On by default; /commitgate observe only
 // logs what it would hold (flow's log, event `gate-observe`, so false holds can be reviewed
 // before enforcing), /commitgate off neither. Kept in $.store per project root. A dry-run commit
-// is answered with the commit's `Verified:` stamp (/commit asks for it).
+// is answered with the commit's `Verified:` stamp (/commit asks for it). Any commit, task or
+// not, is also held for a loosened check in what it takes in (commit-gate-policy-scan.ts).
 
 const KEY = "kit:commitgate";
 const OBSERVED = "gate-observe";
@@ -88,6 +95,28 @@ export async function commitGateCommandRun(
   return { text: lines.join("\n") };
 }
 
+// What the commit takes in, as a diff with no context lines (read-only git); "" when git cannot
+// tell, so the scan finds nothing rather than holding on a guess. A cut-off diff is scanned as far as it goes.
+async function stagedDiff(
+  $: EngineInterface,
+  root: string,
+  command: string,
+): Promise<string> {
+  const scope = commitScope(command);
+  const cwd = !scope.dir
+    ? root
+    : /^(?:\/|[A-Za-z]:)/.test(scope.dir)
+      ? scope.dir
+      : `${root}/${scope.dir}`;
+  const r = await $.process
+    .run(
+      ["git", "diff", ...(scope.all ? ["HEAD"] : ["--cached"]), "-M", "-U0", "--no-ext-diff", "--no-color"],
+      { cwd, timeoutMs: 10_000 },
+    )
+    .catch(() => null);
+  return r && r.exitCode === 0 ? r.stdout : "";
+}
+
 export function commitGate(on: On) {
   // Bash only: flow sees its checks, and PowerShell's are not seen, so a held commit there could never clear.
   on("tool.call", { tool: "Bash" }, async ($, e, next) => {
@@ -123,18 +152,27 @@ export function commitGate(on: On) {
         task: state.task,
       };
     });
-    if (!judged.block) return next(e);
+    const hits = dir ? loosenedChecks(await stagedDiff($, dir, command)) : [];
+    const loose = loosenedBlock(
+      hits,
+      !!judged.task?.stopAsked || messageReason(command),
+    );
+    const block = [judged.block, loose].filter(Boolean).join("\n");
+    if (!block) return next(e);
     if (mode === "observe") {
       await log($, {
         event: OBSERVED,
         task: judged.task?.id,
         track: judged.task?.track,
         text: dir ? key(dir) : "",
-        reason: judged.wants.join("; "),
+        reason: [
+          ...judged.wants,
+          ...(loose ? [`loosened check: ${hits.map((h) => h.what).join(", ")}`] : []),
+        ].join("; "),
       }).catch(() => {});
       return next(e);
     }
-    return { deny: judged.block };
+    return { deny: block };
   });
   on("command.run", { command: "commitgate" }, commitGateCommandRun);
 }

@@ -18,6 +18,7 @@ export function world(
     index: string;
     work: string;
     fresh?: string;
+    staged?: string; // what `git diff --cached` (the commit gate's scan) answers
     hold?: {
       entered: () => void;
       until: Promise<void>;
@@ -76,9 +77,11 @@ export function world(
             ? `100644 ${git.index} 0\tsrc/a.ts\n`
             : `${git.fresh ?? ""}\n`
           : sub === "diff"
-            ? edited
-              ? "M\tsrc/a.ts\n"
-              : ""
+            ? e.argv.includes("--cached") && git.staged !== undefined
+              ? git.staged
+              : edited
+                ? "M\tsrc/a.ts\n"
+                : ""
             : sub === "hash-object"
               ? `${git.work}\n`
               : "";

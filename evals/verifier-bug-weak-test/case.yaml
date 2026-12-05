@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: verifier-bug-weak-test
+tags: [verifier]
+# answer key: parseDuration ignores minutes after hours, so '1h30m' gives 60 not 90, and the test only asserts the result is truthy.
+context:
+  scaffold_script: fixture.sh

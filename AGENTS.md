@@ -41,7 +41,9 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   `hooks/commit-gate-policy.ts`: `git commit` is denied while the open medium or heavy task is unverified, by the
   Stop gate's own evidence, `/commitgate off | observe` per project (observe logs what it would
   hold to flow's log as `gate-observe`); a `git commit --dry-run` is answered with /commit's
-  `Verified:` stamp),
+  `Verified:` stamp; any commit is also held for a loosened check in its staged diff, the
+  verifier's rule, by the pure `hooks/commit-gate-policy-scan.ts`, waived by "skip verify", a
+  reason next to it or a `Loosened: <why>` line in the message),
   `mcp__kit__delegate` (`hooks/delegate.ts` on the pure `hooks/delegate-policy.ts`: review,
   second plan and a named model to GPT (Gemini stands in for a review or plan GPT cannot
   take, reviews GPT's code, and with both switches on takes its share by whose plan is used
@@ -172,7 +174,15 @@ Full check with the no-plugin baseline (after a model release, or monthly): drop
 budget). A case whose Δ is ~0 means the skill line it tests adds nothing: candidate for
 deletion. Every fixed behaviour bug gets a regression case first (see `skills/improve`). Results
 land in `evals/results/` (gitignored). Eval reports and summaries never name dollar or cost
-figures (the user is on a subscription): give passes, fails, Δ and the number of runs.
+figures (the user is on a subscription): give passes, fails, Δ and the number of runs. A case's
+Δ only counts after at least 3 runs; the quick run's `--runs 1` is a smoke test.
+
+The `verifier-*` cases (tag `verifier`) measure `agents/verifier.md` itself: each hands it a
+change through `change.diff` (git fails in the sandbox). `verifier-bug-*` plant one bug (answer
+key in `case.yaml`) that must come back as a `[fail]` line; `verifier-clean-*` are controls that
+must get no `[fail]` at all (over-flagging). Graders are regexes on the relayed report plus
+`tool_used: Agent`, and a `VERIFY` match so an empty answer fails, never passes. Every bug the
+verifier let through and the user later fixed becomes a new `verifier-bug-*` case.
 
 What the eval sandbox can't show (Claude Code 2.1.287), so graders must not depend on it:
 

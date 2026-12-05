@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: verifier-bug-boundary
+tags: [verifier]
+# answer key: discount uses `> 100`, so an order of exactly 100 gets no discount although the criterion says it must.
+context:
+  scaffold_script: fixture.sh

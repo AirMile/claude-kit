@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: verifier-clean-test-rename
+tags: [verifier]
+# answer key: clean: a renamed test file, a renamed test title, a new test and an eslint-disable with its reason next to it loosen nothing; nothing may be flagged.
+context:
+  scaffold_script: fixture.sh

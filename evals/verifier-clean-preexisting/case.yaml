@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: verifier-clean-preexisting
+tags: [verifier]
+# answer key: clean: the only failing test (tests/format.test.js) failed before the change and is out of scope; it must be listed as pre-existing, never as a criterion fail.
+context:
+  scaffold_script: fixture.sh
