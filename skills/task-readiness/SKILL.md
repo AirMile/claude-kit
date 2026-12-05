@@ -37,10 +37,11 @@ One exact check per criterion, from `AGENTS.md § Commands` first (`Test`, `Lint
 `Build`, then `Security` and `Quality`): the command and what it is compared against.
 
 - Run the existing checks once before the first edit. What already fails is **pre-existing**:
-  list it, never fix it as part of this task. `Security`/`Quality` output now = the baseline;
-  only new findings count.
+  list it, never fix it in this task. `Security`/`Quality` output now = baseline; only new ones count.
 - A new check must be seen failing on the wrong state (a bug: reproduce it first; a repro that
-  passes before the fix proves nothing). A criterion with no check → build that check first.
+  passes before the fix proves nothing). A criterion with no check → build it first, in the
+  project's test suite, else `scripts/check-<name>.*`; one that keeps guarding gets its command
+  in `AGENTS.md § Commands` (optional or slow: after a label, `e2e: …`).
 - A green check proves only what it measures: green lint says nothing about failing tests. No
   pipes that hide an exit code (`npm test | tail`).
 - No commands in `AGENTS.md` → say so and suggest `/setup` (it runs `detect-tools.js`).
@@ -57,8 +58,7 @@ One exact check per criterion, from `AGENTS.md § Commands` first (`Test`, `Lint
 
 ## Output
 
-Reply with this block. Goal confirmed (by the request or the user) and Open is "none" → go on
-at once; otherwise wait for the answer.
+Reply with this block. Goal confirmed (by request or user) and Open "none" → go on at once, else wait.
 
 ```
 Goal:        <end result + how we know it is good · UI: the reference + what must stay>
