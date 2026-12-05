@@ -26,6 +26,37 @@ test("the first prompt asks to switch when the picked model differs", async ($, 
   expect(w.asked.length).toBe(1); // only the first prompt picks a model
 });
 
+// A side session's task and peer messages arrive untyped: the chat already runs, so the first
+// prompt the user types later is no session start and gets no model question.
+test("no model question on a typed prompt after the chat began untyped", async ($, on) => {
+  const w = world(on, {
+    model: "claude-opus-5-5",
+    label: QUESTION,
+    answer: "Switch to Sonnet 5.5",
+  });
+  await $.prompt.submit({
+    text: "Task: add observe mode to the commit gate",
+    origin: { kind: "plugin", name: "other" },
+  } as never);
+  await $.prompt.submit({ text: "Ja, commit", origin: TYPED });
+  expect(w.asked.length).toBe(0);
+});
+
+test("a hidden untyped notice before the first typed prompt keeps the model question", async ($, on) => {
+  const w = world(on, {
+    model: "claude-opus-5-5",
+    label: QUESTION,
+    answer: "Stay on Opus 5.5",
+  });
+  await $.prompt.submit({
+    text: "idle notice",
+    origin: { kind: "plugin", name: "other" },
+    isMeta: true,
+  } as never);
+  await $.prompt.submit({ text: "what does this function do?", origin: TYPED });
+  expect(w.asked.length).toBe(1);
+});
+
 test("no question when the session already runs the picked model", async ($, on) => {
   const w = world(on, { model: "claude-sonnet-5-5", label: ROUTINE });
   await $.prompt.submit({ text: "add a submit button", origin: TYPED });

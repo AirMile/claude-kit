@@ -138,7 +138,11 @@ async function escalate(
   const step = escalation(have, want, usage?.context?.percent);
   if (step.step === "none") return {};
   // Without asking, a standing "agent" choice still sends its note.
-  if (step.step === "effort" || kept === "stay" || (!mayAsk && kept !== "agent")) {
+  if (
+    step.step === "effort" ||
+    kept === "stay" ||
+    (!mayAsk && kept !== "agent")
+  ) {
     effort = stretch(have);
     return {};
   }
@@ -270,6 +274,10 @@ export function autoModel(on: On) {
       (e.origin.kind === "plugin" && e.origin.name === "kit");
     if (!typed) {
       const ran = await next(e);
+      // A real untyped turn (a side session's task, a peer's message) means the chat runs
+      // already: a later typed prompt is no session start, so it gets no first-model question.
+      // A dropped prompt or a hidden notice (isMeta) starts no turn.
+      if (ran.drop === undefined && !e.isMeta) decided = true;
       replayDropped(replay, ran.drop);
       return ran;
     }
@@ -282,10 +290,9 @@ export function autoModel(on: On) {
       $.ui.toast(step.drop, { timeoutMs: 10_000 });
       return { drop: step.drop };
     }
-    const notes = [
-      escalated,
-      await flowPrompt($, e.text, kind),
-    ].filter((n): n is string => n !== undefined);
+    const notes = [escalated, await flowPrompt($, e.text, kind)].filter(
+      (n): n is string => n !== undefined,
+    );
     escalated = undefined;
     const ran = await next(
       notes.length ? { ...e, context: [...(e.context ?? []), ...notes] } : e,
