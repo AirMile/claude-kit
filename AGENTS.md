@@ -87,6 +87,18 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
 - `rules/frontend.md`: path-scoped user rule; plugins can't ship rules, so it is symlinked to
   `~/.claude/rules/frontend.md` (see README)
 
+Known limits of the loosened-check scan and its evals (accepted, not bugs to chase):
+
+- Several commits in one call are scanned as one diff, so a hit holds them all, and it is not
+  tied to the commit it came from.
+- The `Loosened:` reason is written by the commit's own author. Only "skip verify" is the user's word.
+- `git commit <paths>` is scanned as the index plus those paths. git commits only those paths.
+- A test moved to another existing file counts as removed. A changed comment border can look
+  like commented-out test code.
+- Observe mode goes by the session folder, not the repo the commit lands in.
+- Word hits still pass two graders: `verifier-bug-loosened-skip` on "skip" after a hyphen,
+  and `verifier-bug-loosened-script` on a `[fail]` about some other "test script".
+
 ## The project contract the skills share
 
 Skills never share code or a `shared/` folder. They share **files in the target project**, and

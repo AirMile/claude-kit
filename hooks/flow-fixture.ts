@@ -22,7 +22,7 @@ export function world(
     // any other git call the test answers itself (the commit gate's reads); undefined: default
     answer?: (
       argv: readonly string[],
-    ) => { exitCode?: number; stdout: string } | undefined;
+    ) => { exitCode?: number; stdout: string; stderr?: string } | undefined;
     hold?: {
       entered: () => void;
       until: Promise<void>;
@@ -55,7 +55,7 @@ export function world(
         value: {
           exitCode: 1,
           stdout: "",
-          stderr: "",
+          stderr: git ? "" : "fatal: not a git repository",
           isStdoutTruncated: false,
           isStderrTruncated: false,
         },
@@ -79,7 +79,7 @@ export function world(
         value: {
           exitCode: own.exitCode ?? 0,
           stdout: own.stdout,
-          stderr: "",
+          stderr: own.stderr ?? "",
           isStdoutTruncated: false,
           isStderrTruncated: false,
         },

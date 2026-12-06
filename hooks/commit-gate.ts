@@ -100,6 +100,7 @@ export async function commitGateCommandRun(
   return { text: lines.join("\n") };
 }
 
+const NO_REPO = "\0no-repo";
 const DIFF = ["-M", "-U0", "--no-ext-diff", "--no-color"];
 const MAX_NEW = 200; // untracked files read one by one; more and the gate cannot tell
 
@@ -114,6 +115,9 @@ async function git(
     .run(["git", ...args], { cwd, timeoutMs: 10_000 })
     .catch(() => null);
   if (!r || r.isStdoutTruncated) return undefined;
+  // Only git's own word that this is no repo counts as one (a timeout or other failure: unknown).
+  if (args[0] === "rev-parse" && r.exitCode !== 0)
+    return /not a git repository/i.test(r.stderr) ? NO_REPO : undefined;
   const ok =
     r.exitCode === 0 || (args.includes("--no-index") && r.exitCode === 1);
   return ok ? r.stdout : undefined;
@@ -121,7 +125,7 @@ async function git(
 
 // What the commits in the call take in, as a diff with no context lines, and their messages;
 // undefined when git cannot tell (the gate then holds rather than pass on a guess). No repo at
-// all → nothing to scan: the commit fails by itself.
+// all (git's own word, not a failed lookup) → nothing to scan: the commit fails by itself.
 async function readPlan(
   $: EngineInterface,
   root: string,
@@ -132,8 +136,9 @@ async function readPlan(
     : /^(?:\/|[A-Za-z]:)/.test(plan.dir)
       ? plan.dir
       : `${root}/${plan.dir}`;
-  if ((await git($, cwd, ["rev-parse", "--git-dir"])) === undefined)
-    return "no-repo";
+  const repo = await git($, cwd, ["rev-parse", "--git-dir"]);
+  if (repo === NO_REPO) return "no-repo";
+  if (repo === undefined) return undefined;
   const t = plan.tracked;
   const parts: (string | undefined)[] =
     t === "all"

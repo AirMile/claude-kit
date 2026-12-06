@@ -133,7 +133,7 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
           const to = toks[i + 1] ? unquote(toks[i + 1]?.text ?? "") : undefined;
           if (to === undefined)
             return unknown("a `git -C` folder it cannot read");
-          here = join(dir, to);
+          here = join(here, to); // git takes each -C from the one before
         } else if (t !== "-c") return unknown(`a \`git ${t}\``);
         i += 2;
       } else i += 1;
@@ -195,10 +195,12 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
           "a command before the commit may change the files it takes",
         );
       if (file === "-") {
+        // Only a heredoc this commit opens (its `<<` inside its own words), never a later command's.
         const doc = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n\s*\2\b/.exec(
           command.slice(from),
         );
-        messages.push(doc ? { text: doc[3] ?? "" } : { none: true });
+        const own = doc && (doc.index ?? 0) < seg[0].length;
+        messages.push(own ? { text: doc[3] ?? "" } : { none: true });
       } else if (file !== undefined) {
         const f = unquote(file);
         messages.push(f === undefined ? { none: true } : { file: f });

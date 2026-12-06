@@ -120,3 +120,26 @@ test("what could change the index or worktree first leaves the gate unable to kn
   });
   expect(plan("git commit --dry-run")).toHaveProperty("unknown");
 });
+
+test("relative -C options chain the way git takes them", () => {
+  expect(plan("git -C app -C web commit -m x")).toMatchObject({
+    dir: "app/web",
+  });
+  expect(plan("cd app && git -C web -C src commit -m x")).toMatchObject({
+    dir: "app/web/src",
+  });
+  expect(plan("git -C app -C /abs commit -m x")).toMatchObject({ dir: "/abs" });
+});
+
+test("-F - reads only a heredoc the commit opens, never a later command's", () => {
+  expect(
+    plan(
+      "git commit -F - < msg && cat <<'EOF'\nLoosened: this reason belongs to cat\nEOF",
+    ),
+  ).toMatchObject({ messages: [{ none: true }] });
+  expect(
+    plan(
+      "git commit -F - && cat <<'EOF'\nLoosened: this reason belongs to cat\nEOF",
+    ),
+  ).toMatchObject({ messages: [{ none: true }] });
+});

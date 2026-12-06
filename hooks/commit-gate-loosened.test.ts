@@ -131,7 +131,7 @@ test("a failed diff or a call it cannot read holds; no repo at all does not", as
       work: "a",
       answer: (argv) =>
         argv[1] === "rev-parse" && !repo
-          ? { exitCode: 128, stdout: "" }
+          ? { exitCode: 128, stdout: "", stderr: "fatal: not a git repository" }
           : argv[1] === "diff"
             ? { exitCode: 128, stdout: "" }
             : undefined,
@@ -148,6 +148,34 @@ test("a failed diff or a call it cannot read holds; no repo at all does not", as
   ).deny;
   expect(sed ?? "").toContain("may change the files");
   repo = false;
+  expect((await commit($)).deny).toBeUndefined();
+});
+
+test("a failed repo lookup holds; only git's own 'not a git repository' lets it go", async ($, on) => {
+  let lookup: "failed" | "none" = "failed";
+  world(
+    on,
+    {},
+    {
+      index: "a",
+      work: "a",
+      staged: SKIPPED,
+      answer: (argv) =>
+        argv[1] === "rev-parse" && argv[2] === "--git-dir"
+          ? lookup === "failed"
+            ? { exitCode: 124, stdout: "" } // a timeout or another failure
+            : {
+                exitCode: 128,
+                stdout: "",
+                stderr: "fatal: not a git repository",
+              }
+          : undefined,
+    },
+  );
+  expect((await commit($)).deny ?? "").toContain(
+    "cannot see what this commit takes in",
+  );
+  lookup = "none";
   expect((await commit($)).deny).toBeUndefined();
 });
 
