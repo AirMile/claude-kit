@@ -47,6 +47,10 @@ twice, so that is the fallback, written as two clearly different gains.
 Group 4 alone never carries a message: it is fixed in an hour and gives no reason for a new
 site. Use it only as the second point beside one from group 1, 2 or 3.
 
+One exception to the order: a mistake in their own name (misspelled, an old name, a wrong
+place) outranks group 3 as that second point. The owner feels it at once, and no visitor
+trusts a business that gets its own name wrong. Quote it exactly as the page has it.
+
 Write each point as fault plus gain, the gain in the main clause:
 
 | Verdict or technique (never)                   | Chance from the customer's side                                                                        |
@@ -54,6 +58,7 @@ Write each point as fault plus gain, the gain in the main clause:
 | "Jullie website is verouderd."                 | "Het laatste project op de homepage is uit 2018; recent werk laat zien dat jullie volop bezig zijn."   |
 | "De site scoort slecht op mobiel."             | "Op een telefoon is het nummer niet aan te tikken; met één tik bellen scheelt een bezoeker overtypen." |
 | "Er is geen call-to-action."                   | "Een kort offerteformulier maakt het makkelijker om direct een aanvraag te doen, ook buiten werktijd." |
+| "Er staan fouten op jullie site."              | "Onderaan staat jullie naam als 'Jansen Instalatie'; de juiste naam op elke pagina wekt vertrouwen."   |
 | "Jullie missen content over jullie projecten." | "Foto's van afgeronde projecten ontbreken, terwijl die juist jullie vakwerk kunnen laten zien."        |
 
 Tie a point to the opening where it is true: forty years of work and not one photo of it is

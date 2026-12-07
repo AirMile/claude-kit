@@ -55,9 +55,9 @@ it still reads true, it is not specific. Rules:
 - Never praise the site that the next paragraph improves. Praise the business.
 - Fewer than two facts, or none that passes the swap test → no draft: say what was missing.
 
-**Salutation**: the name the user gave, else the contact person their own site names for
-requests; otherwise leave `[voornaam]`. Never looked up anywhere else, and written only in
-the draft's salutation.
+**Salutation**: the name the user gave, else the owner or contact person their own site
+names; otherwise leave `[voornaam]`. Never looked up anywhere else, and written only in the
+draft's salutation.
 
 ## 2. Find the two points
 
@@ -102,18 +102,18 @@ are copied as they stand. Then check the draft against this list and fix it befo
 - One ask. The proposal sentence ("uitgewerkt in een concreet voorstel") only when the user
   said a proposal for this business exists; otherwise the template's variant without it.
 - Voice (`ik`, `we`) and form of address (`jullie`, `u`) as the template has them.
-- Subject line: the business name and what point one gains, eight words at most, no
-  exclamation mark, nothing that reads as a reply (`Re:`).
+- Subject line, for post a `Betreft:` line: the business name and what point one gains,
+  eight words at most, no exclamation mark, nothing that reads as a reply (`Re:`).
 - No placeholder left but `[voornaam]`. A figure without a source in the fixed text → no draft: ask.
 
 **Channel** comes from the plan, never from this skill. The plan forbids or has not verified
 e-mail to this business (no consent) → the draft is for the first direct channel the plan
 does allow, usually a letter by post: `Channel: post · e-mail: <the plan's rule>`, repeated
-in the report. The plan allows no direct channel at all (introductions only) → no draft: say
-so; asking for the introduction is `/outreach`'s step.
+in the report. The template stays the text, also when the plan holds a letter of its own:
+name that letter in the report. The plan allows no direct channel at all (introductions
+only) → no draft: say so; asking for the introduction is `/outreach`'s step.
 
-Write to `Outreach drafts.md` (cwd: `outreach-drafts.md`), a dated section on top, per
-business:
+Write to `Outreach drafts.md` (cwd: `outreach-drafts.md`), a dated section on top, per business:
 
 ```markdown
 ### <Business> (<place>)
@@ -146,5 +146,5 @@ written     <file>
 next        read each draft aloud, recheck on a phone, send by <channel> · /outreach <what went out>
 ```
 
-Under it, in prose: which hints were not confirmed, what the user must supply (a name, a
-source for a figure, whether a proposal exists), and per draft the sentence to check first.
+Under it, in prose: hints not confirmed, a letter the plan holds, what the user must supply (a
+name, a source for a figure, whether a proposal exists), per draft the sentence to check first.
