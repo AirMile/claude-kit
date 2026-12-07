@@ -52,6 +52,8 @@ One row per section: `section → block (existing · new variant · new) → cor
   two helpers) to find the marker. A project that still locks by default or keeps a separate
   exemption list → follow its `AGENTS.md`, and report the mismatch after the run. Bounds that
   protect the layout (`minRows`, `maxRows`) go on the field and apply to `free` lists too.
+- A heading is one accent field: the editor picks its line breaks and accent roles, never one
+  field per line or per colour (the `cms` skill's text model; a split one found → `/cms audit`).
 - Labels, descriptions and tab names in the language of the existing blocks.
 - `required` when the design breaks without the value. `maxRows` only where the layout breaks,
   not the item count the frame happens to show.

@@ -12,7 +12,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
 `/security-review`) kit uses it instead of rebuilding it.
 
 ```
-19 skills · 1 agent · 2 hooks + 1 mod (1 pane) · 7 scripts · ~2000 lines of skills · ~420 tokens always-on
+22 skills · 1 agent · 2 hooks + 1 mod (1 pane) · 7 scripts · ~2000 lines of skills · ~420 tokens always-on
 ```
 
 ---
@@ -35,9 +35,11 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/audit](#audit)
   - [/prospects](#prospects)
   - [/outreach](#outreach)
+  - [/pitch](#pitch)
   - [/scan](#scan)
   - [/intake](#intake)
   - [/seo](#seo)
+  - [/cms](#cms)
   - [/site](#site)
   - [/explain](#explain)
   - [/task-readiness](#task-readiness)
@@ -79,7 +81,7 @@ claude plugin install kit@airmile
 The plugin is read straight from the clone, uncommitted edits included (see
 [Update](#update--uninstall)); `/commit` pushes them to GitHub.
 
-Check with `claude plugin details kit`: it should list 19 skills, 1 agent and 2 hooks. Skills
+Check with `claude plugin details kit`: it should list 22 skills, 1 agent and 2 hooks. Skills
 are available in **new** sessions.
 
 Skills are namespaced as `/kit:<skill>` (e.g. `/kit:task-readiness`). The bare name (`/task-readiness`) also works as
@@ -732,6 +734,26 @@ only one thing changes at a time. A channel the plan forbids or has not verified
 in the Netherlands) is never drafted for. A new search is handed to `/prospects` as a frame.
 Drafts land in `Outreach drafts.md`, one log row per step.
 
+### /pitch
+
+Writes the first message to one business you name, from the project's pitch template. It
+never sends anything.
+
+```
+/pitch voorend-vlaardingen.nl                        one business, by its site
+/pitch interbouwservice.nl | geen klikbaar nummer    with what you noticed, as a hint
+```
+
+The template (`Pitch template.md`, created on the first run and yours to edit) fixes the
+shape: an opening about them, two improvement points, the sender's paragraph, one ask. The
+opening takes two facts from their own site, one of which would not fit a competitor (a
+founding year, an anniversary counted from it, their own words). The two points are seen in
+the browser at phone width and ranked by what they cost a customer: cannot ask, cannot judge,
+cannot read, looks abandoned. A figure such as "45% more bookings" goes in only with its
+source in the template; the proposal sentence only when a proposal exists. Fewer than two
+seen points or no specific fact means no draft. A channel the plan forbids (cold e-mail) is
+named above the draft. Drafts land in `Outreach drafts.md`, where `/outreach` finds them.
+
 ### /scan
 
 Measures how findable a live site is. It never fixes or plans anything.
@@ -768,6 +790,22 @@ page each (no page per place name without real work there), each with the questi
 its schema types and its links. `docs/seo.md` gets the keyword table and the page plan; new
 pages and rework go on the backlog after one confirmation, for `/task-readiness`. Rerun it quarterly: it
 starts from the pages closest to page one.
+
+### /cms
+
+Sets up or checks how editors write text in a Payload CMS. Claude also loads it by itself when a
+block gets text fields or a heading turns out split into one field per line.
+
+```
+/cms          the text model for a new block, global or project
+/cms audit    find headings split per line or colour, plan the merge
+```
+
+A heading is one field: the editor chooses where lines break and which words get an accent
+role ("Accentkleur", "Accentletter"); the section decides what a role looks like, so a heading
+stays within the brand and its contrast. Layout limits are validation on that field, not extra
+fields. The audit lists split fields and plans schema, data and code as one migration; database
+steps are asked first.
 
 ### /site
 
@@ -1267,6 +1305,7 @@ small changes; use `/task-readiness` once it's a feature.
 | Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                              |
 | Find prospects            | `/prospects <sector>, <places>` → a short list with what was seen on each site                    |
 | Keep acquisition going    | `/outreach` → drafts for the next step, by what the log says was tried                            |
+| Write to one prospect     | `/pitch <url>` → a message from your template: who they are, two seen points, one ask             |
 | Free check for a prospect | `/scan <url>` outside a project → send the one-page report                                        |
 | SEO for a client          | `/scan` → `/intake` (once) → `/seo` → `/site page` + `/design-page` per page → `/audit` → go live |
 | Monthly SEO               | `/scan` → `/task-readiness` the points it adds; `/seo` again each quarter                         |
