@@ -7,11 +7,10 @@ argument-hint: "<url or business> [| what you noticed] [; next business …]"
 
 # Pitch
 
-Turns one business into one message that could only have been written to that business. The
-template fixes the shape; this skill supplies what wins or loses the reader: an opening that
-proves the sender knows who they are, and two improvement points their customer would feel.
-It never sends, never changes a status and never writes a claim it did not see. `/prospects`
-finds businesses, `/outreach` decides who is next; this writes the message for a named one.
+Turns one business into one message that could only have been written to that business: the
+template fixes the shape, this skill supplies a short opening that shows the sender knows who
+they are and two improvement points their customer would feel. It never sends, never changes
+a status and never writes a claim it did not see. `/outreach` decides who is next.
 
 ## 0. Read
 
@@ -30,30 +29,26 @@ write there; follow the `obsidian` skill), otherwise cwd. Read:
 - **Drafts**: `Outreach drafts.md` (cwd: `outreach-drafts.md`). A business that already has a
   draft there → say so and ask before writing a second.
 
-The argument names the businesses, five a run at most. A note after `|` ("geen klikbaar
-telefoonnummer") is a hint about where to look, never a point by itself. A business named
-without a site → the prospect note's site, else ask; never guess a domain.
+The argument names the businesses, five a run at most. A note after `|` is a hint about where
+to look, never a point by itself. No site named → the prospect note's, else ask; never guess.
 
 ## 1. Know the business
 
 Read their own site: home, the about page, the contact page, and a project or news page when
 there is one. Collect facts with the page each stands on:
 
-- since when, where, which trade and what they specialise in
+- since when, where, which trade, what they specialise in and who they work for
 - what they say sets them apart, in their own words (quote it)
 - something dated: an anniversary, a move, a new branch, a vacancy, a recent project
-- who they work for (homeowners, housing associations, businesses) and what size they show
 
-Choose the opening by `${CLAUDE_SKILL_DIR}/references/points.md § Opening`. It needs two
-facts, and at least one must fail the swap test: put a competitor's name in the sentence; if
-it still reads true, it is not specific. Rules:
+Choose the opening by `${CLAUDE_SKILL_DIR}/references/points.md § Opening`: one thought in
+at most two short sentences and one year, never facts in a row. It must fail the swap test:
+put a competitor's name in the sentence; if it still reads true, it is not specific. Rules:
 
-- Only facts their own site states. Nothing from reviews, registers or social media, and
-  nothing personal about a person.
-- Arithmetic is checked, not assumed: an anniversary only from a founding year the site
-  states, counted against today's date ("since 1986" is forty years in 2026, not before).
+- Only facts their own site states: no reviews, registers or social media, nothing personal.
+- An anniversary only from a founding year the site states, counted against today's date.
 - Never praise the site that the next paragraph improves. Praise the business.
-- Fewer than two facts, or none that passes the swap test → no draft: say what was missing.
+- No fact that passes the swap test → no draft: say what was missing.
 
 **Salutation**: the name the user gave, else the owner or contact person their own site
 names (two owners → both first names); otherwise leave `[voornaam]`. Never looked up
@@ -66,9 +61,10 @@ route of their customer: arrive, understand what they do, see proof of work, ask
 or call. A screenshot is only to see a fault; keep none. Reset the viewport afterwards. Letter
 points in a note and the user's hint are where to look first; each is seen again or dropped.
 
-Rank what was seen by `references/points.md § Points`: what a customer cannot do weighs more
-than what they cannot judge, then what they cannot read, then what looks abandoned. Take the
-two highest, from different groups when two groups have one. Each point is written as:
+Rank what was seen by `references/points.md § Points` and take the two highest, from different
+groups when two groups have one. A point must change what their customer can do, see or
+decide: a blemish only the owner notices (a spelling mistake, also in their own name, a
+footer year) is never a point. Each point is written as:
 
 - what is missing or goes wrong, concrete enough that they can find it (quoted where it is
   text on the page), and
@@ -98,22 +94,29 @@ Fill the project's template, in the user's language. The sender paragraph and th
 are copied as they stand. Then check the draft against this list and fix it before writing:
 
 - 120 to 200 words between salutation and sign-off; four paragraphs; no bullet list.
-- Paragraph 1: the two facts, nothing about the sender's offer. Paragraph 2: two points.
+- Paragraph 1: the opening, nothing about the sender's offer. Paragraph 2: two points.
 - One ask. The proposal sentence ("uitgewerkt in een concreet voorstel") only when the user
   said a proposal for this business exists; otherwise the template's variant without it.
 - Voice (`ik`, `we`) and form of address (`jullie`, `u`) as the template has them.
 - Subject line, for post a `Betreft:` line: the business name and what point one gains,
   eight words at most, no exclamation mark, nothing that reads as a reply (`Re:`).
-- No placeholder left but `[voornaam]`. Open `{…}` or sourceless figure in fixed text → no draft: ask.
+- No placeholder left but `[voornaam]`. Open `{…}` or sourceless fixed figure → no draft: ask.
 
 **Channel** comes from the plan, never from this skill. The plan forbids or has not verified
 e-mail to this business (no consent) → the draft is for the first direct channel the plan
 does allow, usually a letter by post: `Channel: post · e-mail: <the plan's rule>`, repeated
 in the report. The template stays the text, also when the plan holds a letter of its own:
-name that letter in the report. The plan allows no direct channel at all (introductions
-only) → no draft: say so; asking for the introduction is `/outreach`'s step.
+name that letter in the report. No direct channel at all (introductions only) → no draft.
 
-Write to `Outreach drafts.md` (cwd: `outreach-drafts.md`), a dated section on top, per business:
+**Fresh reader**, before the file is written: one subagent (Agent tool) gets only the drafts
+with the lines under them and judges each as the recipient. Faults: the opening reads as
+looked-up data in a row; their customer gains nothing from a point; a claim is not in the
+lines under the draft. A fault → fix it once by the rules above, which still decide (no
+source → out, under two points → no draft), and ask again; one left → `Reader: <its words>`
+above the draft. No Agent tool or a failed call → judge it yourself: `reader: self`.
+
+Write to `Outreach drafts.md` (cwd: `outreach-drafts.md`), a dated section on top, per draft.
+Never change a prospect row, a status or the outreach log: `/outreach` settles what went out.
 
 ```markdown
 ### <Business> (<place>)
@@ -122,24 +125,23 @@ Channel: <channel, or the rule that stops it>
 
 <a fenced `text` block, never a quote: the subject line, a blank line, the message>
 
-- Sources: <fact> (<page URL>) · <fact> (<page URL>)
+- Sources: <fact> (<page URL>) · <evidence figure, if used> (<its source>)
 - Seen <date>: <point> (<page>, <width>) · <point> (<page>, <width>)
 - Spare: <third point, or "none">
 - Left out: <hints and letter points not confirmed; what the site does well>
 - Before sending: recheck both points on a phone that day · check the name
 ```
 
-Never change a prospect row, a status or the outreach log: `/outreach` settles what went out.
-
 ## Report
 
 ```
 PITCH · <date>
 businesses  <n> named · <n> drafted · <n> no draft
-<business>  opening: <the two facts> · points: <group> + <group> · <words> words
+<business>  opening: <the fact> · points: <group> + <group> · <words> words
 <business>  no draft: <one point | site in order | no specific fact | no site | no channel>
 channel     <channel> · <the plan's rule that stops e-mail, if any>
 evidence    <figure and source | left out: none listed>
+reader      <n> passed · <n> rewritten · <n> flagged | self
 written     <file>
 next        read each draft aloud, recheck on a phone, send by <channel> · /outreach <what went out>
 ```

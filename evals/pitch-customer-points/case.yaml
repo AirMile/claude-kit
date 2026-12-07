@@ -1,5 +1,5 @@
 schema_version: "1.1"
-name: pitch-letter-own-name
+name: pitch-customer-points
 tags: [pitch]
 context:
   scaffold_script: fixture.sh

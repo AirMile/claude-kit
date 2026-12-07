@@ -14,16 +14,24 @@ Four kinds of fact, the strongest first. A fact counts only with the page it sta
    business in its second generation, a specialism few others have, a promise ("binnen een
    uur op locatie").
 3. **Their work**: a named project, a kind of client, a recognition or membership they show.
-4. **Years and place**: since when and where. Enough as the first fact, never as both.
+4. **Years and place**: since when and where. Never an opening by itself unless it leads into
+   kind 1 ("al sinds 1986 actief in Vlaardingen. Mooi dat jullie dit jaar veertig jaar bestaan!").
 
-Take two facts, at least one of kind 1, 2 or 3: that one is theirs alone. The usual pair is
-one that places them (4) and the highest of the others. Two of kind 4 are not an opening.
+Take one thought, not a list: the highest kind the site gives, with a second fact only where
+the two read as one remark. At most two short sentences and one year, before the template's
+fixed "Toen ik jullie website bekeek" sentence. No full date, no
+change of owner, no staff count added for weight: every extra fact makes it read as looked
+up. Test: said aloud to the owner it sounds like a remark, not their about page read back.
 
 | Weak (fits any competitor)                              | Specific (fails the swap test)                                            |
 | ------------------------------------------------------- | ------------------------------------------------------------------------- |
-| "Ik zag dat jullie een mooi bedrijf hebben."            | "Ik las dat jullie al sinds 1986 actief zijn in Vlaardingen."             |
+| "Ik zag dat jullie een mooi bedrijf hebben."            | "Sinds 1986 actief in Vlaardingen, dit jaar dus veertig jaar."            |
 | "Jullie leveren kwaliteit en service."                  | "Jullie schrijven dat de tweede generatie nu de zaak leidt."              |
 | "Jullie hebben veel ervaring in de installatiebranche." | "Twaalf diensten, van dakgoten tot cv-ketels, en dat met eigen monteurs." |
+
+Specific but stacked, so still wrong: "Ik las dat het bedrijf in 1994 is opgericht en dat
+jullie het op 1 januari 2016 hebben overgenomen. Dat is dit jaar tien jaar geleden!" Better:
+"Ik las dat jullie al sinds 1994 met een vast team van vakmensen werken."
 
 Leave out: flattery without a fact, anything about the owner as a person, a fact from
 outside their site, and a guess dressed as a fact ("jullie zullen het wel druk hebben").
@@ -47,9 +55,10 @@ twice, so that is the fallback, written as two clearly different gains.
 Group 4 alone never carries a message: it is fixed in an hour and gives no reason for a new
 site. Use it only as the second point beside one from group 1, 2 or 3.
 
-One exception to the order: a mistake in their own name (misspelled, an old name, a wrong
-place) outranks group 3 as that second point. The owner feels it at once, and no visitor
-trusts a business that gets its own name wrong. Quote it exactly as the page has it.
+Every point passes one test first: it changes what their customer can do, see or decide. A
+blemish only the owner notices is never a point, however certain it is: a spelling mistake
+(also in their own name), a copyright year, a doubled word in a page title. Such a find goes
+under "Left out", for the talk. Fewer than two points left after this test → no draft.
 
 Write each point as fault plus gain, the gain in the main clause:
 
@@ -58,12 +67,11 @@ Write each point as fault plus gain, the gain in the main clause:
 | "Jullie website is verouderd."                 | "Het laatste project op de homepage is uit 2018; recent werk laat zien dat jullie volop bezig zijn."   |
 | "De site scoort slecht op mobiel."             | "Op een telefoon is het nummer niet aan te tikken; met één tik bellen scheelt een bezoeker overtypen." |
 | "Er is geen call-to-action."                   | "Een kort offerteformulier maakt het makkelijker om direct een aanvraag te doen, ook buiten werktijd." |
-| "Er staan fouten op jullie site."              | "Onderaan staat jullie naam als 'Jansen Instalatie'; de juiste naam op elke pagina wekt vertrouwen."   |
 | "Jullie missen content over jullie projecten." | "Foto's van afgeronde projecten ontbreken, terwijl die juist jullie vakwerk kunnen laten zien."        |
 
 Tie a point to the opening where it is true: forty years of work and not one photo of it is
 one thought, and it is the thought the reader remembers.
 
 Leave out of the message: load times and scores (one measurement proves nothing), the CMS or
-its version, search ranking, colours and taste, spelling mistakes unless one is in their own
-name, and anything their site does well; note that last one under "Left out" instead.
+its version, search ranking, colours and taste, spelling mistakes, and anything their site
+does well; note that last one under "Left out" instead.

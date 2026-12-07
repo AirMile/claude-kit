@@ -22,10 +22,10 @@ Onderwerp: <bedrijf>: <wat punt 1 oplevert, in een paar woorden>
 
 Beste <voornaam>,
 
-Recent kwam ik <bedrijf> tegen en las ik dat jullie <feit 1: sinds wanneer, waar, welk vak>.
-<Feit 2 als herkenning of aanleiding, in één zin.> Toen ik jullie website bekeek, zag ik kansen
-om <wat de eerste zinnen prezen: de ervaring, het vakwerk, de specialisatie> van <bedrijf> ook
-online sterker naar voren te laten komen.
+Recent kwam ik <bedrijf> tegen en las ik dat jullie <één gedachte over het bedrijf, hooguit één
+jaartal>. <Alleen als het er één geheel mee vormt: een korte zin met de aanleiding.> Toen ik
+jullie website bekeek, zag ik kansen om <wat de opening prees: de ervaring, het vakwerk, de
+specialisatie> van <bedrijf> ook online sterker naar voren te laten komen.
 
 Tijdens onze analyse vielen ons twee concrete verbeterpunten op. Zo <punt 1: wat ontbreekt>,
 terwijl <wat het zou laten zien of mogelijk maken>. Daarnaast <punt 2: wat het de bezoeker

@@ -746,10 +746,13 @@ never sends anything.
 
 The template (`Pitch template.md`, created on the first run and yours to edit) fixes the
 shape: an opening about them, two improvement points, the sender's paragraph, one ask. The
-opening takes two facts from their own site, one of which would not fit a competitor (a
-founding year, an anniversary counted from it, their own words). The two points are seen in
-the browser at phone width and ranked by what they cost a customer: cannot ask, cannot judge,
-cannot read, looks abandoned. A figure such as "45% more bookings" goes in only with its
+opening is one short thought from their own site that would not fit a competitor (an
+anniversary counted from their founding year, their own words), never facts in a row. The two
+points are seen in the browser at phone width and ranked by what they cost a customer: cannot
+ask, cannot judge, cannot read, looks abandoned; a blemish only the owner notices (a spelling
+mistake, a footer year) is never a point. Before the drafts are written a fresh subagent
+reads each one as the recipient and sends back an opening that reads as looked-up data or a
+point without gain. A figure such as "45% more bookings" goes in only with its
 source in the template; the proposal sentence only when a proposal exists. Fewer than two
 seen points or no specific fact means no draft. A channel the plan forbids (cold e-mail) is
 named above the draft. Drafts land in `Outreach drafts.md`, where `/outreach` finds them.
