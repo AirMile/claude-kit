@@ -126,11 +126,11 @@ const SONNET = "claude-sonnet-5-5";
 const OPUS = "claude-opus-5-5";
 
 test("a prompt one tier above the running model gets the stretch effort, not max", async () => {
-  expect(escalation(SONNET, OPUS, 80)).toEqual({
+  expect(escalation(SONNET, OPUS)).toEqual({
     step: "effort",
     effort: "xhigh",
   });
-  expect(escalation(HAIKU, SONNET, 5)).toEqual({
+  expect(escalation(HAIKU, SONNET)).toEqual({
     step: "effort",
     effort: "high",
   });
@@ -138,29 +138,15 @@ test("a prompt one tier above the running model gets the stretch effort, not max
   expect(stretch(`${OPUS}[1m]`)).toBe("xhigh");
 });
 
-test("two tiers short asks; switch now only with a light context", async () => {
-  expect(escalation(HAIKU, OPUS, 10)).toEqual({
-    step: "ask",
-    want: OPUS,
-    switchNow: true,
-  });
-  expect(escalation(HAIKU, OPUS, 30)).toEqual({
-    step: "ask",
-    want: OPUS,
-    switchNow: false,
-  });
-  expect(escalation(HAIKU, OPUS, undefined)).toEqual({
-    step: "ask",
-    want: OPUS,
-    switchNow: false,
-  });
+test("two tiers short also gets the stretch effort, never a question", async () => {
+  expect(escalation(HAIKU, OPUS)).toEqual({ step: "effort", effort: "high" });
 });
 
 test("no escalation at or above the model a prompt needs, or for an unknown model", async () => {
-  expect(escalation(OPUS, OPUS, 50)).toEqual({ step: "none" });
-  expect(escalation(OPUS, HAIKU, 50)).toEqual({ step: "none" });
-  expect(escalation("claude-mythos-1", OPUS, 50)).toEqual({ step: "none" });
-  expect(escalation("claude-fable-5-2", OPUS, 50)).toEqual({ step: "none" });
+  expect(escalation(OPUS, OPUS)).toEqual({ step: "none" });
+  expect(escalation(OPUS, HAIKU)).toEqual({ step: "none" });
+  expect(escalation("claude-mythos-1", OPUS)).toEqual({ step: "none" });
+  expect(escalation("claude-fable-5-2", OPUS)).toEqual({ step: "none" });
 });
 
 test("a switch is stored per session, junk ignored, the newest twenty kept", async () => {
@@ -210,14 +196,13 @@ test("only a Max login reads as Max, anything else as Pro", async () => {
 });
 
 test("Fable is one tier above Opus and two above Sonnet", async () => {
-  expect(escalation(OPUS, FABLE, 50)).toEqual({
+  expect(escalation(OPUS, FABLE)).toEqual({
     step: "effort",
     effort: "xhigh",
   });
-  expect(escalation(SONNET, FABLE, 10)).toEqual({
-    step: "ask",
-    want: FABLE,
-    switchNow: true,
+  expect(escalation(SONNET, FABLE)).toEqual({
+    step: "effort",
+    effort: "xhigh",
   });
 });
 

@@ -185,14 +185,7 @@ export function family(model: string): string | undefined {
 // Model tiers, weakest first: how far the model a prompt needs is above the one running.
 const TIERS = ["haiku", "sonnet", "opus", "fable"];
 
-// Below this share of the context window a switch costs little: the new model reads the whole
-// conversation again without the cache, so a fuller chat is offered a clear or compact first.
-export const SWITCH_NOW_BELOW = 30;
-
-export type Escalation =
-  | { step: "none" }
-  | { step: "effort"; effort: Effort }
-  | { step: "ask"; want: string; switchNow: boolean };
+export type Escalation = { step: "none" } | { step: "effort"; effort: Effort };
 
 // The effort a model runs at when the prompt needs a stronger one. Not `max`: it costs up to 3 times
 // xhigh and scores no better on coding. Haiku stops at high: its xhigh can end a turn with no
@@ -200,20 +193,14 @@ export type Escalation =
 export const stretch = (running: string): Effort =>
   family(running) === "haiku" ? "high" : "xhigh";
 
-// What a prompt that needs `want` does on `running`: nothing at or above it, the stretch effort
-// one tier short (the engine lowers a level the model lacks), further short a question.
-export function escalation(
-  running: string,
-  want: string,
-  contextPercent: number | undefined,
-): Escalation {
+// What a prompt that needs `want` does on `running`: nothing at or above it, below it the stretch
+// effort (the engine lowers a level the model lacks). Never a model question mid-session: only
+// the first prompt of a chat picks the model.
+export function escalation(running: string, want: string): Escalation {
   const have = TIERS.indexOf(family(running) ?? "");
   const need = TIERS.indexOf(family(want) ?? "");
   if (have < 0 || need <= have) return { step: "none" };
-  if (need - have === 1) return { step: "effort", effort: stretch(running) };
-  const switchNow =
-    contextPercent !== undefined && contextPercent < SWITCH_NOW_BELOW;
-  return { step: "ask", want, switchNow };
+  return { step: "effort", effort: stretch(running) };
 }
 
 // A model switch, kept in $.store per session id so a mod reload or restart keeps it.
