@@ -100,7 +100,8 @@ Result `proposed`, and skip step 4.
 ## 4. Draft
 
 Write to `Outreach drafts.md` (cwd: `outreach-drafts.md`), a dated section on top, one draft
-per business, in the user's language. Per draft: the business, channel, angle, and the text.
+per business, in the user's language. Per draft: the business, channel, angle, and the text
+in a fenced `text` block, never a quote (it must copy clean into a mail).
 
 - Order: what was observed, what it costs their customer, the proof, one ask.
 - One ask that costs little: twenty minutes, a visit, a yes to an introduction. Never two.

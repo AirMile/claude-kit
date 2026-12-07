@@ -120,9 +120,7 @@ Write to `Outreach drafts.md` (cwd: `outreach-drafts.md`), a dated section on to
 
 Channel: <channel, or the rule that stops it>
 
-> <subject line>
->
-> <the message>
+<a fenced `text` block, never a quote: the subject line, a blank line, the message>
 
 - Sources: <fact> (<page URL>) · <fact> (<page URL>)
 - Seen <date>: <point> (<page>, <width>) · <point> (<page>, <width>)
