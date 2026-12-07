@@ -4,7 +4,8 @@ Copied to the project as `Pitch template.md` on the first run; from then on the 
 copy rules. The message text is Dutch because the sender writes in Dutch: translate the fixed
 sentences once when the user's language differs. `<…>` is filled per business, `{…}` is filled
 once per project from the plan, everything else is copied as it stands. A draft that goes by
-post opens with `Betreft:` where the template says `Onderwerp:`.
+post opens with `Betreft:` where the template says `Onderwerp:`. `{naam afzender}` is a
+person's name from the plan or the user, never left open and never guessed.
 
 ```markdown
 ---

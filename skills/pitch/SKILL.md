@@ -22,9 +22,9 @@ write there; follow the `obsidian` skill), otherwise cwd. Read:
   `docs/product.md`: the sender, the offer, the allowed channels, what may be promised, and
   any proof figure with its source.
 - **Template**: `Pitch template.md` (cwd: `pitch-template.md`). Missing → create it from
-  `${CLAUDE_SKILL_DIR}/references/template.md`, with the sender paragraph and sign-off from
-  the plan; not in the plan → one AskUserQuestion. From then on the project's copy rules: the
-  user edits it, this skill follows it.
+  `${CLAUDE_SKILL_DIR}/references/template.md`, with the sender paragraph, sign-off and
+  sender's name from the plan; not in the plan → one AskUserQuestion. From then on the
+  project's copy rules: the user edits it, this skill follows it.
 - **Prospect notes** (`Prospects *.md`, cwd: `prospects-*.md`): the row and letter points of
   each named business, when it has them.
 - **Drafts**: `Outreach drafts.md` (cwd: `outreach-drafts.md`). A business that already has a
@@ -56,15 +56,15 @@ it still reads true, it is not specific. Rules:
 - Fewer than two facts, or none that passes the swap test → no draft: say what was missing.
 
 **Salutation**: the name the user gave, else the owner or contact person their own site
-names; otherwise leave `[voornaam]`. Never looked up anywhere else, and written only in the
-draft's salutation.
+names (two owners → both first names); otherwise leave `[voornaam]`. Never looked up
+anywhere else, and written only in the draft's salutation.
 
 ## 2. Find the two points
 
 Open the site in the browser at phone width (375 px), then at desktop width, and walk the
 route of their customer: arrive, understand what they do, see proof of work, ask for a quote
-or call. Screenshot each fault. Reset the viewport afterwards. Letter points in a prospect
-note and the user's hint are where to look first; each is seen again today or dropped.
+or call. A screenshot is only to see a fault; keep none. Reset the viewport afterwards. Letter
+points in a note and the user's hint are where to look first; each is seen again or dropped.
 
 Rank what was seen by `references/points.md § Points`: what a customer cannot do weighs more
 than what they cannot judge, then what they cannot read, then what looks abandoned. Take the
@@ -104,7 +104,7 @@ are copied as they stand. Then check the draft against this list and fix it befo
 - Voice (`ik`, `we`) and form of address (`jullie`, `u`) as the template has them.
 - Subject line, for post a `Betreft:` line: the business name and what point one gains,
   eight words at most, no exclamation mark, nothing that reads as a reply (`Re:`).
-- No placeholder left but `[voornaam]`. A figure without a source in the fixed text → no draft: ask.
+- No placeholder left but `[voornaam]`. Open `{…}` or sourceless figure in fixed text → no draft: ask.
 
 **Channel** comes from the plan, never from this skill. The plan forbids or has not verified
 e-mail to this business (no consent) → the draft is for the first direct channel the plan
