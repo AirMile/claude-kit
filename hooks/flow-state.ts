@@ -2,6 +2,7 @@ import type { EngineInterface } from "claude-code";
 
 import { reopen } from "./flow-evidence";
 import { maxTrack, sizeTrack, type Task } from "./flow-policy";
+import { editOf } from "./flow-required";
 import { loadTask, saveTask, worktreePrint } from "./flow-store";
 
 // Shared by the turn and agent glue: one session's task in memory, backed by $.store.
@@ -56,6 +57,20 @@ export async function load($: EngineInterface): Promise<boolean> {
 
 const TRACKS: Task["track"][] = ["light", "medium", "heavy"];
 
+// Both halves' further repos; a half away in another repo becomes that repo's part, and the
+// stored task's own repo is never one of its parts.
+function mergedParts(
+  base: Task,
+  meanwhile: Task,
+  otherAway: string | undefined,
+): Record<string, Task> {
+  const parts: Record<string, Task> = { ...base.parts, ...meanwhile.parts };
+  if (otherAway)
+    parts[otherAway] = { ...meanwhile, parts: undefined, away: undefined };
+  if (base.away) delete parts[base.away];
+  return parts;
+}
+
 // The stored task goes on; edits made while it could not be read join it, so the gate still
 // sees them.
 function joined(stored?: Task, meanwhile?: Task): Task | undefined {
@@ -80,6 +95,10 @@ function joined(stored?: Task, meanwhile?: Task): Task | undefined {
     steps > 0 && base.levels
       ? Math.min(3, (base.gateV ?? base.levels.v) + steps)
       : 0;
+  const otherAway =
+    meanwhile.away && base.away && meanwhile.away !== base.away
+      ? meanwhile.away
+      : undefined;
   return {
     ...base,
     // Code in another repo meanwhile: the whole task goes by tool calls from now (flow.ts).
@@ -97,6 +116,19 @@ function joined(stored?: Task, meanwhile?: Task): Task | undefined {
         }
       : {}),
     files,
+    // Further repos from either half; the own repo's edit time is the later of both. Code in
+    // another away repo meanwhile becomes that repo's part, so it still needs its own check.
+    ...(base.parts || meanwhile.parts || otherAway
+      ? {
+          parts: mergedParts(base, meanwhile, otherAway),
+          ownEditAt: Math.max(
+            editOf(base),
+            otherAway
+              ? (meanwhile.parts?.[base.away ?? ""]?.lastEditAt ?? 0)
+              : editOf(meanwhile),
+          ),
+        }
+      : {}),
     lastEditAt: Math.max(stored.lastEditAt, meanwhile.lastEditAt),
     readiness: meanwhile.readiness ?? stored.readiness,
     // Who wrote and how big it got may only grow: a review must still see every writer.

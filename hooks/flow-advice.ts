@@ -16,7 +16,7 @@ export const noCheckAdvice = `Recognised: ${RECOGNISED}. Run the project's test 
 // The gate sees the whole checkout's fingerprint, so another session's edits hold this chat too.
 // Shell edits are not recorded either: those stay this chat's to verify.
 export const otherSession = (t: Task): string | undefined =>
-  t.files.length
+  t.files.length || t.claudeWrote || t.gptWrote || t.geminiWrote // files: a deleted one is left out
     ? undefined
     : "kit flow: no Edit, Write or delegated change by this chat is on record: if another session changed this checkout, say so and stop; changes made here by a shell command or any other tool, a subagent's too, still need the above.";
 

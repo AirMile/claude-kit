@@ -14,7 +14,16 @@ import { promptLevels, raiseLevels } from "./flow-levels";
 import { classifyPrompt, isResume } from "./flow-prompt";
 import { endEntry, type Ending } from "./flow-log";
 import * as policy from "./flow-policy";
-import { awayRoot, log, scratchFile, within, worktreePrint } from "./flow-store";
+import { failures, present } from "./flow-repos";
+import { otherWork, placeEdit, shellAfter, shellBefore } from "./flow-place";
+import {
+  awayRoot,
+  log,
+  scopeOf,
+  scratchFile,
+  toplevel,
+  worktreePrint,
+} from "./flow-store";
 import { state, load, save, taskPrint } from "./flow-state";
 import { FLOW_NOTE, isKitNote } from "./kit-notes";
 import { isThin, type Kind } from "./model-policy";
@@ -45,6 +54,7 @@ export type CheckStart = {
   startPrint: string | undefined;
   kinds: CheckKind[];
   away?: string; // the task's other repo when the folder was judged
+  repo?: string; // the part (flow-repos.ts) it counts for: a further repo of the task
 } & Pick<Check, "commands" | "solo">;
 
 let promptPrint: string | undefined; // the worktree when the last prompt came in
@@ -120,9 +130,25 @@ async function commandDir(
   return base ? `${base.replace(/[\\/]+$/, "")}/${dir}` : undefined;
 }
 
+// The folders a command works in: its own, and each `git -C <dir>` (against its own when
+// relative; one starting with `~` or `$` is not resolved here).
+function gitDirs(command: string, dir: string | undefined): string[] {
+  const dirs = new Set<string>(dir ? [dir] : []);
+  for (const m of command.matchAll(
+    /\bgit\s+-C\s+("[^"]+"|'[^']+'|[^\s;&|]+)/g,
+  )) {
+    const to = (m[1] ?? "").replace(/^["']|["']$/g, "");
+    if (!to || /^[~$]/.test(to)) continue;
+    if (/^(?:[a-zA-Z]:)?[\\/]/.test(to)) dirs.add(to);
+    else if (dir) dirs.add(`${dir.replace(/[\\/]+$/, "")}/${to}`);
+  }
+  return [...dirs];
+}
+
 // A check counts for the worktree it started on, whoever ran it (a subagent's too). `where`:
-// the folder it runs in, when known; a task whose code is in another repo (`away`) takes no
-// evidence from a check outside it, and gets that repo back to say so.
+// the folder it runs in, when known; a task whose code is in another repo (`away`) counts it for
+// the repo it runs in (the task's own, or one of its parts: flow-repos.ts), takes no evidence
+// from a check outside all of them, and gets those repos back to say so.
 export async function flowCheckStart(
   $: EngineInterface,
   ran: Pick<CheckStart, "kinds" | "commands" | "solo">,
@@ -132,17 +158,30 @@ export async function flowCheckStart(
   await load($);
   if (!state.task) return undefined;
   const away = state.task.away;
-  if (away && where && !(where.dir && within(where.dir, away))) return { away };
+  let repo = where ? scopeOf(state.task, where.dir) : undefined;
+  // A folder under a known root may be a repo of its own (another worktree): it is none of them.
+  if (away && where?.dir && repo !== null) {
+    const key = repo ?? away;
+    const top = await toplevel($, where.dir);
+    const root = await $.session.root().catch(() => undefined);
+    const want = key === root ? await toplevel($, key) : key;
+    if (!top || top !== want) repo = null; // git could not tell: counts nowhere
+  }
+  if (away && repo === null)
+    return {
+      away: [away, ...Object.keys(state.task.parts ?? {})].join(" or "),
+    };
   await ensureRequired($);
   state.task = { ...state.task, checkCalls: (state.task.checkCalls ?? 0) + 1 };
   await save($);
   return {
     startedAt: await $.clock.now(),
-    startPrint: await taskPrint($),
+    startPrint: repo ? undefined : await taskPrint($),
     kinds: ran.kinds,
     commands: ran.commands,
     solo: ran.solo,
     away,
+    ...(repo ? { repo } : {}),
   };
 }
 
@@ -167,8 +206,10 @@ export async function flowCheckEnd(
   // longer says where its code is.
   if (state.task.away !== start.away) return undefined;
   const before = state.task;
-  state.task = policy.onCheck(
-    state.task,
+  const part = start.repo ? state.task.parts?.[start.repo] : undefined;
+  if (start.repo && !part) return undefined; // gone meanwhile (its files deleted)
+  const counted = policy.onCheck(
+    part ?? state.task,
     passed,
     start.startedAt,
     start.startPrint,
@@ -176,9 +217,16 @@ export async function flowCheckEnd(
     output,
     start,
   );
+  state.task =
+    part && start.repo
+      ? {
+          ...state.task,
+          parts: { ...state.task.parts, [start.repo]: counted },
+        }
+      : counted;
   // The task's first failing check raises its levels once; later ones are the same work.
   const note =
-    !passed && state.task.failed === 1
+    !passed && failures(state.task) === 1
       ? await raise($, "a failing check")
       : undefined;
   await save($);
@@ -300,30 +348,45 @@ export async function flowEdit(
   const unedited = !state.task || state.task.lastEditAt === 0;
   const step = policy.onEdit(state.task, path, now, now, promptPrint, gpt);
   if (!step) return undefined;
+  const before = state.task;
   state.task = step.task; // recorded at once: a commit meanwhile sees this edit
   // Code in another repo (a worktree): the session root's print would credit or hold this task
   // for what happens there, so it goes by tool calls, its checks run there, and its commands
   // are read again from both repos. Checks and the commit gate wait for it (`state.lookup`).
   const source = policy.isSource(path.replace(/\\/g, "/"));
   if (source) state.lookups = (state.lookups ?? 0) + 1; // a judgement under way is made again
+  // A second repo away, or the session root's after one, becomes a part (flow-repos.ts).
   const found = source
-    ? awayRoot($, path).catch(() => undefined)
+    ? $.session
+        .root()
+        .catch(() => undefined)
+        .then((root) =>
+          Promise.all([
+            awayRoot($, path).catch(() => undefined),
+            root,
+            root ? toplevel($, root) : undefined,
+          ] as const),
+        )
     : Promise.resolve(undefined);
   // Set the moment it is known, before anyone waiting on it goes on.
-  const lookup = found.then((away) => {
-    if (away && state.task && state.task.away !== away)
-      state.task = {
-        ...state.task,
-        away,
-        basePrint: undefined,
-        required: undefined,
-        requiredRoot: undefined,
-        listed: undefined,
-        // Failures seen before the first edit were the session root's, not that repo's.
-        baseline: {},
-        cmdPassed: undefined,
-        cmdBaseline: undefined,
-      };
+  const lookup = found.then(async (where) => {
+    // The task goes away now: did git see the session root change (a shell command)?
+    const pre = state.task;
+    const switching = !!where?.[0] && !!pre && !pre.away;
+    const print =
+      switching && pre?.basePrint !== undefined
+        ? await worktreePrint($)
+        : undefined;
+    if (where && state.task)
+      state.task = placeEdit(
+        state.task,
+        before,
+        step.task,
+        path,
+        now,
+        ...where,
+        print,
+      );
   });
   // Chained: a quicker edit meanwhile must not end the wait for this one.
   const all = Promise.all([state.lookup, lookup]);
@@ -402,6 +465,7 @@ export async function flowStop(
     });
   }
   await noteBlock($);
+  state.task = await present($, state.task); // a deleted file is no longer named
   const before = state.task;
   const p = state.task?.away ? undefined : raw; // what the open task is judged by
   const v = policy.stopVerdict(state.task, lastMessage, p);
@@ -539,13 +603,23 @@ export function flow(on: On) {
     const start = begun && "startedAt" in begun ? begun : undefined;
     const check = away ? undefined : found;
     if (!check) await flowShellSeen($);
+    // A command that is no check may change code in another repo of an away task.
+    const watched: [{ key: string; print: string }, string][] = [];
+    if (otherWork(e.command))
+      for (const at of gitDirs(e.command, dir)) {
+        const seen = await shellBefore($, at);
+        if (seen) watched.push([seen, at]);
+      }
     const ran = await next(e);
+    for (const [seen, at] of watched) await shellAfter($, seen, at);
     if (away && ran.deny === undefined)
       return {
         ...ran,
         context: [
           ...(ran.context ?? []),
-          `kit flow: this check ran outside ${away}, where this task's code is, so it does not count for it. Run it there: cd ${away} && <check>.`,
+          away.includes(" or ")
+            ? `kit flow: this check ran outside ${away}, where this task's code is, so it does not count for it. Run it in the repo it covers: cd <repo> && <check>.`
+            : `kit flow: this check ran outside ${away}, where this task's code is, so it does not count for it. Run it there: cd ${away} && <check>.`,
         ],
       };
     if (!start || !check || ran.deny !== undefined) return ran;

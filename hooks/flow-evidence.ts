@@ -6,7 +6,8 @@ import {
 } from "./flow-advice";
 import type { CheckKind } from "./flow-check";
 import type { Task } from "./flow-policy";
-import { commandsMissing, requiredMissing } from "./flow-required";
+import { commandsMissing, editOf, requiredMissing } from "./flow-required";
+import { openParts, partNeeds, partSentence } from "./flow-repos";
 
 // Evidence, pure: checks and reviews belong to the code they started on, by git's fingerprint
 // or, without git, the order of observed edits. A missing reviewer excuses a hold, not evidence.
@@ -74,7 +75,7 @@ const testPassed = (t: Task, print: string | undefined): boolean =>
   t.baseline?.test === undefined &&
   (byPrint(t, print)
     ? t.passedPrints?.test === print
-    : (t.passedAt?.test ?? 0) > t.lastEditAt);
+    : (t.passedAt?.test ?? 0) > editOf(t));
 
 // Verify tiers: when the kit:verifier is wanted, and why. V3 always; a heavy task (V2) only when
 // its other evidence is thin: no real test pass on this code, or no reviewer could run this
@@ -95,13 +96,14 @@ export function verifierReason(
 export const needsVerifier = (t: Task, print: string | undefined): boolean =>
   verifierReason(t, print) !== undefined;
 
-export const checked = (t: Task, print: string | undefined) =>
+// The task's own repo is checked; `checked` adds its other repos (flow-repos.ts).
+const ownChecked = (t: Task, print: string | undefined) =>
   !(t.openKinds ?? []).length &&
-  (byPrint(t, print)
-    ? t.checkedPrint === print
-    : t.lastCheckAt > t.lastEditAt) &&
+  (byPrint(t, print) ? t.checkedPrint === print : t.lastCheckAt > editOf(t)) &&
   !requiredMissing(t, print).length &&
   !commandsMissing(t, print).length;
+export const checked = (t: Task, print: string | undefined) =>
+  ownChecked(t, print) && !openParts(t).length;
 export const verifierCurrent = (t: Task, print: string | undefined) =>
   byPrint(t, print)
     ? t.verifiedPrint === print
@@ -175,7 +177,7 @@ const baselineNote = (t: Task): string => {
 
 export function missing(t: Task, print: string | undefined): string[] {
   const wants: string[] = [];
-  if (!checked(t, print))
+  if (!ownChecked(t, print))
     wants.push(
       ...(checkNeeds(t, print).length
         ? checkNeeds(t, print)
@@ -185,6 +187,7 @@ export function missing(t: Task, print: string | undefined): string[] {
               : "a passing check on this code",
           ]),
     );
+  wants.push(...partNeeds(t));
   const why = verifierReason(t, print);
   if (why && !verifierCurrent(t, print))
     wants.push(`the kit:verifier on the task criteria (${why})`);
@@ -277,7 +280,7 @@ export function holdText(
   review = true,
 ): string {
   const sentences: string[] = [];
-  if (!checked(t, print)) {
+  if (!ownChecked(t, print)) {
     const needs = checkNeeds(t, print);
     const run =
       "that covers the change (test, typecheck or lint, without a pipe that hides its exit " +
@@ -290,6 +293,8 @@ export function holdText(
           : `kit flow: ${short(t.files)} changed after the last passing check. Run the check ${run}${baselineNote(t)}`,
     );
   }
+  const parts = partSentence(t);
+  if (parts) sentences.push(parts);
   const why = verifierReason(t, print);
   if (why && !verifierCurrent(t, print))
     sentences.push(

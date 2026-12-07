@@ -30,7 +30,7 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   (`hooks/auto-model.ts` on the pure `hooks/model-policy.ts`, switches kept by `hooks/model-switch.ts`, the Claude plan in `hooks/plan.ts`, `/mode`; every started subagent noted and logged by `hooks/spawn-record.ts`), flow (`hooks/flow.ts` on the pure `hooks/flow-policy.ts`, `hooks/flow-check.ts`,
   `hooks/flow-runners.ts`, `hooks/flow-required.ts`, `hooks/flow-listed.ts` and
   `hooks/flow-log.ts`, review and verifier glue in `hooks/flow-agents.ts`, evidence in
-  `hooks/flow-evidence.ts` with hold advice in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, storage and git fingerprint in
+  `hooks/flow-evidence.ts` with hold advice in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, a task's further repos (per-repo files, commands and checks) in `hooks/flow-repos.ts` with edits placed by `hooks/flow-place.ts`, storage and git fingerprint in
   `hooks/flow-store.ts`: each change task's
   track light/medium/heavy, its note pointing to task-readiness at the start or on growth, the verify gate on `classic.Stop`
   from the worktree's git fingerprint (a task with code in another repo, a worktree under the

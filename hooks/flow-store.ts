@@ -87,7 +87,7 @@ export async function saveTask(
 
 // A directory's git root; undefined outside git or when git cannot tell. Asked again each time:
 // a folder can become a worktree.
-async function toplevel(
+export async function toplevel(
   $: EngineInterface,
   dir: string,
 ): Promise<string | undefined> {
@@ -117,6 +117,22 @@ export function within(dir: string, root: string): boolean {
   const d = plain(dir);
   const r = plain(root);
   return d === r || d.startsWith(`${r}/`);
+}
+
+// Which of a task's repos a folder is in: undefined for the task's own (always, for a task
+// that is not away), a key of `parts` for one of its other repos, null for none of them (an
+// unknown folder too). The deepest root wins: a worktree lies under the session root.
+export function scopeOf(
+  t: Pick<Task, "away" | "parts">,
+  dir: string | undefined,
+): string | undefined | null {
+  if (!t.away) return undefined;
+  if (dir === undefined) return null;
+  const roots = [t.away, ...Object.keys(t.parts ?? {})]
+    .filter((r) => within(dir, r))
+    .sort((x, y) => plain(y).length - plain(x).length);
+  const best = roots[0];
+  return best === undefined ? null : best === t.away ? undefined : best;
 }
 
 // A throwaway file: in Claude Code's own temp folder (`/tmp/claude-<uid>/`: the session
@@ -181,8 +197,9 @@ export async function scratchFile(
 // Undefined outside git: flow then goes by the tool calls.
 export async function worktreePrint(
   $: EngineInterface,
+  at?: string, // another repo's folder; default the session root
 ): Promise<string | undefined> {
-  const root = await $.session.root().catch(() => undefined);
+  const root = at ?? (await $.session.root().catch(() => undefined));
   if (!root) return undefined;
   const git = (args: string[], stdin?: string) =>
     $.process

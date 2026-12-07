@@ -14,6 +14,7 @@ import {
 import type { Task } from "./flow-policy";
 import { load, state } from "./flow-state";
 import { inRoot } from "./spec";
+import { scopeOf } from "./flow-store";
 
 // Which checks a task must have seen pass, and which failures were there before it began, pure
 // except `ensureRequired` and `listedCommands`. The project's own commands (`AGENTS.md §
@@ -94,6 +95,10 @@ export function parseRequired(agentsMd: string): CheckKind[] {
   return [...new Set([...kinds, ...listed.map((l) => l.kind)])];
 }
 
+// When the task's own repo last changed: an edit in one of its other repos (`parts`,
+// flow-repos.ts) leaves the evidence for this one standing.
+export const editOf = (t: Task): number => t.ownEditAt ?? t.lastEditAt;
+
 // A required kind with no passing run on the latest code. Light tasks need one passing check
 // (flow-evidence's `checked`), not every kind. A baseline-red kind still has to run on the latest
 // code: its unchanged failure counts as that run (flow-kinds.ts), so it needs no pass.
@@ -104,23 +109,18 @@ export function requiredMissing(
   if (t.track === "light") return [];
   const byGit = print !== undefined && t.basePrint !== undefined;
   return (t.required ?? []).filter((k) =>
-    byGit
-      ? t.passedPrints?.[k] !== print
-      : (t.passedAt?.[k] ?? 0) <= t.lastEditAt,
+    byGit ? t.passedPrints?.[k] !== print : (t.passedAt?.[k] ?? 0) <= editOf(t),
   );
 }
 
 // A wanted command with no passing run on the latest code (an unchanged baseline failure of it,
 // run on its own, counts as that run).
-export function commandsMissing(
-  t: Task,
-  print: string | undefined,
-): Listed[] {
+export function commandsMissing(t: Task, print: string | undefined): Listed[] {
   if (t.track === "light") return [];
   const byGit = print !== undefined && t.basePrint !== undefined;
   const missing = (t.listed ?? []).filter((l) => {
     const run = t.cmdPassed?.[idOf(l)];
-    return byGit ? run?.print !== print : (run?.at ?? 0) <= t.lastEditAt;
+    return byGit ? run?.print !== print : (run?.at ?? 0) <= editOf(t);
   });
   return missing.filter(
     (l, i) => missing.findIndex((o) => idOf(o) === idOf(l)) === i,
@@ -157,13 +157,19 @@ export const pristine = (t: Task, print: string | undefined): boolean =>
 
 // Reads the project's commands once per task, when a task is open and has none read yet.
 export async function ensureRequired($: EngineInterface) {
+  await ensureOwn($);
+  await ensureParts($);
+}
+
+async function ensureOwn($: EngineInterface) {
   const task = state.task;
   if (!task || task.required !== undefined) return;
   const session = await $.session.root().catch(() => undefined);
-  // A task with code in another repo (flow.ts's `away`) is held to that repo's commands too: it
-  // may have changed code in both. Only the repo its checks count in names commands as written.
-  const roots = [session, task.away].filter((r): r is string => !!r);
+  // A task with code in another repo (flow.ts's `away`) reads that repo's commands only: code it
+  // changes in the session root (an edit, or a shell command flow.ts watches) is a part of its
+  // own, held to the session root's commands (flow-repos.ts).
   const own = task.away ?? session;
+  const roots = own ? [own] : [];
   const required = new Set<CheckKind>();
   let listed: Listed[] = [];
   for (const root of roots) {
@@ -185,6 +191,30 @@ export async function ensureRequired($: EngineInterface) {
     };
 }
 
+// Reads each other repo's commands (flow-repos.ts) once, from that repo's AGENTS.md only.
+async function ensureParts($: EngineInterface) {
+  const parts = state.task?.parts ?? {};
+  for (const [repo, part] of Object.entries(parts)) {
+    if (part.required !== undefined) continue;
+    const text = String(
+      await $.fs.read(inRoot(repo, "AGENTS.md")).catch(() => ""),
+    );
+    const found = parseCommands(text);
+    const now = state.task?.parts?.[repo];
+    if (!state.task || now !== part) continue;
+    const required = [
+      ...new Set([...found.kinds, ...found.listed.map((l) => l.kind)]),
+    ];
+    state.task = {
+      ...state.task,
+      parts: {
+        ...state.task.parts,
+        [repo]: { ...part, required, requiredRoot: repo, listed: found.listed },
+      },
+    };
+  }
+}
+
 // The open task's wanted commands a run in `folder` can be, read first when need be.
 export async function listedCommands(
   $: EngineInterface,
@@ -194,5 +224,7 @@ export async function listedCommands(
   await load($);
   await ensureRequired($);
   const task = state.task;
-  return inFolder(task?.listed ?? [], task?.requiredRoot, folder);
+  const repo = task ? scopeOf(task, folder) : undefined;
+  const part = repo ? task?.parts?.[repo] : repo === null ? undefined : task;
+  return inFolder(part?.listed ?? [], part?.requiredRoot, folder);
 }

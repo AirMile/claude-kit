@@ -64,6 +64,11 @@ export type Task = {
   // The git root of an edit outside the session root's repo (a worktree): the session root's
   // print says nothing about that code, so the task goes by tool calls (no basePrint).
   away?: string;
+  // Code in yet another repo, per git root: each its own evidence (no print, flow-repos.ts),
+  // so a check counts for the repo it ran in. Only on an away task.
+  parts?: Record<string, Task>;
+  ownEditAt?: number; // with parts: when the task's own repo last changed
+  shell?: true; // a part: a shell command changed its code (no file named)
   checkedPrint?: string; // the worktree a passing check started on
   verifiedPrint?: string; // the worktree the verifier said PASS on
   lastEditAt: number; // without git: when code last changed (0: not yet)

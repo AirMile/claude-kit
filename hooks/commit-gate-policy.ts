@@ -8,6 +8,7 @@ import {
   verifierCurrent,
 } from "./flow-evidence";
 import type { Task } from "./flow-policy";
+import { editOf } from "./flow-required";
 import type { CheckKind } from "./flow-runners";
 
 // The commit gate, pure: a `git commit` while the open medium or heavy task is not verified on
@@ -64,7 +65,11 @@ export function modeOf(stored: unknown, dir: string): GateMode {
   let mode: GateMode = "on";
   for (const [root, v] of Object.entries(all)) {
     const m: GateMode | undefined =
-      v === true || v === "off" ? "off" : v === "observe" ? "observe" : undefined;
+      v === true || v === "off"
+        ? "off"
+        : v === "observe"
+          ? "observe"
+          : undefined;
     if (!m || !(dir === root || dir.startsWith(`${root}/`))) continue;
     if (root.length >= best.length) [best, mode] = [root, m];
   }
@@ -113,8 +118,12 @@ export function stamp(
   mode: GateMode = "on",
 ): string {
   if (!task || !changed(task, print)) return "Verified: none";
-  const current = (at: number | undefined, p: string | undefined) =>
-    byPrint(task, print) ? p === print : (at ?? 0) > task.lastEditAt;
+  // a review covers every repo of the task; a kind's pass only its own (flow-repos.ts)
+  const current = (
+    at: number | undefined,
+    p: string | undefined,
+    since = task.lastEditAt,
+  ) => (byPrint(task, print) ? p === print : (at ?? 0) > since);
   const parts: string[] = [];
   if (task.verifier === "pass" && verifierCurrent(task, print))
     parts.push("verifier");
@@ -126,10 +135,13 @@ export function stamp(
     if (
       !open.includes(kind) &&
       task.baseline?.[kind] === undefined &&
-      current(task.passedAt?.[kind], task.passedPrints?.[kind])
+      current(task.passedAt?.[kind], task.passedPrints?.[kind], editOf(task))
     )
       parts.push(KIND_WORD[kind]);
-  if (!parts.some((p) => Object.values(KIND_WORD).includes(p)) && checked(task, print))
+  if (
+    !parts.some((p) => Object.values(KIND_WORD).includes(p)) &&
+    checked(task, print)
+  )
     parts.push("checks");
   const waiver = task.stopAsked
     ? "skip verify"
