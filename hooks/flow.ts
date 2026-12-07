@@ -1,6 +1,7 @@
 import type { EngineInterface, On, SessionMessage } from "claude-code";
 
 import { gateLevel, reviewProblem } from "./flow-evidence";
+import { creditLoose, type LooseCheck } from "./flow-kinds";
 import {
   checkOf,
   checkSettled,
@@ -19,6 +20,7 @@ import { otherWork, placeEdit, shellAfter, shellBefore } from "./flow-place";
 import {
   awayRoot,
   log,
+  sameRepo,
   scopeOf,
   scratchFile,
   toplevel,
@@ -55,8 +57,10 @@ export type CheckStart = {
   kinds: CheckKind[];
   away?: string; // the task's other repo when the folder was judged
   repo?: string; // the part (flow-repos.ts) it counts for: a further repo of the task
+  loose?: true; // no task was open when it started
 } & Pick<Check, "commands" | "solo">;
 
+let loose: LooseCheck[] = []; // this turn's checks run with no task open (flowStop credits them)
 let promptPrint: string | undefined; // the worktree when the last prompt came in
 let endedOnQuestion = false; // the last turn ended on a question to the user
 
@@ -156,7 +160,25 @@ export async function flowCheckStart(
 ): Promise<CheckStart | { away: string } | undefined> {
   await state.lookup; // an edit's repo, still being found, decides where this check counts
   await load($);
-  if (!state.task) return undefined;
+  if (!state.task) {
+    // Only a check git places in the session's own repo (not a worktree under it) can stand for
+    // the change git sees there.
+    if (
+      where &&
+      !(where.dir && (await sameRepo($, where.dir).catch(() => false)))
+    )
+      return undefined;
+    // The print first: the clock then orders it after the code it was taken on (creditLoose).
+    const startPrint = await worktreePrint($);
+    return {
+      startedAt: await $.clock.now(),
+      startPrint,
+      kinds: ran.kinds,
+      commands: ran.commands,
+      solo: ran.solo,
+      loose: true,
+    };
+  }
   const away = state.task.away;
   let repo = where ? scopeOf(state.task, where.dir) : undefined;
   // A folder under a known root may be a repo of its own (another worktree): it is none of them.
@@ -201,7 +223,12 @@ export async function flowCheckEnd(
 ): Promise<string | undefined> {
   await state.lookup;
   await load($);
-  if (!state.task) return undefined;
+  if (!state.task) {
+    // One git could not fingerprint cannot be placed on any code: it stands for nothing.
+    if (start.loose && start.startPrint !== undefined)
+      loose.push({ ...start, passed, output });
+    return undefined;
+  }
   // An edit moved the task to another repo while the check started: the folder judged then no
   // longer says where its code is.
   if (state.task.away !== start.away) return undefined;
@@ -251,6 +278,7 @@ export async function flowPrompt(
   kind: Kind,
 ): Promise<string | undefined> {
   readTurn();
+  loose = []; // a check of an earlier turn ran on code that turn's end already judged
   await load($);
   // A pending readiness block waits for one short prompt, the go-ahead ("ja, bouwen"), and no
   // longer: a request of its own (a command too) starts a task the block was not written for.
@@ -349,7 +377,9 @@ export async function flowEdit(
   const step = policy.onEdit(state.task, path, now, now, promptPrint, gpt);
   if (!step) return undefined;
   const before = state.task;
-  state.task = step.task; // recorded at once: a commit meanwhile sees this edit
+  // A task this edit opens takes the turn's checks that ran before it, before any of its own.
+  state.task = step.started ? creditLoose(step.task, loose) : step.task; // recorded at once: a commit meanwhile sees this edit
+  if (step.started) loose = [];
   // Code in another repo (a worktree): the session root's print would credit or hold this task
   // for what happens there, so it goes by tool calls, its checks run there, and its commands
   // are read again from both repos. Checks and the commit gate wait for it (`state.lookup`).
@@ -455,7 +485,9 @@ export async function flowStop(
     raw !== promptPrint
   ) {
     const now = await $.clock.now();
-    state.task = policy.newTask(now, "light", promptPrint);
+    // This turn's checks before git saw the change count for it, in the order they ran.
+    state.task = creditLoose(policy.newTask(now, "light", promptPrint), loose);
+    loose = [];
     await log($, {
       task: state.task.id,
       event: "start",
@@ -466,10 +498,11 @@ export async function flowStop(
   }
   await noteBlock($);
   state.task = await present($, state.task); // a deleted file is no longer named
-  const before = state.task;
   const p = state.task?.away ? undefined : raw; // what the open task is judged by
+  const before = state.task;
   const v = policy.stopVerdict(state.task, lastMessage, p);
   endedOnQuestion = (lastMessage ?? "").trim().endsWith("?");
+  loose = [];
   promptPrint = raw; // the next turn's changes count from here
   state.task = v.task;
   await save($);
@@ -589,6 +622,7 @@ export async function resetFlow($: EngineInterface) {
     await log($, endEntry(state.task, "reset", await $.clock.now()));
   state.task = undefined;
   pendingBlock = undefined;
+  loose = [];
   promptPrint = undefined;
   endedOnQuestion = false;
   await save($);

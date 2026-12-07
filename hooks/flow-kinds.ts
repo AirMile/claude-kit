@@ -166,3 +166,25 @@ export function reopen(
     closedPrints,
   };
 }
+
+// A check that ran while no task was open (code changed through the shell, which opens none
+// until the turn ends): what it showed, and the worktree it started on.
+export type LooseCheck = {
+  passed: boolean;
+  startedAt: number;
+  startPrint: string | undefined;
+  kinds: readonly CheckKind[];
+  output?: string;
+} & Pick<Check, "commands" | "solo">;
+
+// A task opened after checks that ran with no task open (at the turn's end for changes git saw,
+// or by an edit or a delegated change) takes them first, in the order they ran: each counts for
+// the worktree it started on, so one on older code stands for nothing now, and a failure on the
+// code the task started from is its baseline.
+export function creditLoose(task: Task, loose: readonly LooseCheck[]): Task {
+  for (const l of [...loose].sort((a, b) => a.startedAt - b.startedAt)) {
+    task = onCheck(task, l.passed, l.startedAt, l.startPrint, l.kinds, l.output, l);
+    task = { ...task, checkCalls: (task.checkCalls ?? 0) + 1 };
+  }
+  return task;
+}

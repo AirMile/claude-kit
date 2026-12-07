@@ -85,6 +85,7 @@ export type Task = {
   failedAt?: Partial<Record<CheckKind, number>>; // when each kind last failed or was reopened
   required?: CheckKind[]; // the kinds AGENTS.md § Commands lists; undefined: not read yet
   requiredRoot?: string; // the root those commands came from (the session's, or `away`)
+  requiredHash?: string; // those AGENTS.md texts' hash: a change mid-task is read again
   listed?: Listed[]; // that root's commands wanted as written; absent in older tasks
   cmdPassed?: Record<string, { print?: string; at: number }>; // each one's last counted run
   cmdBaseline?: Record<string, string>; // failure hash of one red before the first edit

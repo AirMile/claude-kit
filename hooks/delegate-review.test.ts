@@ -146,3 +146,23 @@ test("V2 is held on review after a passing check, then GPT's pass closes verifie
     "verified",
   );
 });
+
+for (const refused of ["error", "answer"] as const)
+  test(`a review GPT refuses names the Claude review that counts (${refused})`, async ($, on) => {
+    on("session.id", async () => ({ value: "s1" }));
+    on("ui.log", async () => ({ value: undefined }));
+    world(on, {
+      store: { flowTasks: { s1: task() } },
+      events: [
+        refused === "error"
+          ? JSON.stringify({ type: "turn.failed", error: { message: "cyber policy" } })
+          : JSON.stringify({
+              type: "item.completed",
+              item: { type: "agent_message", text: "I can't help with that." },
+            }),
+      ],
+    });
+    const out = await delegate($, { role: "review", brief: "Review" });
+    expect(out).toContain("A Claude review counts below V3");
+    expect(out).toContain("start the answer with a line `verdict: pass`");
+  });

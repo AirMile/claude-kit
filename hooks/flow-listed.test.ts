@@ -327,3 +327,48 @@ test("a light task still closes on any covering check", async ($, on) => {
   w.later(1000);
   expect((await stop($)).block).toBe(undefined);
 });
+
+test("a command added to AGENTS.md during the task counts from then on", async ($, on) => {
+  const w = world(on);
+  let text = md("- No code yet: the scaffold item fills this section.");
+  on("fs.read", async (_$, e) => {
+    if (e.path !== "/p/app/AGENTS.md") throw new Error("missing");
+    return { value: text };
+  });
+  await medium($); // the task reads AGENTS.md: no commands yet
+  text = md("- Test: `scripts/test.sh`");
+  await write($, "/p/app/AGENTS.md");
+  await write($, "/p/app/src/e.ts");
+  w.later(1000);
+  await bash($, "scripts/test.sh");
+  w.later(1000);
+  expect((await stop($)).block).toBe(undefined);
+});
+
+test("a project command run before the shell change opened a task counts for it", async ($, on) => {
+  const git = { index: "a1", work: "a1" };
+  const w = world(on, {}, git);
+  agents(on, md("- Test: `scripts/test.sh`"));
+  expect((await stop($)).block).toBe(undefined);
+  git.work = "b2"; // no Edit or Write: no task until the turn ends
+  await bash($, "python3 apply_fix.py");
+  w.later(1000);
+  await bash($, "scripts/test.sh");
+  w.later(1000);
+  expect((await stop($)).block).toBe(undefined);
+});
+
+test("an AGENTS.md that cannot be read later keeps the commands read before", async ($, on) => {
+  const w = world(on);
+  let readable = true;
+  on("fs.read", async (_$, e) => {
+    if (e.path !== "/p/app/AGENTS.md" || !readable) throw new Error("missing");
+    return { value: COMMANDS };
+  });
+  await medium($);
+  w.later(1000);
+  readable = false;
+  await bash($, "npx eslint .");
+  w.later(1000);
+  expect((await stop($)).block).toContain("`npm test`");
+});

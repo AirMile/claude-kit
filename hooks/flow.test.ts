@@ -657,3 +657,60 @@ test("a block buffered during the outage never overwrites a newer one written th
   await stop($);
   expect(tasks.s1.readiness).toBe(B);
 });
+
+test("a check run before git saw the shell change, on that code, counts for the task it opens", async ($, on) => {
+  const git = { index: "a1", work: "a1" };
+  const w = world(on, {}, git);
+  expect((await stop($)).block).toBe(undefined); // a clean turn sets the baseline
+  git.work = "b2"; // python apply_fix.py: no Edit or Write call, so no task yet
+  await bash($, "python3 apply_fix.py");
+  w.later(1000);
+  await bash($, "npm test");
+  w.later(1000);
+  expect((await stop($)).block).toBe(undefined);
+  await bash($, "npm test"); // on b2: older code once the next change lands
+  w.later(1000);
+  git.work = "c3";
+  await bash($, "python3 apply_fix.py");
+  w.later(1000);
+  expect((await stop($)).block).toContain("changed after the last passing check");
+});
+
+test("a check run in another checkout with no task open stands for nothing here", async ($, on) => {
+  const git = { index: "a1", work: "a1" };
+  const w = world(on, {}, git);
+  expect((await stop($)).block).toBe(undefined);
+  git.work = "b2";
+  await bash($, "python3 apply_fix.py");
+  w.later(1000);
+  await bash($, "cd /other/checkout && npm test");
+  w.later(1000);
+  expect((await stop($)).block).toContain(
+    "Code changed and no command this task was recognised as a check",
+  );
+});
+
+test("a check run in a worktree under the session folder stands for nothing in its root", async ($, on) => {
+  const git = { index: "a1", work: "a1" };
+  const w = world(on, {}, git);
+  expect((await stop($)).block).toBe(undefined);
+  git.work = "b2";
+  await bash($, "python3 apply_fix.py");
+  w.later(1000);
+  await bash($, "cd /p/app/.claude/worktrees/other && npm test");
+  w.later(1000);
+  expect((await stop($)).block).toContain(
+    "Code changed and no command this task was recognised as a check",
+  );
+});
+
+test("checks run before an edit opened the task come before its own", async ($, on) => {
+  const w = world(on);
+  await bash($, "npm test"); // no task open yet
+  w.later(1000);
+  await write($, "/p/app/src/a.ts");
+  w.later(1000);
+  await bash($, "npm test fail");
+  w.later(1000);
+  expect((await stop($)).block).toBeDefined(); // the later failure stands
+});

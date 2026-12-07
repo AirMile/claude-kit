@@ -21,6 +21,7 @@ import {
   flowReviewStart,
 } from "./flow";
 import { gptOn } from "./codex-run";
+import { parseReview } from "./flow-evidence";
 import { geminiCommandRun } from "./gemini-command";
 import { gptCommandRun } from "./gpt-command";
 import {
@@ -157,6 +158,12 @@ function readInput(e: unknown): Input | string {
   };
 }
 
+// A review GPT could not give (failed, refused): the Claude review flow counts, and how.
+const CLAUDE_REVIEW =
+  " A Claude review counts below V3, or when GPT or Gemini wrote the code: the Agent tool, " +
+  `read-only, with this line word for word in its prompt: "${FOOTER.review}" At V3 on ` +
+  'Claude\'s code: provider gemini, or the user says "skip verify".';
+
 function claudeAnswer(
   r: Extract<Route, { provider: "claude" }>,
   why: string,
@@ -238,7 +245,7 @@ async function delegate(
       await flowReviewEnd($, start, "gpt", run.answer, run.error);
     const head = `GPT ${info.name} (${input.role}, ${info.sandbox}, effort ${info.effort})`;
     if (run.error && !run.answer)
-      return `${head} failed: ${run.error}\nSay why to the user, then do it here or on Claude.`;
+      return `${head} failed: ${run.error}\nSay why to the user, then do it here or on Claude.${input.role === "review" ? CLAUDE_REVIEW : ""}`;
     const answer = run.answer.trim();
     return [
       `${head}${run.error ? ` ended with: ${run.error}` : " finished"} · ${run.commands} commands` +
@@ -252,6 +259,9 @@ async function delegate(
       writes
         ? "Review its diff and run the checks yourself before calling it done."
         : "Weigh it against your own judgment before you rely on it.",
+      input.role === "review" && parseReview(answer).outcome === "no verdict"
+        ? `No verdict line, so it does not count as a review.${CLAUDE_REVIEW}`
+        : "",
       run.thread
         ? `A follow-up for this run: delegate with thread "${run.thread}".`
         : "",

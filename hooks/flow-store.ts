@@ -164,6 +164,17 @@ export async function awayRoot(
   return theirs && theirs !== mine ? theirs : undefined;
 }
 
+// Whether git places `dir` in the session root's own repo; false when it cannot tell.
+export async function sameRepo(
+  $: EngineInterface,
+  dir: string,
+): Promise<boolean> {
+  const root = await $.session.root().catch(() => undefined);
+  if (!root || !within(dir, root)) return false;
+  const mine = await toplevel($, root);
+  return !!mine && mine === (await toplevel($, dir)); // the folder itself, no parent
+}
+
 // The git root of a file's nearest existing folder, three parents at most.
 async function repoOf(
   $: EngineInterface,

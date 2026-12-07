@@ -155,7 +155,10 @@ export const pristine = (t: Task, print: string | undefined): boolean =>
     ? print === t.basePrint
     : t.lastEditAt === 0;
 
-// Reads the project's commands once per task, when a task is open and has none read yet.
+// Reads the project's commands when a task is open, and again whenever AGENTS.md changed since
+// (a `## Commands` the task itself fills in). A task read before the hash was kept stays as read.
+// Only the newest read writes, and a read that failed never wipes what was read before.
+let reads = 0;
 export async function ensureRequired($: EngineInterface) {
   await ensureOwn($);
   await ensureParts($);
@@ -163,32 +166,45 @@ export async function ensureRequired($: EngineInterface) {
 
 async function ensureOwn($: EngineInterface) {
   const task = state.task;
-  if (!task || task.required !== undefined) return;
+  if (!task) return;
+  if (task.required !== undefined && task.requiredHash === undefined) return;
+  const seq = ++reads;
   const session = await $.session.root().catch(() => undefined);
   // A task with code in another repo (flow.ts's `away`) reads that repo's commands only: code it
   // changes in the session root (an edit, or a shell command flow.ts watches) is a part of its
   // own, held to the session root's commands (flow-repos.ts).
   const own = task.away ?? session;
   const roots = own ? [own] : [];
+  const texts: (string | undefined)[] = [];
+  for (const root of roots)
+    texts.push(
+      await $.fs
+        .read(inRoot(root, "AGENTS.md"))
+        .then(String)
+        .catch(() => undefined),
+    );
+  const cur = state.task;
+  if (seq !== reads || cur?.id !== task.id || cur.away !== task.away) return;
+  if (cur.required !== undefined && (!session || texts.includes(undefined)))
+    return;
+  const hash = hashText(texts.map((t) => t ?? "").join("\0"));
+  if (cur.required !== undefined && cur.requiredHash === hash) return;
   const required = new Set<CheckKind>();
   let listed: Listed[] = [];
-  for (const root of roots) {
-    const text = String(
-      await $.fs.read(inRoot(root, "AGENTS.md")).catch(() => ""),
-    );
-    const found = parseCommands(text);
+  for (const [i, root] of roots.entries()) {
+    const found = parseCommands(texts[i] ?? "");
     for (const kind of found.kinds) required.add(kind);
     if (root !== own) continue;
     listed = found.listed;
     for (const l of listed) required.add(l.kind);
   }
-  if (state.task === task)
-    state.task = {
-      ...task,
-      required: [...required],
-      requiredRoot: own,
-      listed,
-    };
+  state.task = {
+    ...cur,
+    required: [...required],
+    requiredRoot: own,
+    listed,
+    requiredHash: hash,
+  };
 }
 
 // Reads each other repo's commands (flow-repos.ts) once, from that repo's AGENTS.md only.
@@ -224,7 +240,18 @@ export async function listedCommands(
   await load($);
   await ensureRequired($);
   const task = state.task;
-  const repo = task ? scopeOf(task, folder) : undefined;
-  const part = repo ? task?.parts?.[repo] : repo === null ? undefined : task;
-  return inFolder(part?.listed ?? [], part?.requiredRoot, folder);
+  if (task) {
+    const repo = scopeOf(task, folder);
+    const part = repo ? task.parts?.[repo] : repo === null ? undefined : task;
+    return inFolder(part?.listed ?? [], part?.requiredRoot, folder);
+  }
+  // No task open (a shell change opens none until the turn ends): the session root's commands,
+  // so a run of them still counts for the task that end opens (flow.ts's loose checks).
+  const root = await $.session.root().catch(() => undefined);
+  if (!root) return [];
+  const text = await $.fs
+    .read(inRoot(root, "AGENTS.md"))
+    .then(String)
+    .catch(() => "");
+  return inFolder(parseCommands(text).listed, root, folder);
 }
