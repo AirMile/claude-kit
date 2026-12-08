@@ -48,7 +48,7 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   words or more next to it or a `Loosened: <why>` line in that commit's own message; what it
   misses is in `agents/verifier.md`),
   the plan gate (`hooks/plan-gate.ts` on the pure `hooks/plan-gate-policy.ts`: a heavy change
-  request or a council holds its first source edit (Edit/Write, also subagents'), `run_task`
+  request or a council holds its first source edit (Edit/Write/NotebookEdit, also subagents'), `run_task`
   and a writing delegate until a blind `mcp__kit__delegate` role plan ran after the last edit
   (no other family to ask counts), waived by the user's "skip second opinion", `/plangate off |
   observe` per project (observe logs `plan-observe`)),

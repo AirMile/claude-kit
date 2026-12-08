@@ -29,7 +29,7 @@ function setup(
     notes.push(e.context);
     return { text: e.text };
   });
-  on("tool.call", { tool: ["Edit", "Write"] }, async () => ({
+  on("tool.call", { tool: ["Edit", "Write", "NotebookEdit"] }, async () => ({
     result: { type: "update" },
   }));
   const w = world(on, {
@@ -138,4 +138,63 @@ test("a heavy request that answers the chat's question, after code changed, want
   // a short reply keeps the want as it is
   await ask($, "ja");
   expect((await write($, "/p/app/src/ledger.ts")).deny).toContain("kit plan gate");
+});
+
+test("every writer waits: a subagent's Write, NotebookEdit and run_task", async ($, on) => {
+  setup(on);
+  await ask($, "Add a billing endpoint with invoices and refunds");
+  const sub = (await $.tool.call({
+    tool: "Write",
+    file_path: "/p/app/src/billing.ts",
+    content: "x",
+    agentId: "a1",
+  } as never)) as Out;
+  expect(sub.deny).toContain("kit plan gate");
+  const nb = (await $.tool.call({
+    tool: "NotebookEdit",
+    notebook_path: "/p/app/notebooks/billing.ipynb",
+    new_source: "x",
+  } as never)) as Out;
+  expect(nb.deny).toContain("kit plan gate");
+  const ran = (await $.tool.call({
+    tool: "mcp__kit__run_task",
+    family: "terra",
+    brief: "Write src/billing.ts.",
+    checks: [["npm", "test"]],
+  } as never)) as { result?: unknown };
+  expect(String(ran.result)).toContain("kit plan gate");
+});
+
+test("a plan call pinned to GPT while GPT is off does not count", async ($, on) => {
+  const { w } = setup(on, { gpt: false });
+  await ask($, "Add a billing endpoint with invoices and refunds");
+  expect(
+    await delegate($, { role: "plan", provider: "gpt", brief: "Billing endpoint." }),
+  ).toContain("Not delegated");
+  expect(task(w).plan?.done).toBeUndefined();
+  expect((await write($, "/p/app/src/billing.ts")).deny).toContain("kit plan gate");
+});
+
+test("observe mode sends no plan note: it measures what the chat does unasked", async ($, on) => {
+  const { notes } = setup(on);
+  expect(await gate($, "observe")).toContain("observe");
+  await ask($, "Add a billing endpoint with invoices and refunds");
+  expect(String(notes.at(-1))).not.toContain("kit plan gate");
+});
+
+test("a notebook edit after a plan makes the next heavy request want its own", async ($, on) => {
+  const { w } = setup(on);
+  await ask($, "Add a billing endpoint with invoices and refunds");
+  await delegate($, { role: "plan", brief: "Billing endpoint." });
+  const nb = (await $.tool.call({
+    tool: "NotebookEdit",
+    notebook_path: "/p/app/notebooks/billing.ipynb",
+    new_source: "x",
+  } as never)) as Out;
+  expect(nb.deny).toBeUndefined();
+  await ask($, "Also add a subscriptions module with its own storage");
+  expect(task(w).plan?.done).toBeUndefined();
+  expect((await write($, "/p/app/src/subscriptions.ts")).deny).toContain(
+    "kit plan gate",
+  );
 });

@@ -15,7 +15,7 @@ import {
 } from "./plan-gate-policy";
 
 // The plan gate (plan-gate-policy.ts says when): while a heavy change request still wants its
-// blind second plan, the writers wait: Edit and Write (this chat and its subagents), run_task
+// blind second plan, the writers wait: Edit, Write, NotebookEdit (this chat and its subagents), run_task
 // and a writing delegate. Modes per project as the commit gate's: on (default), observe (logs
 // `plan-observe` to flow's log once per request, holds nothing), off. Kept in $.store.
 
@@ -111,7 +111,8 @@ export async function planPrompt(
   return plan &&
     plan !== before &&
     plan.want === i.now &&
-    (await modeHere($)) !== "off"
+    // observe measures what the chat does unasked, so it gets no note either
+    (await modeHere($)) === "on"
     ? plan.done
       ? `kit plan gate: the second plan from earlier in this chat (${plan.done}) counts for this request.`
       : "kit plan gate: this request's first source edit waits for a blind second plan from another model family (mcp__kit__delegate role plan; the brief states goal, facts and constraints, never your own solution)."
@@ -171,18 +172,35 @@ export function planEdited(at: number) {
 }
 
 export function planGate(on: On) {
-  on("tool.call", { tool: ["Edit", "Write"] }, async ($, e, next) => {
-    const path = (e as { file_path?: string }).file_path ?? "";
-    // git (the scratch test) only when there is something to hold.
-    if (isSource(path.replace(/\\/g, "/"))) {
-      await load($);
-      const block =
-        planBlock(state.task) && !(await scratchFile($, path))
-          ? await planHold($)
-          : undefined;
-      if (block) return { deny: block };
-    }
-    return next(e);
-  });
+  on(
+    "tool.call",
+    { tool: ["Edit", "Write", "NotebookEdit"] },
+    async ($, e, next) => {
+      const w = e as { file_path?: string; notebook_path?: string };
+      const path = w.file_path ?? w.notebook_path ?? "";
+      // git (the scratch test) only when there is something to hold.
+      if (isSource(path.replace(/\\/g, "/"))) {
+        await load($);
+        const block =
+          planBlock(state.task) && !(await scratchFile($, path))
+            ? await planHold($)
+            : undefined;
+        if (block) return { deny: block };
+      }
+      const ran = await next(e);
+      // flow counts Edit and Write; a notebook is code too, so its edit voids an older plan
+      if (
+        w.notebook_path !== undefined &&
+        ran.deny === undefined &&
+        !ran.isError &&
+        isSource(path.replace(/\\/g, "/")) &&
+        !(await scratchFile($, path))
+      ) {
+        await load($);
+        planEdited(await $.clock.now());
+      }
+      return ran;
+    },
+  );
   on("command.run", { command: "plangate" }, planGateCommandRun);
 }
