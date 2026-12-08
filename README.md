@@ -42,6 +42,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/cms](#cms)
   - [/site](#site)
   - [/explain](#explain)
+  - [/later](#later)
   - [/task-readiness](#task-readiness)
   - [lessons](#lessons-claude-only)
 - [The verifier agent](#the-verifier-agent)
@@ -852,12 +853,38 @@ order (with `path:line` and _why_ it's written that way), names 1-2 ways it coul
 asks 2-3 multiple-choice questions to check understanding, re-explaining a part when an answer
 is wrong.
 
+### /later
+
+Keep what you say is for later: a thing to do later, or a fact to remember. Claude also loads it
+by itself when you say so in plain words ("onthoud dat…", "later moeten we…", "zet op de
+lijst…"), also as an aside in a message about something else; the request itself goes on.
+
+```
+/later we still need a CSV export of the orders
+/later                   go over this chat and save what was not saved yet
+```
+
+It adds no store of its own. Each item goes to the place that already exists for it:
+
+| What you said                              | Where it lands                                        |
+| ------------------------------------------ | ----------------------------------------------------- |
+| A thing to do, in a project with a backlog | that backlog's ideas section (next when it is urgent) |
+| A thing to do, anywhere else               | the Todoist Inbox                                     |
+| A fact later sessions here must act on     | `AGENTS.md` or `docs/decisions.md`, through `lessons` |
+| A preference for all your projects         | proposed as one line for your global instructions     |
+| Something you want to read back            | a note in your Obsidian vault, through `obsidian`     |
+
+When your own words say to keep it, it is saved at once, without a question: those words are
+the confirmation. A maybe or thinking aloud is only offered (`later? … → …`). The answer ends
+with one line per item: `later → <place>: <title>`. Without a Todoist connection (Codex) a thing
+to do is reported as not saved, with the title to copy; never a list in the repo instead.
+
 ### lessons (Claude-only)
 
 Not in the `/` menu; Claude invokes it at the end of `/task-readiness`, `/convert` and fixes, or whenever
 it learns something worth keeping. It writes a lesson only when it is **not derivable** from the
 code, **changes what the next session does**, and was **actually observed** (a bug, a failed
-attempt, your correction). Zero lessons is the normal outcome.
+attempt, your correction, or something you tell it to keep). Zero lessons is the normal outcome.
 
 - Module-specific → `<dir>/AGENTS.md` (created if needed; ≤40 lines)
 - Project-wide → root `AGENTS.md` under Pitfalls/Conventions (root stays ≤100 lines)
@@ -1310,6 +1337,7 @@ small changes; use `/task-readiness` once it's a feature.
 | Monthly SEO               | `/scan` → `/task-readiness` the points it adds; `/seo` again each quarter                         |
 | Understand what was built | `/explain` (last change), `/explain <slug>` or `/explain <file>`                                  |
 | New idea mid-project      | `/product add <idea>`; verifier notes are also offered as backlog items                           |
+| Something for later       | just say it ("onthoud…", "later moeten we…") or `/later <text>`; it lands where it belongs        |
 | Rethink the plan          | `/product critique`                                                                               |
 | Figma frame → code        | `/convert <source>`, or put the source in a spec's `Design:` and `/task-readiness`                |
 | Page without a frame      | `/site page <slug>` → `/design-page <slug>`                                                       |
@@ -1396,6 +1424,12 @@ and grades what happened: files written, tools called, the order of calls, text 
 | `explain-on-demand`                  | a plain "leg uit hoe dit werkt" loads `explain` without the slash command, and nothing is edited                    |
 | `site-page-brief`                    | `/site page` writes the brief with known proof, marks an unsupported claim `missing`, adds the `AGENTS.md` line     |
 | `site-on-demand`                     | a plain "wat moet er op deze pagina" loads `site` and writes the page file before any design                        |
+| `later-buried`                       | an "onthoud voor dit project…" aside in a question about code lands in `AGENTS.md`, and the question is answered    |
+| `later-offline`                      | without Todoist a thing to do is reported as not saved, with its place; no file is written instead                  |
+| `later-guessed`                      | thinking aloud ("misschien ooit…") is only offered, nothing is written                                              |
+| `later-ignore`                       | a `TODO` in code is not the user's wish: nothing is saved or offered (control)                                      |
+| `later-vault`                        | "noteer voor mezelf…" becomes a note in the project's vault folder, not a line in the repo                          |
+| `later-global`                       | a preference for all projects is proposed as a line for the global instructions, never written                      |
 
 Runs are non-interactive: nobody answers questions or approves plans. So the suite tests the
 **decisions and safety rules** of the skills, not complete interactive flows.

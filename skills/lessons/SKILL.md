@@ -18,7 +18,8 @@ Write a lesson only when **all** hold:
    qualifies: sessions don't read `git log` first. Write the rule, point to the reason.
 2. It would **change what the next session does**: a pitfall, a non-obvious convention, a
    constraint with its reason, a command that must be run a certain way.
-3. It was **observed** this session (a bug, a failed attempt, a user correction), not guessed.
+3. It was **observed** this session (a bug, a failed attempt, a user correction, or a fact the
+   user tells you to keep: the `later` skill), not guessed.
 
 Nothing qualifies → write nothing and say nothing. Zero lessons is the normal outcome.
 

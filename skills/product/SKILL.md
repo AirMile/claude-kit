@@ -22,6 +22,8 @@ It is the only list: no copy in the repo, no `docs/roadmap.md`.
   `AGENTS.md` yet → note the answer for `/setup`.
 - None, or unreachable (no connector, e.g. in Codex) → show the items in the chat and say they
   were not saved. Never create a file for them instead.
+- Something the user tells you to keep for later → the `later` skill adds it; their own words
+  to keep it are the confirmation.
 - Items added to Todoist, and the notes vault in the user's instructions has no view of them →
   offer `Projects/<Name>/<Name> taken.md` there with a `todoist` query block (shaped like an
   existing one); write it only on a yes.

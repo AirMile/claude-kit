@@ -81,6 +81,10 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   `references/manual-test.md`, the `Vault auto:` standing yes); `hooks/session-vault.cjs`
   (SessionStart, + test) reports a missing folder, docs link or view note (when `§ Backlog`
   names a Todoist project) in one line, silent when all is fine or no Obsidian folder is named
+- `skills/later/SKILL.md`: what the user says is for later (a thing to do, a fact to keep) goes
+  to the place that exists for it: the backlog or the Todoist Inbox, `AGENTS.md` (through
+  `lessons`), the vault (through `obsidian`). It adds no store; the user's own words to keep
+  something are the confirmation those places ask for
 - `skills/<name>/scripts/`: deterministic helpers (commit: `staging-check.js`, setup:
   `migrate-v1.js` and `detect-tools.js` (+ test: Test/Lint/Build/Security/Quality from manifests), scan: `seo-facts.js`, prospects: `site-facts.js` (+ test), design-page: `craft-check.js` (+ test; evaluated in the page, like audit's `references/page-check.js`), codex: `codex-status.js`), called via `${CLAUDE_SKILL_DIR}` and allowed in the
   skill's `allowed-tools`
@@ -198,6 +202,9 @@ key in `case.yaml`) that must come back as a `[fail]` line; `verifier-clean-*` a
 must get no `[fail]` at all (over-flagging). Graders are regexes on the relayed report plus
 `tool_used: Agent`, and a `VERIFY` match so an empty answer fails, never passes. Every bug the
 verifier let through and the user later fixed becomes a new `verifier-bug-*` case.
+
+In a desktop worktree session Bash refuses every command that holds the word `eval` (and
+compound commands): run `claude plugin eval` in the Terminal panel there and read its output.
 
 What the eval sandbox can't show (Claude Code 2.1.287), so graders must not depend on it:
 

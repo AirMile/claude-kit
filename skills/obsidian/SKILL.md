@@ -94,7 +94,8 @@ ticked only on the user's yes.
 ## Writing notes
 
 - Write a note only when the user asks for it or `Vault auto:` names its kind; the view note and
-  the docs link only on a yes. A session-start note about a missing folder, link or view note is
+  the docs link only on a yes. Something the user tells you to keep to read back (the `later`
+  skill) is asked for. A session-start note about a missing folder, link or view note is
   a reason to offer, never to write.
 - A note with that name already exists → read it, add to it; never overwrite it. The one other
   edit: its `status:` line.
