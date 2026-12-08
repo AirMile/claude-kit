@@ -19,7 +19,7 @@ Design: <Figma URL, frame PNG, or the UI reference (screenshot path, sibling rou
 
 ## Acceptance criteria
 
-- [ ] <observable behaviour> — check: `<command or browser step>`
+- [ ] <observable behaviour> — check: `<command or browser step>` or manual: <why no check can>
 
 ## Out of scope
 
@@ -38,7 +38,8 @@ result), outcome>
 
 Rules:
 
-- Criteria are observable (a user or a test can see them), each with one exact check.
+- Criteria are observable (a user or a test can see them), each with one exact check, or
+  `manual: <why>` for the judgment no check can make.
 - **Handoff** is replaced, never appended.
 - Optional when useful: `## Approach` (files, ASCII wireframe for UI) and `## Fixes`
   (`date · symptom · cause · fix`).

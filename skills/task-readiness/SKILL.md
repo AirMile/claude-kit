@@ -7,8 +7,7 @@ argument-hint: "[task or slug]"
 # Task readiness
 
 Make the goal and the infrastructure right, then let the model work: after the readiness block
-the route is the model's call. Look in the repo first; ask only what it cannot tell you. kit's
-flow (the mod) holds the turn's end until the checks of the latest code pass.
+the route is the model's call. Look in the repo first; ask only what it cannot tell you.
 
 ## 1. Goal
 
@@ -41,11 +40,13 @@ One exact check per criterion, from `AGENTS.md § Commands` first (`Test`, `Lint
 - A new check must be seen failing on the wrong state (a bug: reproduce it first; a repro that
   passes before the fix proves nothing). A criterion with no check → build it first, in the
   project's test suite, else `scripts/check-<name>.*`; one that keeps guarding gets its command
-  in `AGENTS.md § Commands` (optional or slow: after a label, `e2e: …`).
+  in `AGENTS.md § Commands` (optional or slow: after a label, `e2e: …`); too big → propose a backlog item.
 - A green check proves only what it measures: green lint says nothing about failing tests. No
   pipes that hide an exit code (`npm test | tail`).
 - No commands in `AGENTS.md` → say so and suggest `/setup` (it runs `detect-tools.js`).
-- Only a human can judge it (taste, feel, a real device) → report it as pending until they have.
+- Manual last: a criterion only a human can judge (taste, feel, a real device) → split off what
+  a check can measure (a test; a probe the user runs, its output read back as the check); pending
+  human only for the rest, with its reason on the criterion line.
 - Work outside the repo (a vault note, an external tool) → check it on that target; a review
   brief names those paths and excludes the repo's changes; a few lines of config need none.
 
@@ -58,20 +59,19 @@ One exact check per criterion, from `AGENTS.md § Commands` first (`Test`, `Lint
 
 ## Output
 
-Reply with this block. Goal confirmed (by request or user) and Open "none" → go on at once, else wait.
+Reply with this block (all four already clear from the request and the repo → one line instead).
+Goal confirmed (by request or user) and Open "none" → go on at once, else wait.
 
 ```
 Goal:        <end result + how we know it is good · UI: the reference + what must stay>
 Size:        <files, lines, what was measured>
 Assumptions: <each: tested | untested>
 Tools:       <ready | missing: X → proposed fix>
-Verify:      <criterion → exact command (seen failing: yes | no) · pending human: …>
+Verify:      <criterion → exact command (seen failing: yes | no) · pending human: … + why>
 Baseline:    <failures that already exist, or "clean">
 Approvals:   <where you will stop>
 Open:        <questions left, or "none">
 ```
-
-All four already clear from the request and the repo → one line instead, and start.
 
 ## Then work
 
