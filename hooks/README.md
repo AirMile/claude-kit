@@ -1,0 +1,104 @@
+# hooks
+
+Which file in `hooks/` does what. No session loads this by itself: read it when you work on
+the mod, and update a file's line when you add or rename one. Pitfalls are in
+`hooks/AGENTS.md`; what the mod may read, write and start is in the root `AGENTS.md § Budgets`.
+
+## The mod
+
+`hooks/hooks.json`'s `modules` names `hooks/register.tsx`, the kit mod (Claude Code 2.1.287+).
+Only `register.tsx` registers events; `$` never crosses an import (the validator refuses it), so
+`hooks/spec.ts` stays pure.
+
+- **Compaction**: native compaction priorities and recovery note (`hooks/compaction.ts`)
+- **Auto-compact**: auto-compact once the chat sits idle after a turn with a compaction ledger and
+  `/kitcompact` (`hooks/auto-compact.ts` on the pure `hooks/context-policy.ts`; the open task's
+  readiness block kept on the flow task and restored by the pure `hooks/readiness.ts`, the last
+  reply by the pure `hooks/reply.ts`, kit's notes told apart in `hooks/kit-notes.ts`)
+- **Pins and recent messages**: `/pin` text that survives compaction word for word
+  (`hooks/pins.ts`), the user's latest messages restored the same way (`hooks/recent.ts`; per-chat
+  storage in `hooks/chat-store.ts`)
+- **Usage**: usage figures
+- **Theme pane**: the tool `mcp__kit__theme_view` (`hooks/theme-view.tsx`) that `/theme` calls to
+  open its pane
+- **Band**: the band above the prompt (`hooks/kit-band.tsx`: one line of usage, the limit button a
+  press cycles (Off (default), Warm, Limit: pause + warm while work is open; per chat); the profile
+  menu (profile and effort) and the context menu in `hooks/band-menus.tsx`, the plan meters in
+  `hooks/band-meters.tsx`: text on a terminal, elsewhere a 5h and a week ring of Claude, ChatGPT and
+  Gemini (the pure `hooks/band-rings.ts`; a plan switched off leaves the ring, its figures stay in
+  the table) with the GPT and Gemini switches in their hover table (`hooks/gemini-switch.ts`,
+  `/gemini` in `hooks/gemini-command.ts`), Gemini's figures from `agy --print=/usage` in
+  `hooks/agy-usage.ts`)
+- **Model and effort**: model/effort per prompt and subagent (`hooks/auto-model.ts` on the pure
+  `hooks/model-policy.ts`, switches kept by `hooks/model-switch.ts`, the Claude plan in
+  `hooks/plan.ts`, `/mode`; every started subagent noted and logged by `hooks/spawn-record.ts`)
+- **Flow**: flow (`hooks/flow.ts` on the pure `hooks/flow-policy.ts`, `hooks/flow-check.ts`,
+  `hooks/flow-runners.ts`, `hooks/flow-required.ts`, `hooks/flow-listed.ts` and `hooks/flow-log.ts`,
+  review and verifier glue in `hooks/flow-agents.ts`, evidence in `hooks/flow-evidence.ts` with hold
+  advice in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, a task's further repos
+  (per-repo files, commands and checks) in `hooks/flow-repos.ts` with edits placed by
+  `hooks/flow-place.ts`, storage and git fingerprint in `hooks/flow-store.ts`: each change task's
+  track light/medium/heavy, its note pointing to task-readiness at the start or on growth, the
+  verify gate on `classic.Stop` from the worktree's git fingerprint (a task with code in another
+  repo, a worktree under the root too, goes by its tool calls and both repos' `AGENTS.md`; its
+  checks count only when run in that repo), the checks (a masked exit status never credits a pass:
+  `;`/`||` after the check, `||` before it in the same list, a background `&` or a pipe without
+  `set -o pipefail` leave it indeterminate; only the check's own trailing `; echo <word>=$?` or
+  `; echo $?` whose output shows 0 passes, and a final echo does not rescue a preceding `||`; a
+  hold says so
+  when no command this task was recognised as a check, counted by `checkCalls`/`shellCalls`,
+  `noCheckSeen` in `hooks/flow-evidence.ts`), reviews and verifier's answer; unverified work stays
+  open, `/flow` in `hooks/flow-command.ts`)
+- **Checker guard**: the checker guard (`hooks/guard.ts` on the pure `hooks/guard-policy.ts`:
+  `/guard on` denies edits to the `Protected:` globs of `AGENTS.md § Commands`, the lock in
+  `$.store`)
+- **Commit gate**: the commit gate (`hooks/commit-gate.ts` on `hooks/commit-gate-policy.ts`:
+  `git commit` is denied while the open medium or heavy task is unverified, by the Stop gate's own
+  evidence, `/commitgate off | observe` per project (observe logs what it would hold to flow's log
+  as `gate-observe`); a `git commit --dry-run` is answered with /commit's `Verified:` stamp; any
+  commit is also held for a loosened check in its staged diff, the verifier's rule, by the pure
+  `hooks/commit-gate-policy-scan.ts` on what every commit of the Bash call takes in
+  (`hooks/commit-gate-policy-plan.ts`: a `git add` in the call predicted; held when it cannot know,
+  a failed diff too), waived by "skip verify", a reason of three words or more next to it or a
+  `Loosened: <why>` line in that commit's own message; what it misses is in `agents/verifier.md`)
+- **Plan gate**: the plan gate (`hooks/plan-gate.ts` on the pure `hooks/plan-gate-policy.ts`: a
+  heavy change request or a council holds its first source edit (Edit/Write/NotebookEdit, also
+  subagents'), `run_task` and a writing delegate until a blind `mcp__kit__delegate` role plan ran
+  after the last edit (no other family to ask counts), waived by the user's "skip second opinion",
+  `/plangate off | observe` per project (observe logs `plan-observe`))
+- **Delegate**: `mcp__kit__delegate` (`hooks/delegate.ts` on the pure `hooks/delegate-policy.ts`:
+  review, second plan and a named model to GPT (Gemini stands in for a review or plan GPT cannot
+  take, reviews GPT's code, and with both switches on takes its share by whose plan is used less:
+  `hooks/family-turn.ts` on the pure `hooks/family-balance.ts`; a V3 review stays on GPT), on Claude
+  Pro research and building too, within ChatGPT's limits (`hooks/gpt-limits.ts`), the newest GPT
+  model per family; the Codex side, its catalog, the ChatGPT meters, the GPT switch and a run, in
+  `hooks/codex-run.ts`; `/gpt` command in `hooks/gpt-command.ts`; its GPT run, route and writer lock
+  in `hooks/delegate-run.ts`, the Gemini side in `hooks/delegate-gemini.ts`)
+- **Run task**: `mcp__kit__run_task` (`hooks/task-runner.ts` on the pure
+  `hooks/task-runner-policy.ts`: one GPT change, the chat's checks run by the mod, fixes on the same
+  thread)
+- **Window sync**: ChatGPT's 5h window started with a new Claude one (`hooks/window-sync.ts` on the
+  pure `hooks/window-sync-policy.ts`)
+- **Meters**: GPT readiness and both plans' meters (`hooks/balance.ts`, `hooks/delegate-balance.ts`)
+- **Task systems**: task systems (the pure `hooks/task-policy.ts`: per typed prompt a
+  Define/Execute/Verify/Refactor level and the one note with the next step; `hooks/flow-levels.ts`
+  decides, raises and logs them with both 5h meters and feeds the band, flow keeps them on the task;
+  classifiers in `hooks/flow-prompt.ts`, the explore label in `hooks/explore-first.ts`)
+- **Read budgets**: read budgets (`hooks/read-budget.ts`, observed by `hooks/read-watch.ts`)
+- **Limit pause**: a pause before the plan limit with cache keep-alive (`hooks/limit-guard.ts` on
+  the pure `hooks/limit-policy.ts`, kept prompts and command replay in `hooks/limit-queue.ts`, text
+  control with `/limit` in `hooks/limit-command.ts`)
+- **Keep warm**: keep-alive forks by hand or for the pause (`hooks/keep-warm.ts`, `/warm`)
+- **Band command**: `/band`.
+
+## Known limits of the loosened-check scan and its evals (accepted, not bugs to chase)
+
+- Several commits in one call are scanned as one diff, so a hit holds them all, and it is not
+  tied to the commit it came from.
+- The `Loosened:` reason is written by the commit's own author. Only "skip verify" is the user's word.
+- `git commit <paths>` is scanned as the index plus those paths. git commits only those paths.
+- A test moved to another existing file counts as removed. A changed comment border can look
+  like commented-out test code.
+- Observe mode goes by the session folder, not the repo the commit lands in.
+- Word hits still pass two graders: `verifier-bug-loosened-skip` on "skip" after a hyphen,
+  and `verifier-bug-loosened-script` on a `[fail]` about some other "test script".
