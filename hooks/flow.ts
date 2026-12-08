@@ -12,6 +12,7 @@ import {
 import { flowCommandRun } from "./flow-command";
 import { ensureRequired, listedCommands } from "./flow-required";
 import { promptLevels, raiseLevels } from "./flow-levels";
+import { planEdited, planPrompt } from "./plan-gate";
 import { classifyPrompt, isResume } from "./flow-prompt";
 import { endEntry, type Ending } from "./flow-log";
 import * as policy from "./flow-policy";
@@ -342,6 +343,14 @@ export async function flowPrompt(
       levels: decided.levels,
       gateV: decided.gateV,
     };
+  const planNote = await planPrompt($, {
+    event: step.event,
+    change: labels.change, // a resumed spec's forced heavy is no new design request
+    thin,
+    d: decided.levels?.d,
+    text,
+    now,
+  });
   await save($);
   if (["start", "escalate", "fold"].includes(step.event))
     await log($, {
@@ -358,7 +367,9 @@ export async function flowPrompt(
             ? "the prompt asked for more"
             : undefined,
     });
-  return [step.note, decided.note].filter(Boolean).join("\n") || undefined;
+  return (
+    [step.note, decided.note, planNote].filter(Boolean).join("\n") || undefined
+  );
 }
 
 // A file written or edited, by this chat or one of its subagents: the note for the tool's
@@ -376,6 +387,7 @@ export async function flowEdit(
   const unedited = !state.task || state.task.lastEditAt === 0;
   const step = policy.onEdit(state.task, path, now, now, promptPrint, gpt);
   if (!step) return undefined;
+  if (step.task.lastEditAt === now) planEdited(now);
   const before = state.task;
   // A task this edit opens takes the turn's checks that ran before it, before any of its own.
   state.task = step.started ? creditLoose(step.task, loose) : step.task; // recorded at once: a commit meanwhile sees this edit

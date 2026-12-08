@@ -131,6 +131,9 @@ function joined(stored?: Task, meanwhile?: Task): Task | undefined {
       : {}),
     lastEditAt: Math.max(stored.lastEditAt, meanwhile.lastEditAt),
     readiness: meanwhile.readiness ?? stored.readiness,
+    ...((meanwhile.plan ?? stored.plan)
+      ? { plan: meanwhile.plan ?? stored.plan }
+      : {}),
     // Who wrote and how big it got may only grow: a review must still see every writer.
     track: grown,
     gateV: (Math.max(gateV ?? 0, raised) || undefined) as Task["gateV"],

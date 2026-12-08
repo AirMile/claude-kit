@@ -22,6 +22,7 @@ import {
 } from "./flow";
 import { gptOn } from "./codex-run";
 import { parseReview } from "./flow-evidence";
+import { planHold, planRan } from "./plan-gate";
 import { geminiCommandRun } from "./gemini-command";
 import { gptCommandRun } from "./gpt-command";
 import {
@@ -304,7 +305,23 @@ export function delegation(on: On) {
   on("tool.call", { tool: TOOL }, async ($, e) => {
     const input = readInput(e);
     if (typeof input === "string") return { result: input };
-    return { result: await delegate($, input, e.tool_use_id) };
+    if (WRITES.includes(input.role)) {
+      const held = await planHold($);
+      if (held) return { result: `Not started: ${held}` };
+    }
+    if (input.role !== "plan")
+      return { result: await delegate($, input, e.tool_use_id) };
+    const at = await $.clock.now();
+    const result = await delegate($, input, e.tool_use_id);
+    // a provider, model or thread the call named: another family may still take it, so its
+    // "not delegated" does not count as nobody
+    const pinned =
+      !!input.asked ||
+      !!input.family ||
+      !!input.thread ||
+      input.provider === "gemini";
+    await planRan($, at, result, pinned);
+    return { result };
   });
 
   on("command.run", { command: "gpt" }, gptCommandRun);

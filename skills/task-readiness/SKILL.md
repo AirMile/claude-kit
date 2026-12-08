@@ -82,8 +82,8 @@ reason. Check as you go, not only at the end. Library API you are unsure of → 
 
 - **Use GPT as the mod's notes say** (they follow the Claude plan: Pro shares research and
   builds with GPT, Max does them here). On both, ask `mcp__kit__delegate` role `review` or
-  `plan` for a heavy task's review, a real design fork or after failed fixes (GPT when it has
-  room); GPT for anything else only when a note or the user asks. Read its diff yourself.
+  `plan` for a heavy task's review, a heavy request's plan (its first edit waits for one), a
+  design fork or after failed fixes; GPT otherwise only on a note or the user's ask. Read its diff.
 - **Bugs:** reproduce first, state the cause as a hypothesis with what you expect to see, get it
   cheaply (targeted log tagged `[DBG:<slug>]`, one screenshot), fix the proven cause. A failed
   fix needs new evidence before the next; never the same fix reworded. A regression with a known

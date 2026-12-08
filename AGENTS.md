@@ -47,6 +47,11 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   held when it cannot know, a failed diff too), waived by "skip verify", a reason of three
   words or more next to it or a `Loosened: <why>` line in that commit's own message; what it
   misses is in `agents/verifier.md`),
+  the plan gate (`hooks/plan-gate.ts` on the pure `hooks/plan-gate-policy.ts`: a heavy change
+  request or a council holds its first source edit (Edit/Write, also subagents'), `run_task`
+  and a writing delegate until a blind `mcp__kit__delegate` role plan ran after the last edit
+  (no other family to ask counts), waived by the user's "skip second opinion", `/plangate off |
+  observe` per project (observe logs `plan-observe`)),
   `mcp__kit__delegate` (`hooks/delegate.ts` on the pure `hooks/delegate-policy.ts`: review,
   second plan and a named model to GPT (Gemini stands in for a review or plan GPT cannot
   take, reviews GPT's code, and with both switches on takes its share by whose plan is used

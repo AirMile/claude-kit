@@ -133,7 +133,7 @@ export const sameLevels = (a: Levels | undefined, b: Levels): boolean =>
 const DEFINE: Record<Level, string> = {
   0: "Answer directly.",
   1: "State goal, bounds and a testable outcome first.",
-  2: "Read the code first (mcp__kit__delegate role research runs a Claude subagent when it is wide) and weigh alternatives; for a real design fork add a blind second plan from another model family (role plan). Decide here.",
+  2: "Read the code first (mcp__kit__delegate role research runs a Claude subagent when it is wide) and weigh alternatives; for a real design fork add a blind second plan from another model family (role plan; a heavy request's first source edit waits for it). Decide here.",
   3: "Get blind mcp__kit__delegate proposals (role plan, family sol and family astra), neither seeing the other; critique both, then decide. Blind plans for this same change already ran in this chat → reuse them and say so.",
 };
 const EXECUTE: Record<Level, string> = {

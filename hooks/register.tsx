@@ -8,6 +8,7 @@ import { delegateTool, delegation, gptCommand } from "./delegate";
 import { runTaskTool, taskRunner } from "./task-runner";
 import { noteClaudeLimits } from "./delegate-balance";
 import { commitGate, commitGateCommand } from "./commit-gate";
+import { planGate, planGateCommand } from "./plan-gate";
 import { guard, guardCommand } from "./guard";
 import {
   flow,
@@ -112,6 +113,7 @@ export const register: Register = (on) => {
   taskRunner(on);
   guard(on);
   commitGate(on);
+  planGate(on);
   flow(on);
   autoModel(on);
   kitBand(on);
@@ -139,6 +141,7 @@ export const register: Register = (on) => {
     await $.command.register(flowCommand);
     await $.command.register(guardCommand);
     await $.command.register(commitGateCommand);
+    await $.command.register(planGateCommand);
     await $.command.register(autoCompactCommand);
     // A generic name: another plugin holding /pin must not stop the rest of session start.
     await $.command.register(pinCommand).catch((err) => {

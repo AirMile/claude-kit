@@ -1,6 +1,7 @@
 import type { CheckKind } from "./flow-check";
 import type { Listed } from "./flow-listed";
 import type { Kind } from "./model-policy";
+import type { PlanWant } from "./plan-gate-policy";
 import type { Level, Levels } from "./task-policy";
 import {
   changed,
@@ -108,6 +109,7 @@ export type Task = {
   requestFiles?: number; // files already in the task when this request folded in
   readiness?: string; // the newest readiness block of its turns, word for word (readiness.ts)
   passLogged?: boolean; // its first passing check is in the log, with the context then
+  plan?: PlanWant; // the blind second plan its latest design request wants (plan-gate-policy.ts)
 };
 
 export const newTask = (

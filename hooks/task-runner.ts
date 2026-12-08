@@ -13,6 +13,7 @@ import {
   flowLevels,
 } from "./flow";
 import { checkOfArgv } from "./flow-check";
+import { planHold } from "./plan-gate";
 import { listedCommands } from "./flow-required";
 import {
   CHECK_MS,
@@ -223,6 +224,8 @@ export function taskRunner(on: On) {
   on("tool.call", { tool: TOOL }, async ($, e) => {
     const input = readRunInput(e);
     if (typeof input === "string") return notRun(input);
+    const held = await planHold($);
+    if (held) return notRun(held);
     return runTask($, input, e.tool_use_id);
   });
 }
