@@ -38,11 +38,11 @@ One exact check per criterion, from `AGENTS.md § Commands` first (`Test`, `Lint
 - Run the existing checks once before the first edit. What already fails is **pre-existing**:
   list it, never fix it in this task. `Security`/`Quality` output now = baseline; only new ones count.
 - A new check must be seen failing on the wrong state (a bug: reproduce it first; a repro that
-  passes before the fix proves nothing). A criterion with no check → build it first, in the
-  project's test suite, else `scripts/check-<name>.*`; one that keeps guarding gets its command
-  in `AGENTS.md § Commands` (optional or slow: after a label, `e2e: …`); too big → propose a backlog item.
-- A green check proves only what it measures: green lint says nothing about failing tests. No
-  pipes that hide an exit code (`npm test | tail`).
+  passes before the fix proves nothing). A criterion with no check → list the tests and
+  `scripts/check-*` first and extend one that fits, else build it (test suite first, else
+  `scripts/check-<name>.*`). One that keeps guarding gets its command in `AGENTS.md § Commands`
+  (optional or slow: after a label, `e2e: …`); one that doesn't is deleted at Finish; too big → propose a backlog item.
+- A green check proves only what it measures (green lint says nothing about tests); no pipes that hide an exit code.
 - No commands in `AGENTS.md` → say so and suggest `/setup` (it runs `detect-tools.js`).
 - Manual last: a criterion only a human can judge (taste, feel, a real device) → split off what
   a check can measure (a test; a probe the user runs, its output read back as the check); pending
