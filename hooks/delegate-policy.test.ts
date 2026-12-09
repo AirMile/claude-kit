@@ -153,7 +153,7 @@ test("a full window leaves the review open and plans here", async () => {
   });
   expect(route(at({ role: "review", gpt, risky: true }))).toEqual({
     provider: "none",
-    reason: `${full}; a V3 task needs another family: it stays open until it has a review or the user waives it`,
+    reason: `${full}; a V3 task needs another family: it stays open until it has a review, the user lets a Claude reviewer stand in (kit asks) or waives it`,
     gptOut: full,
   });
   expect(route(at({ role: "plan", gpt }))).toEqual({

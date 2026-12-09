@@ -1,12 +1,12 @@
-// When the main chat compacts itself, pure: once the chat has sat idle after a turn that ended
-// (not held, no background work), with the context at or above half the window capped at an
-// absolute limit, and not within a few turns of the last compaction. A turn that closed every
-// task waits a quarter of an hour: a follow-up still finds the full context, and a later prompt
-// (likely a new subject) runs on a small one. One that left work waiting on the user (an open
-// flow task, a question) keeps its details as long as the prompt cache lives, and compacts just
-// before that hour is over; once it is over (a laptop that slept) the summary would pay the
-// full context for nobody, so it does not run. auto-compact.ts wires it; the ledger of
-// compactions lets the threshold be tuned from data.
+// When the main chat compacts itself, pure: only while the chat's Warm switch reads Compact
+// (limit-policy.ts), once the chat has sat idle after a turn that ended (not held, no background
+// work), with the context at or above half the window capped at an absolute limit, and not
+// within a few turns of the last compaction. It waits as long as keep warm does before its
+// first ping: the details stay as long as the prompt cache lives, the compact reads that cache
+// just before its hour is over, and keep warm then renews a small context instead of a large
+// one. Once the hour is over (a laptop that slept) the summary would pay the full context for
+// nobody, so it does not run. auto-compact.ts wires it; the ledger of compactions lets the
+// threshold be tuned from data.
 
 import { CACHE_LIFE_MS, PING_EVERY_MS } from "./limit-policy";
 
@@ -16,10 +16,8 @@ export const COOLDOWN_TURNS = 3;
 export const LEDGER_CAP = 50;
 
 export type Boundary = "done" | "waiting";
-export const IDLE_MS: Record<Boundary, number> = {
-  done: 15 * 60_000,
-  waiting: PING_EVERY_MS, // inside the cache's hour, where keep-warm would ping
-};
+// Inside the cache's hour, where keep-warm would ping; the same for both kinds of boundary.
+export const IDLE_MS = PING_EVERY_MS;
 
 // The prompt cache written at `since` has expired: compacting now would read it all uncached.
 export const isCold = (since: number, now: number): boolean =>

@@ -15,11 +15,15 @@ function world(
     fail?: string;
     late?: boolean;
     slow?: boolean; // core takes 100 ms to summarize
+    held?: boolean; // every timer fires together, on s.fire()
+    warm?: "off" | "warm"; // the chat's Warm switch; Compact when left out
   } = {},
 ) {
   const s = {
     now: Date.parse("2026-11-25T12:00:00Z"),
-    store: {} as Record<string, unknown>,
+    store: {
+      limitHold: { s1: { limit: false, warm: o.warm ?? "compact" } },
+    } as Record<string, unknown>,
     compacts: 0,
     waits: [] as number[],
     commands: [] as string[],
@@ -27,16 +31,21 @@ function world(
     tokens: o.tokens ?? 120_000,
     fail: o.fail,
     onCompact: undefined as (() => Promise<unknown>) | undefined,
+    fire: () => {},
   };
+  const gate = new Promise<void>((r) => (s.fire = r));
   on("session.id", async () => ({ value: "s1" }));
   on("clock.now", async () => ({ value: s.now }));
   // Resolving fires the timer: at once, or 50 ms later for a race.
   on("clock.after", (_$, e) => (
     s.waits.push((e as { ms: number }).ms),
-    o.late
+    o.held
+      ? gate.then(() => ({ value: undefined }))
+      : o.late
       ? new Promise((r) => setTimeout(() => r({ value: undefined }), 50))
       : Promise.resolve({ value: undefined })
   ));
+  on("clock.every", () => new Promise<never>(() => {})); // keep warm's ticker never fires here
   on("session.root", async () => ({ value: "/p/app" }));
   // The transcript's count drops after a compaction: the mod must not rely on it.
   on("session.turns", async () => ({ value: 1 }));
@@ -125,13 +134,13 @@ const ledger = (s: { store: Record<string, unknown> }) =>
   ((s.store["kit:context-ledger"] ?? {}) as Record<string, unknown[]>)["/p/app"] ??
   [];
 
-test("a closed turn over the threshold compacts after 15 idle minutes", async ($, on) => {
+test("a closed turn over the threshold compacts where the first ping would go", async ($, on) => {
   const s = world(on);
   await fresh($);
   expect((await turn($)).block).toBe(undefined);
   expect(s.compacts).toBe(1);
-  expect(s.waits.at(-1)).toBe(15 * 60_000);
-  expect(s.toasts.join(" ")).toContain("task done, idle 15 min");
+  expect(s.waits.at(-1)).toBe(50 * 60_000);
+  expect(s.toasts.join(" ")).toContain("task done, idle 50 min");
 });
 
 test("a turn that ends on a question compacts only near the end of the cache's hour", async ($, on) => {
@@ -290,13 +299,51 @@ test("a prompt before the planned compact fires cancels it", async ($, on) => {
   expect(s.compacts).toBe(0);
 });
 
-test("/kitcompact off stops it for the project, on restores it", async ($, on) => {
+const warmOf = (s: { store: Record<string, unknown> }) =>
+  (s.store.limitHold as Record<string, { warm: string }>).s1?.warm;
+
+for (const warm of ["off", "warm"] as const)
+  test(`with the Warm switch on ${warm} nothing compacts until it reads Compact`, async ($, on) => {
+    const s = world(on, { warm, late: true });
+    await fresh($);
+    await turn($);
+    expect(s.compacts).toBe(0);
+    expect(s.waits.includes(50 * 60_000)).toBe(false);
+    expect(String((await auto($, "status")).text)).toContain("autocompact: off");
+    expect(String((await auto($, "on")).text)).toContain("autocompact: on");
+    expect(warmOf(s)).toBe("compact");
+    await new Promise((r) => setTimeout(r, 120)); // chosen after the turn ended: it is planned
+    expect(s.compacts).toBe(1);
+    expect(s.waits.at(-1)).toBe(50 * 60_000);
+  });
+
+test("Compact chosen after a new turn began plans nothing for the old one", async ($, on) => {
+  const s = world(on, { warm: "warm", late: true });
+  await fresh($);
+  await turn($);
+  await begin($); // the next turn runs
+  await auto($, "on");
+  await new Promise((r) => setTimeout(r, 120));
+  expect(s.compacts).toBe(0);
+});
+
+test("/warm compact after the turn ended plans that turn's compact too", async ($, on) => {
+  const s = world(on, { warm: "off", late: true });
+  await fresh($);
+  await turn($);
+  await $.command.run({ command: "warm", args: "compact" } as never);
+  await new Promise((r) => setTimeout(r, 120));
+  expect(s.compacts).toBe(1);
+});
+
+test("/kitcompact off puts the Warm switch back on Warm, on restores Compact", async ($, on) => {
   const s = world(on);
   await fresh($);
   expect(String((await auto($, "off")).text)).toContain("autocompact: off");
-  expect(s.store["kit:autocompact"]).toEqual({ "/p/app": true });
+  expect(warmOf(s)).toBe("warm");
   await turn($);
   expect(s.compacts).toBe(0);
+  await begin($); // a turn runs: the one before it is not planned again
   expect(String((await auto($, "on")).text)).toContain("autocompact: on");
   await turn($);
   expect(s.compacts).toBe(1);
@@ -305,7 +352,7 @@ test("/kitcompact off stops it for the project, on restores it", async ($, on) =
 
 // A thrown test hook reaches the mod as "unknown command", so the busy skip is unit-tested in
 // context-policy.test.ts (isBusy).
-test("a failing compact turns it off with one toast; /kitcompact on clears that", async ($, on) => {
+test("a failing compact drops the switch to Warm with one toast; Compact again retries", async ($, on) => {
   const s = world(on, { fail: "unknown command" });
   await fresh($);
   await turn($);
@@ -314,7 +361,8 @@ test("a failing compact turns it off with one toast; /kitcompact on clears that"
   await fresh($);
   await turn($);
   expect(s.compacts).toBe(0); // off for this chat
-  expect(String((await auto($, "status")).text)).toContain("compact failed");
+  expect(warmOf(s)).toBe("warm");
+  await begin($);
   await auto($, "on");
   await turn($);
   expect(s.compacts).toBe(1);
@@ -406,4 +454,26 @@ test("a draft typed while the turn runs keeps its boundary", async ($, on) => {
   await stop($);
   await answered($);
   expect(s.compacts).toBe(1);
+});
+
+test("Compact chosen again while a compact is planned starts no second one", async ($, on) => {
+  const s = world(on, { held: true });
+  s.onCompact = () => compact($, "manual"); // core's compaction runs inside the command
+  await fresh($);
+  await turn($); // planned, the timer still waits
+  await auto($, "on"); // already on Compact: the same boundary is chosen again
+  await $.command.run({ command: "warm", args: "compact" } as never);
+  s.fire(); // the plans share one due time
+  await new Promise((r) => setTimeout(r, 150));
+  expect(s.compacts).toBe(1);
+});
+
+test("Compact chosen again after the boundary's compact was tried starts no second one", async ($, on) => {
+  const s = world(on); // core skips: no session.compact follows, so nothing ends the stretch
+  await fresh($);
+  await turn($); // fires at once: one /compact
+  await auto($, "on");
+  await $.command.run({ command: "warm", args: "compact" } as never);
+  await settle();
+  expect(s.commands.length).toBe(1);
 });

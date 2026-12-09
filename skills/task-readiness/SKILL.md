@@ -90,8 +90,8 @@ reason. Check as you go, not only at the end. Library API you are unsure of → 
   good commit → `git bisect run`. Done = the repro is green and every `DBG` line is gone.
 - **Verify before you finish:** a heavy task gets a review (`mcp__kit__delegate` role `review`):
   P0/P1 findings are fails. Only deleting whole project folders needs no review unless a flow hold
-  asks. Without GPT room a fresh Claude reviewer counts below V3; V3 without room → ask once: wait,
-  or the exact words "skip verify". `kit:verifier` (fresh context; criteria, changed files,
+  asks. Without GPT room a fresh Claude reviewer counts below V3; at V3 (and for the plan gate)
+  kit asks the user whether Claude stands in: follow its answer; no → wait, or "skip verify". `kit:verifier` (fresh context; criteria, changed files,
   baseline) is needed only at V3, without a test run passed on the final code, or without a
   reviewer; at V3 start it with the first review and fix both in one go. After a fix re-run the
   failing checks and full suite; the flow hold names what else reruns (docs-only: nothing).

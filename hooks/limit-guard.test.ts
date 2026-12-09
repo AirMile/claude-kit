@@ -95,10 +95,10 @@ test("near the limit the chat pauses and keeps new prompts for the reset", async
   expect(w.entered).toEqual([]);
 });
 
-// Only the Limit hold pauses: Off (the default) and Warm keep the chat going (b6ac523).
-for (const hold of ["off", "warm"])
-  test(`a chat with the limit button on ${hold} never pauses`, async ($, on) => {
-    const w = world(on, { s1: hold });
+// Only the Limit switch pauses: off (the default), also with Warm on, keeps the chat going.
+for (const warm of ["off", "warm", "compact"])
+  test(`a chat with Limit off and Warm on ${warm} never pauses`, async ($, on) => {
+    const w = world(on, { s1: { limit: false, warm } });
     await $.session.measure(measure(97));
     expect(w.toasts.some((t) => t.includes("paused until"))).toBe(false);
     const r = await $.prompt.submit(TYPED);
@@ -108,12 +108,28 @@ for (const hold of ["off", "warm"])
 test("/warm keeps the hold with keep warm for this chat", async ($, on) => {
   const w = world(on);
   await $.command.run({ command: "warm", args: "on" } as never);
-  expect(w.store.limitHold).toEqual({ s1: "warm" });
+  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "warm" } });
+  await $.command.run({ command: "warm", args: "compact" } as never);
+  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "compact" } });
   await $.command.run({ command: "warm", args: "off" } as never);
-  expect(w.store.limitHold).toEqual({ s1: "off" });
+  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "off" } });
 });
 
-test("a failed keep-warm ping drops Warm to Off, not to Limit", async ($, on) => {
+test("Limit and Warm are set apart: both on pauses, and /warm leaves Limit alone", async ($, on) => {
+  const w = world(on);
+  await $.command.run({ command: "limit", args: "on" } as never);
+  await $.command.run({ command: "warm", args: "on" } as never);
+  expect(w.store.limitHold).toEqual({ s1: { limit: true, warm: "warm" } });
+  await $.session.measure(measure(97));
+  expect(w.toasts.some((t) => t.includes("paused until"))).toBe(true);
+  await $.command.run({ command: "warm", args: "off" } as never);
+  expect(w.store.limitHold).toEqual({ s1: { limit: true, warm: "off" } });
+  expect((await $.prompt.submit(TYPED)).drop ?? "").toContain("this prompt is sent at"); // still paused
+  await $.command.run({ command: "limit", args: "off" } as never);
+  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "off" } });
+});
+
+test("a failed keep-warm ping drops Warm to off and leaves Limit off", async ($, on) => {
   const w = world(on);
   on("model.fork", async () => ({
     value: { isAnswered: false, reason: "api-error" },
@@ -125,7 +141,21 @@ test("a failed keep-warm ping drops Warm to Off, not to Limit", async ($, on) =>
   w.clock.tick();
   await stopped;
   await $.session.measure(measure(50)); // reads the chat's hold again
-  expect(w.store.limitHold).toEqual({ s1: "off" });
+  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "off" } });
+});
+
+test("a failed ping with Limit and Warm both on drops Warm and keeps Limit", async ($, on) => {
+  const w = world(on, { s1: { limit: true, warm: "warm" } });
+  on("model.fork", async () => ({
+    value: { isAnswered: false, reason: "api-error" },
+  }) as never);
+  await $.session.measure(measure(50));
+  w.clock.now = NOW + 51 * 60_000;
+  const stopped = new Promise<void>((done) => (w.seen.pingStopped = done));
+  w.clock.tick();
+  await stopped;
+  await $.session.measure(measure(50));
+  expect(w.store.limitHold).toEqual({ s1: { limit: true, warm: "off" } });
 });
 
 for (const reason of ["clear", "resume"])
@@ -143,7 +173,7 @@ for (const reason of ["clear", "resume"])
     expect(w.entered).toEqual(["fresh chat"]);
   });
 
-const END = { command: "warm", args: "on" } as never; // any hold but Limit ends a pause
+const END = { command: "limit", args: "off" } as never; // Limit off ends a pause
 const TWO = [TYPED, { ...TYPED, text: "and then" }];
 
 async function pausedWithTwo($: Parameters<TestBody>[0]) {
@@ -178,7 +208,7 @@ test("no command waits on the kept prompts", async ($, on) => {
   await pausedWithTwo($);
   w.beneath["next step"] = "hang";
   const r = await $.command.run(END);
-  expect(r.text ?? "").toContain("Keep warm on");
+  expect(r.text ?? "").toContain("limit button: Off; sending");
 });
 
 test("a clear drops a prompt a failed send left behind", async ($, on) => {
@@ -202,6 +232,7 @@ test("a failed ping sends nothing that was kept", async ($, on) => {
   await $.command.run(END);
   await w.says("2 prompts still kept");
   delete w.beneath["next step"];
+  await $.command.run({ command: "warm", args: "on" } as never); // Warm sends nothing kept
   await $.session.measure(measure(50));
   w.clock.now = NOW + 51 * 60_000;
   const stopped = new Promise<void>((done) => (w.seen.pingStopped = done));

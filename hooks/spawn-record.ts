@@ -19,7 +19,11 @@ export async function spawnRecorded(
 ): Promise<AgentSpawnResult> {
   if (started.deny !== undefined) return started; // refused: nothing started
   noteSpawned(started.agentId);
-  await flowSpawned($, started.agentId, e.subagentType, e.prompt);
+  await flowSpawned($, started.agentId, e.subagentType, e.prompt, {
+    model: started.model,
+    fork: e.fork,
+    resumed: e.resume !== undefined,
+  });
   await log($, {
     event: "spawn",
     text: e.subagentType,

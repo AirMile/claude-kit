@@ -22,6 +22,7 @@ import {
   overLimit,
   type Reading,
   rise,
+  type Warm,
   stopAt,
   withHold,
 } from "./limit-policy";
@@ -36,9 +37,9 @@ import {
 // - register.tsx feeds every usage reading to noteLimits;
 // - auto-model.ts asks limitStep before each model request (main and subagents) and
 //   limitPrompt before a prompt enters; a paused prompt is queued and sent at the reset;
-// - the band shows limitInfo and offers resumeNow, and its limit button cycles the chat's
-//   hold (getHold/setHold): off, pause (warm while work is open) or warm (also while idle;
-//   /warm sets it). keep-warm.ts follows the hold.
+// - the band shows limitInfo and offers resumeNow, and its two switches set the chat's hold
+//   (getHold, setLimit, setWarm): Limit on or off (the pause, warm while work is open), and
+//   Warm off, warm (also warm while idle; /warm sets it) or compact. keep-warm.ts follows it.
 
 // What the pause cut: the main turn, and the steps of subagents and forks.
 type Pause = { until: number; percent: number; cut: boolean; agentCuts: number };
@@ -80,8 +81,8 @@ async function readSession($: EngineInterface): Promise<boolean> {
 
 export async function getHold($: EngineInterface): Promise<Hold> {
   // A failed ping turned keep warm off: stored, and nothing kept is sent for it.
-  if (!(await readSession($)) && hold === "warm" && warmHold() !== "warm")
-    await storeHold($, DEFAULT_HOLD);
+  if (!(await readSession($)) && hold.warm !== "off" && warmHold().warm === "off")
+    await storeHold($, { ...hold, warm: "off" });
   return hold;
 }
 
@@ -98,21 +99,15 @@ async function storeHold($: EngineInterface, next: Hold) {
 }
 
 // Set by hand: on this chat, also right after a /clear that nothing has read yet.
-export async function setHold($: EngineInterface, next: Hold) {
+export async function setLimit($: EngineInterface, on: boolean) {
   await readSession($);
-  await storeHold($, next);
-  if (next !== "pause") await resumeNow($); // Off and Warm never hold a chat
+  await storeHold($, { ...hold, limit: on });
+  if (!on) await resumeNow($); // without Limit nothing holds a chat
 }
 
-// /warm: on is the hold with keep warm, off drops back to Off (the default).
-export async function warmCommandRun($: EngineInterface, args: string) {
-  const arg = args.trim().toLowerCase();
-  const now = await getHold($);
-  const on = arg === "on" ? true : arg === "off" ? false : now !== "warm";
-  await setHold($, on ? "warm" : now === "warm" ? DEFAULT_HOLD : now);
-  return on
-    ? "Keep warm on: after 50 idle minutes a tiny request renews the prompt cache."
-    : "Keep warm off.";
+export async function setWarm($: EngineInterface, warm: Warm) {
+  await readSession($);
+  await storeHold($, { ...hold, warm });
 }
 
 export async function noteLimits(
@@ -125,7 +120,7 @@ export async function noteLimits(
     if (d !== null) rises = [...rises, d].slice(-5);
     last.set(r.kind, r);
   }
-  if (paused || (await getHold($)) !== "pause") return; // only the Limit hold pauses
+  if (paused || !(await getHold($)).limit) return; // only the Limit switch pauses
   const now = await $.clock.now();
   const hit = overLimit(readings, stopAt(rises), now);
   if (hit) await pause($, hit.until, hit.percent, now);

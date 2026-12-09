@@ -11,18 +11,20 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
 `hooks/spec.ts` stays pure.
 
 - **Compaction**: native compaction priorities and recovery note (`hooks/compaction.ts`)
-- **Auto-compact**: auto-compact once the chat sits idle after a turn with a compaction ledger and
-  `/kitcompact` (`hooks/auto-compact.ts` on the pure `hooks/context-policy.ts`; the open task's
-  readiness block kept on the flow task and restored by the pure `hooks/readiness.ts`, the last
-  reply by the pure `hooks/reply.ts`, kit's notes told apart in `hooks/kit-notes.ts`)
+- **Auto-compact**: auto-compact once the chat sits idle after a turn (only while the chat's
+  Warm switch reads Compact) with a compaction ledger and `/kitcompact` (`hooks/auto-compact.ts` on the pure
+  `hooks/context-policy.ts`; the open task's readiness block kept on the flow task and restored by
+  the pure `hooks/readiness.ts`, the last reply by the pure `hooks/reply.ts`, kit's notes told apart
+  in `hooks/kit-notes.ts`)
 - **Pins and recent messages**: `/pin` text that survives compaction word for word
   (`hooks/pins.ts`), the user's latest messages restored the same way (`hooks/recent.ts`; per-chat
   storage in `hooks/chat-store.ts`)
 - **Usage**: usage figures
 - **Theme pane**: the tool `mcp__kit__theme_view` (`hooks/theme-view.tsx`) that `/theme` calls to
   open its pane
-- **Band**: the band above the prompt (`hooks/kit-band.tsx`: one line of usage, the limit button a
-  press cycles (Off (default), Warm, Limit: pause + warm while work is open; per chat); the profile
+- **Band**: the band above the prompt (`hooks/kit-band.tsx`: one line of usage, the Limit button
+  (off (default) or on: pause + warm while work is open) and the Warm button a press cycles (Off
+  (default), Warm, Compact), both per chat; the profile
   menu (profile and effort) and the context menu in `hooks/band-menus.tsx`, the plan meters in
   `hooks/band-meters.tsx`: text on a terminal, elsewhere a 5h and a week ring of Claude, ChatGPT and
   Gemini (the pure `hooks/band-rings.ts`; a plan switched off leaves the ring, its figures stay in
@@ -64,8 +66,13 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
 - **Plan gate**: the plan gate (`hooks/plan-gate.ts` on the pure `hooks/plan-gate-policy.ts`: a
   heavy change request or a council holds its first source edit (Edit/Write/NotebookEdit, also
   subagents'), `run_task` and a writing delegate until a blind `mcp__kit__delegate` role plan ran
-  after the last edit (no other family to ask counts), waived by the user's "skip second opinion",
-  `/plangate off | observe` per project (observe logs `plan-observe`))
+  after the last edit (no other family set up counts; none with room makes kit ask the user about
+  a Claude stand-in, below), waived by the user's "skip second opinion", `/plangate off | observe`
+  per project (observe logs `plan-observe`))
+- **Stand-in**: no other family with room for a plan the gate waits on or a V3 review → kit asks
+  the user in its own dialog, once per task and role (`hooks/stand-in.ts` on the pure
+  `hooks/stand-in-policy.ts`); on yes a Claude subagent (opus or fable, no fork, started after the
+  yes: stamped at spawn in `hooks/flow-agents.ts`) counts as that plan or review
 - **Delegate**: `mcp__kit__delegate` (`hooks/delegate.ts` on the pure `hooks/delegate-policy.ts`:
   review, second plan and a named model to GPT (Gemini stands in for a review or plan GPT cannot
   take, reviews GPT's code, and with both switches on takes its share by whose plan is used less:
@@ -87,8 +94,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
 - **Read budgets**: read budgets (`hooks/read-budget.ts`, observed by `hooks/read-watch.ts`)
 - **Limit pause**: a pause before the plan limit with cache keep-alive (`hooks/limit-guard.ts` on
   the pure `hooks/limit-policy.ts`, kept prompts and command replay in `hooks/limit-queue.ts`, text
-  control with `/limit` in `hooks/limit-command.ts`)
-- **Keep warm**: keep-alive forks by hand or for the pause (`hooks/keep-warm.ts`, `/warm`)
+  control with `/limit` and `/warm` in `hooks/limit-command.ts`)
+- **Keep warm**: keep-alive forks by hand or for the pause (`hooks/keep-warm.ts`)
 - **Band command**: `/band`.
 
 ## Known limits of the loosened-check scan and its evals (accepted, not bugs to chase)

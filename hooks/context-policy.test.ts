@@ -121,11 +121,9 @@ test("a turn that goes on is no boundary; a closed one is done; open work or a q
   expect(boundaryOf({ goesOn: false, closed: true, question: true })).toBe("waiting");
 });
 
-test("open work waits inside the cache's hour, a closed task less; past the hour it is cold", () => {
-  expect(IDLE_MS.done).toBe(15 * 60_000);
-  expect(IDLE_MS.waiting).toBe(50 * 60_000);
-  expect(IDLE_MS.done).toBeLessThan(IDLE_MS.waiting);
-  expect(isCold(0, IDLE_MS.waiting)).toBe(false);
+test("the compact waits inside the cache's hour; past the hour it is cold", () => {
+  expect(IDLE_MS).toBe(50 * 60_000);
+  expect(isCold(0, IDLE_MS)).toBe(false);
   expect(isCold(0, 60 * 60_000 - 1)).toBe(false);
   expect(isCold(0, 60 * 60_000)).toBe(true);
 });

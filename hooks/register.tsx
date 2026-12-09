@@ -50,8 +50,8 @@ import { syncWindows } from "./window-sync";
 // - Model and effort picked per prompt and per subagent from a profile (auto-model), chosen
 //   in the band above the prompt or with /mode.
 // - A pause before the plan limit runs out (limit-guard), and the cache kept warm while work
-//   is open or, on Warm, while the chat is idle (keep-warm); the band's limit button or
-//   /warm sets both per chat.
+//   is open or, on Warm, while the chat is idle (keep-warm), a large context compacted first on
+//   Compact (auto-compact); the band's Limit and Warm buttons, or /limit and /warm, per chat.
 // - delegate: a review or second plan handed to GPT through Codex (on Claude Pro the rest too),
 //   ChatGPT's meters in the band while GPT is on, /gpt (delegate).
 // - run_task: a GPT change, host checks and repairs on the same thread (task-runner).
@@ -207,7 +207,7 @@ export const register: Register = (on) => {
   // a main-chat answer may let the chat compact itself once idle (auto-compact.ts).
   on("turn.complete", async ($, e, next) => {
     const done = await next(e);
-    if (e.agentId) await flowAnswer($, e.agentId, e.answer);
+    if (e.agentId) await flowAnswer($, e.agentId, e.answer, e.reason);
     else if (e.reason === "answer") await afterTurn($);
     return done;
   });

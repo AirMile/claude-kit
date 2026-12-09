@@ -24,7 +24,7 @@ a cloud session on a phone draws no band, but command replies do show there (mea
 - [x] During a pause a skill or prompt command is kept and replayed as a command; a built-in
       that already ran is not replayed, and the chat says so; local commands pass untouched
       — check: `claude plugin test .` plus a live debug log of `/effort`, `/mode`, `/kit:commit`
-- [ ] `/limit [status|off|warm|pause|resume]` answers in text, also while the chat is busy
+- [ ] `/limit [status|on|off|resume]` (keep warm: `/warm [on|off|compact]`) answers in text, also while the chat is busy
       — check: `claude plugin test .`, a headless run, and the phone (manual)
 
 ## Out of scope
@@ -73,6 +73,6 @@ box and set `Status: done`.
   `/clear` drops them.
 - Review: Claude reviews (first failed, fixed; later ones pass) and a GPT review of the final
   code: pass, its two P2s are under Known limits. `kit:verifier` passes criteria 1-5.
-- Manual pending (criterion 6): on a new phone cloud session, `/limit`, `/limit warm`,
+- Manual pending (criterion 6): on a new phone cloud session, `/limit`, `/limit on`,
   `off`, `resume`, a bad argument, and `/limit status` while a long turn runs; each answers in text,
   the last before the turn ends.

@@ -959,13 +959,12 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
 - **Diagnostics**: the debug log records `kit compact:` with native token counts before/after,
   summarizer usage and duration when available. A reused precomputed summary may have no usage.
   These figures measure the integration, not summary quality or guaranteed dollar savings.
-- **Auto-compact when the chat sits idle**: when a turn ends (not held by flow, no background
+- **Auto-compact when the chat sits idle**: only while the band's Warm button reads
+  `♨ Compact` for this chat (off by default). When a turn ends (not held by flow, no background
   work, no prompt queued behind it) and the context is at or above half the window (capped at
-  160k tokens), kit runs `/compact` after the chat sat idle, with a toast saying why: 15 minutes
-  after a turn that closed every task, so a follow-up question still finds the full context
-  and a later prompt runs on a small one; 50 minutes while work waits on you (an open flow
-  task, a question), so its details last as long as the prompt cache does (an hour) and the
-  summary still reads that cache. Past the hour (a laptop that slept) it does not run: the
+  160k tokens), kit runs `/compact` after the chat sat idle for 50 minutes, with a toast saying
+  why: where keep warm would send its first ping, so the details last as long as the prompt
+  cache does (an hour) and the summary still reads that cache. Past the hour (a laptop that slept) it does not run: the
   summary would pay for the whole context uncached. Keep warm sends no ping while a compact is
   planned; after it, pings keep the small context warm. Not within 3 turns of the
   last compaction, not while the plan-limit pause holds; a prompt you send, typing in the
@@ -989,9 +988,9 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
 28k · restored …`), with what was shortened or unreadable. Every completed compaction (native,
   yours or kit's) goes into a per-project ledger of the last 50 (tokens before/after, who
   started it, what was restored). `/kitcompact status` shows the state, the threshold and the latest rows;
-  `/kitcompact off|on` per project (`/autocompact` is Claude Code's own command). A compact that fails turns it off until `/clear`.
+  `/kitcompact on|off` sets the Warm button to Compact or back to Warm (`/autocompact` is Claude Code's own command). A compact that fails puts the button back on `♨ Warm`.
 - **The band** above the prompt, one line: usage at the left (see **Usage** below); at the
-  right the model with its effort and the profile mark, then the limit button, and
+  right the model with its effort and the profile mark, then the Limit and Warm buttons, and
   rightmost the context figure. The profile mark and the context figure each open a menu in
   its own block above the band (hover to peek, press to keep it open):
   - **Profile menu**, on the model or the mark (`◔` `◑` `●` Lean, Balanced, Quality, `○`
@@ -1003,10 +1002,13 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
     the model in the app's picker); it is kept for the next time the profile is off, over new
     chats and restarts. The engine lowers a level the model lacks.
   - **Context menu**: **Compact** and **Clear**, run at once or when the running turn ends.
-  - **Limit**, a switch a press cycles: `⏸ Off` (no pause, no pings; the default) →
-    `⏸♨ Warm` (keep the cache warm while idle; `♨×3` after it counts the pings) → `⏸ Limit`
-    (pause at the plan limit, the cache warm while work is open); see Keep warm. Kept per
-    chat, over a reload or restart; a new chat starts at `⏸ Off`.
+  - **Limit**, a switch: `⏸ Off` (no pause; the default) or `⏸ Limit` (pause at the plan
+    limit, the cache warm while work is open).
+  - **Warm**, a switch a press cycles: `♨ Off` (no pings; the default) → `♨ Warm` (keep the
+    cache warm while idle; `♨×3` after it counts the pings) → `♨ Compact` (the same, and a
+    large context is compacted first); see Keep warm. Both are set apart, so Limit and Warm
+    can be on together, and kept per chat, over a reload or restart; a new chat starts with
+    both off.
 - **Model and effort**: the profile is **Lean**, **Balanced** or **Quality** (picked in the band's profile menu,
   or `/mode lean|balanced|quality|off`). The choice is kept across sessions. Each prompt is sorted (kit's own skills by name, the rest by a Haiku
   classifier) into question, routine, planning or heavy work, and the profile maps that to a
@@ -1046,7 +1048,7 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   (a review: effort high, its model is its own), other built-in agents classified on their
   task. An explicit `model` or `effort` on the Agent call is kept.
 
-- **Plan limit pause**: only while the limit button reads `⏸ Limit` for this chat.
+- **Plan limit pause**: only while the limit button reads `⏸ Limit` for this chat (`/limit on|off`).
   When the 5-hour limit nears 100%, the chat pauses before
   its next model request. The pause point is 95%, lower when the percentage climbs fast
   between two readings (other chats and agents count too: the figure is account-wide), and
@@ -1065,10 +1067,10 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   still enter. A forked command (`/code-review`) that the pause cuts is kept and run again.
   A built-in prompt command kit does not know is not kept, and the hold message says so.
   A cut command kit cannot identify is not kept, and a toast says so.
-  `/limit [status|off|warm|pause|resume]` replies in text, also during a running turn and on
-  clients without the band. Empty or `status` shows Off, Warm or Limit, the pause time and
-  kept count. `off`, `warm` and `pause` set the button; `pause` selects Limit (pause near the
-  5-hour limit, not immediately). `resume` ends a pause or retries kept prompts.
+  `/limit [status|on|off|resume]` replies in text, also during a running turn and on
+  clients without the band. Empty or `status` shows Limit on or off, the pause time, the
+  kept count and the Warm button. `on` and `off` set the Limit button (`pause` still works
+  for on; it pauses near the 5-hour limit, not immediately); `/warm [on|off|compact]` sets Warm. `resume` ends a pause or retries kept prompts.
   The prompt cache is kept warm meanwhile (see Keep warm), only when the reset is under
   5 hours away: further out, a cold start is cheaper. At the reset a cut-off turn continues
   by itself, ahead of the kept prompts.
@@ -1221,19 +1223,22 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   holds a family on a version (a new release that disappoints); `/gpt unpin terra` lets go.
 - **Keep warm**: keeps a chat's prompt cache alive while it waits. After 50 idle minutes (the
   cache lives an hour) a tiny request, a fork of the chat that replies "ok", reads the cached
-  context again and so renews it. The band's limit button decides when:
+  context again and so renews it. The band's Limit and Warm buttons decide when:
   - `⏸ Limit`: only while work is open: a plan-limit pause (when the reset is under
     5 hours away), or a turn that ended with background work still running (subagents,
     shells, workflows) or a wake-up or `/loop` still to come. A turn that ends with nothing
     open stops it.
-  - `⏸♨ Warm` (or `/warm`, `/warm on|off`): also whenever the chat is idle, for a chat whose
+  - `♨ Warm` (or `/warm`, `/warm on|off`): whenever the chat is idle, for a chat whose
     context you want to keep; it stops after 24 hours without a turn.
-  - `⏸ Off` (default for every new chat): never.
+  - `♨ Compact` (or `/warm compact`): as Warm, and a context over the threshold is compacted
+    once where the first ping would go, so the pings keep a small context warm (see
+    Auto-compact).
+  - Both off (default for every new chat): never.
 
   Each ping costs a cache read of the whole context (0.05× the input price on Opus 5.5)
   where a rebuild costs a cache write (2× for the 1-hour cache), so warm is cheaper when you
   return within about 33 hours; pings count toward your limits. A failed ping stops it
-  (`⏸♨ Warm` drops back to `⏸ Off`). A ping only goes out in the cache's last 10 minutes:
+  (the Warm button drops back to `♨ Off`; Limit stays as it is). A ping only goes out in the cache's last 10 minutes:
   after a sleep (or any gap past the hour) the cache is already cold and a ping would pay the
   full rebuild, so none is sent until the chat runs again. The 24 hours count from your last
   turn, sleep included; a ping's own turn does not reset them.

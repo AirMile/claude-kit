@@ -270,7 +270,8 @@ test("/limit acts on the chat it is typed in, also after a clear", async ($, on)
   w.state.session = "s2";
   const r = await $.command.run({ command: "limit", args: "pause" } as never);
   expect(r.text ?? "").toContain("Limit");
-  expect(w.store.limitHold).toEqual({ s1: "pause", s2: "pause" });
+  const limit = { limit: true, warm: "off" };
+  expect(w.store.limitHold).toEqual({ s1: limit, s2: limit });
 });
 
 test("/limit resume says a send is already under way", async ($, on) => {

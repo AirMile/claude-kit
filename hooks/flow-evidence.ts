@@ -19,6 +19,7 @@ export type ReviewRecord = {
   print?: string; // the worktree when the review started
   at: number; // when the review started
   error?: string;
+  standIn?: true; // a Claude reviewer the user let stand in for another family (stand-in.ts)
 };
 
 export const REVIEW_MARK =
@@ -120,8 +121,10 @@ const writers = (t: Task): Family[] => {
 };
 const otherFamily = (t: Task, family: Family) =>
   writers(t).some((w) => w !== family);
-const reviewCounts = (t: Task, family: Family) =>
-  otherFamily(t, family) || (family === "claude" && gateLevel(t) < 3);
+// At V3 a Claude review of Claude's code counts only as a stand-in the user agreed to.
+const reviewCounts = (t: Task, r: ReviewRecord) =>
+  otherFamily(t, r.family) ||
+  (r.family === "claude" && (gateLevel(t) < 3 || r.standIn === true));
 
 export function reviewProblem(
   t: Task,
@@ -148,10 +151,10 @@ export function reviewProblem(
   if (r.outcome === "fail")
     return "the reviewer reported P0/P1 findings: fix them, then review again";
   if (r.outcome === "no verdict") return "the review had no `verdict:` line";
-  if (!reviewCounts(t, r.family))
+  if (!reviewCounts(t, r))
     return t.gptWrote || t.geminiWrote
       ? `${t.gptWrote ? "GPT" : "Gemini"} wrote the code: call mcp__kit__delegate role review with author ${t.gptWrote ? "gpt" : "gemini"} to use another family`
-      : 'Claude wrote the code and a V3 review needs another family: mcp__kit__delegate role review for GPT; no room → wait, or the user says "skip verify"';
+      : 'Claude wrote the code and a V3 review needs another family: mcp__kit__delegate role review for GPT; no room → kit asks the user whether a Claude reviewer stands in, else wait, or the user says "skip verify"';
   if (gateLevel(t) >= 3 && !r.depth)
     return "a V3 review needs a `failure-paths:` line";
   return undefined;

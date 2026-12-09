@@ -15,6 +15,7 @@ import {
 import { delegateGemini, geminiStandsIn } from "./delegate-gemini";
 import { geminiTurn } from "./family-turn";
 import {
+  flowGateLevel,
   flowGeminiWrote,
   flowNoReviewer,
   flowReviewEnd,
@@ -22,7 +23,8 @@ import {
 } from "./flow";
 import { gptOn } from "./codex-run";
 import { parseReview } from "./flow-evidence";
-import { planHold, planRan } from "./plan-gate";
+import { planHold, planRan, planWaits } from "./plan-gate";
+import { noteNoFamily, standInAsk, takeNoFamily } from "./stand-in";
 import { geminiCommandRun } from "./gemini-command";
 import { gptCommandRun } from "./gpt-command";
 import {
@@ -62,7 +64,8 @@ export const delegateTool: ToolSpec = {
     "Unasked, while kit's Gemini switch is on, Gemini takes a review or plan GPT cannot (switched " +
     "off or no room), a review of GPT's code, and with both switches on its share of reviews and " +
     "plans by whose plan is used less (a V3 review stays on GPT); the answer says so; provider " +
-    "gpt rules that out. " +
+    "gpt rules that out. No family with room for a plan the gate waits on or a V3 review: kit " +
+    "asks the user whether a Claude model stands in, and says what to run on their yes. " +
     "A brief states the decision you need, facts already known, files in scope and when to stop. " +
     "dirs: Gemini only, absolute folders besides the project that agy may read (goes through the permission check). " +
     "thread: continue an earlier GPT or Gemini run with a follow-up brief. A run returns its final " +
@@ -163,7 +166,8 @@ function readInput(e: unknown): Input | string {
 const CLAUDE_REVIEW =
   " A Claude review counts below V3, or when GPT or Gemini wrote the code: the Agent tool, " +
   `read-only, with this line word for word in its prompt: "${FOOTER.review}" At V3 on ` +
-  'Claude\'s code: provider gemini, or the user says "skip verify".';
+  'Claude\'s code: provider gemini, a Claude stand-in the user agrees to (kit asks when no ' +
+  'family has room), or the user says "skip verify".';
 
 function claudeAnswer(
   r: Extract<Route, { provider: "claude" }>,
@@ -220,12 +224,14 @@ async function delegate(
     missed = `Gemini could not stand in: ${stood.text.split("\n")[0]}\n`;
   }
   if (picked.provider === "none") {
+    noteNoFamily(toolUseId, input.role, missed, gptOut);
     if (input.role === "review") await flowNoReviewer($, picked.reason);
     return `${missed}Not delegated: ${picked.reason}.`;
   }
   if (picked.provider === "claude")
     return `${missed}${claudeAnswer(picked.r, picked.why, input.role)}`;
   if (picked.provider === "unavailable") {
+    noteNoFamily(toolUseId, input.role, missed, undefined);
     if (input.role === "review") await flowNoReviewer($, picked.reason);
     return `${missed}Not delegated: ${picked.reason}. Do it here.`;
   }
@@ -309,18 +315,38 @@ export function delegation(on: On) {
       const held = await planHold($);
       if (held) return { result: `Not started: ${held}` };
     }
-    if (input.role !== "plan")
-      return { result: await delegate($, input, e.tool_use_id) };
-    const at = await $.clock.now();
-    const result = await delegate($, input, e.tool_use_id);
+    const id = e.tool_use_id;
     // a provider, model or thread the call named: another family may still take it, so its
-    // "not delegated" does not count as nobody
+    // "not delegated" does not count as nobody, and no stand-in is asked about
     const pinned =
       !!input.asked ||
       !!input.family ||
       !!input.thread ||
       input.provider === "gemini";
-    await planRan($, at, result, pinned);
+    if (input.role !== "plan") {
+      const result = await delegate($, input, id);
+      const none = takeNoFamily(id);
+      // A V3 review of Claude's own code with no other family: the user may let a Claude
+      // reviewer stand in. GPT's or Gemini's code already takes a Claude review.
+      if (
+        none &&
+        !pinned &&
+        input.role === "review" &&
+        !input.author?.match(/^(gpt|gemini)$/) &&
+        !(await flowGeminiWrote($)) &&
+        (await flowGateLevel($)) >= 3
+      )
+        return { result: `${result}\n${await standInAsk($, "review")}` };
+      return { result };
+    }
+    const at = await $.clock.now();
+    const result = await delegate($, input, id);
+    const none = takeNoFamily(id);
+    // Nobody set up to plan counts as asked; nobody with room now does not: the user may let a
+    // Claude model stand in (stand-in.ts), else the gate waits for room or the waiver.
+    if (none !== "transient") await planRan($, at, result, pinned);
+    else if (!pinned && (await planWaits($)))
+      return { result: `${result}\n${await standInAsk($, "plan")}` };
     return { result };
   });
 

@@ -8,16 +8,17 @@ import {
 
 // Keeps this chat's prompt cache warm: after 50 idle minutes (the cache lives an hour) a
 // tiny fork of the chat ("reply with only ok") reads the whole cached prefix again, which
-// renews it. Each ping costs a cache read of the context, never zero. When, the band's limit
-// button decides (limit-guard.ts mirrors it here with syncHold; wantsPing in limit-policy.ts):
+// renews it. Each ping costs a cache read of the context, never zero. When, the band's two
+// switches decide (limit-guard.ts mirrors them here with syncHold; wantsPing in limit-policy.ts):
 // - Limit: while work is open, a plan-limit pause near its reset (limit-guard.ts) or a turn
 //   that ended with background work or a wake-up pending (noteStop, from classic.Stop);
-// - Warm (or /warm): whenever the chat is idle, until a day without a turn.
+// - Warm (or /warm): whenever the chat is idle, until a day without a turn; on Compact a
+//   context over the threshold is compacted first (auto-compact.ts), then kept warm.
 
 export const warmCommand: CommandSpec = {
   name: "warm",
-  description: "Keep this chat's prompt cache warm while it is idle (on/off)",
-  argumentHint: "[on|off]",
+  description: "Keep this chat's prompt cache warm while it is idle (on/off/compact)",
+  argumentHint: "[on|off|compact]",
   immediate: true,
 };
 
@@ -65,7 +66,7 @@ export const warmHold = () => hold;
 // Limit starts the ticker once work is open (noteStop, warmForPause); Warm at once.
 export function syncHold($: EngineInterface, next: Hold) {
   hold = next;
-  if (next === "warm") ensureTicker($);
+  if (next.warm !== "off") ensureTicker($);
 }
 
 export function warmForPause($: EngineInterface, until: number) {
@@ -78,7 +79,7 @@ export function endPauseWarm() {
   pauseUntil = null;
 }
 
-// How often the cache was kept warm, on the band's limit button; empty before the first ping.
+// How often the cache was kept warm, on the band's Warm button; empty before the first ping.
 export const warmInfo = () => (pings ? ` ♨×${pings}` : "");
 
 function ensureTicker($: EngineInterface) {
@@ -109,12 +110,15 @@ async function tick($: EngineInterface) {
     pings += 1;
   } else if (r?.reason === "api-error") {
     // The limit (or the API) refused it: retrying every 5 minutes would not help.
-    // Warm drops back to Off (the default); limit-guard.ts sees that and stores it.
+    // Warm drops back to off (Limit stays as it is); limit-guard.ts sees that and stores it.
     if (pauseUntil !== null) pauseRefused = true;
-    else if (hold === "warm") {
-      hold = DEFAULT_HOLD;
-      $.ui.toast("kit: keep warm stopped, a ping failed (api error).");
-    } else openWork = false;
+    else {
+      openWork = false; // Limit's own pings stop too
+      if (hold.warm !== "off") {
+        hold = { ...hold, warm: "off" };
+        $.ui.toast("kit: keep warm stopped, a ping failed (api error).");
+      }
+    }
   }
   $.ui.invalidate("ui.render");
 }

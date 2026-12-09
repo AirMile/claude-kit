@@ -14,6 +14,8 @@ import {
   type Task,
 } from "./flow-policy";
 import { state, load, save, taskPrint } from "./flow-state";
+import { onPlanRan } from "./plan-gate-policy";
+import { STAND_IN_MARK, standsIn } from "./stand-in-policy";
 
 // taskId: the task open at the start; an answer for another task's work is dropped. No task
 // then: it counts for the task the work starts (a verifier's first edit may create it).
@@ -22,32 +24,44 @@ export type ReviewStart = {
   at: number;
   taskId?: number;
 };
-type Spawn = ReviewStart & { kind: "verifier" | "review" };
+// standIn: the user agreed to a Claude stand-in before it started (stand-in-policy.ts).
+type Spawn = ReviewStart & {
+  kind: "verifier" | "review" | "plan";
+  standIn?: true;
+};
 const otherTask = (task: Task, start: ReviewStart) =>
   start.taskId !== undefined && start.taskId !== task.id;
 const spawned = new Map<string, Spawn>();
 
 // Both kinds bind their answer to the code and clock at spawn, never at completion.
+// A stand-in plan (STAND_IN_MARK) is recorded only when it stands in: agreed, blind, strong.
 export async function flowSpawned(
   $: EngineInterface,
   agentId: string | undefined,
   type: string,
   prompt: string,
+  how: { model?: string; fork?: boolean; resumed?: boolean } = {},
 ) {
   const kind =
     type === "kit:verifier"
       ? "verifier"
       : prompt.includes(REVIEW_MARK)
         ? "review"
-        : undefined;
+        : prompt.includes(STAND_IN_MARK)
+          ? "plan"
+          : undefined;
   if (!agentId || !kind) return;
   await load($);
-  const taskId = state.task?.id; // the task at spawn, before any await
+  const task = state.task; // the task at spawn, before any await
+  const standIn =
+    kind !== "verifier" && standsIn(task, kind, how) ? true : undefined;
+  if (kind === "plan" && !standIn) return;
   spawned.set(agentId, {
     kind,
     print: await taskPrint($),
     at: await $.clock.now(),
-    taskId,
+    taskId: task?.id,
+    ...(standIn ? { standIn } : {}),
   });
 }
 
@@ -55,10 +69,17 @@ function agentAnswer(
   task: Task | undefined,
   agentId: string,
   answer: string,
+  reason?: string,
 ): Task | undefined {
   const start = spawned.get(agentId);
   spawned.delete(agentId);
   if (!task || !start || otherTask(task, start)) return undefined;
+  if (start.kind === "plan")
+    // a whole answer counts (not one cut off by an error or abort), if it started after the
+    // last source edit before the request
+    return answer.trim() && (reason ?? "answer") === "answer"
+      ? onPlanRan(task, start.at, "claude")
+      : undefined;
   return start.kind === "verifier"
     ? onVerifier(task, verifierPassed(answer), start.at, start.print)
     : onReview(task, reviewRecord(start, "claude", answer));
@@ -78,6 +99,7 @@ function reviewRecord(
     ...(error !== undefined && parsed.outcome !== "fail"
       ? ({ outcome: "error", depth: false, error } as const)
       : parsed),
+    ...((start as Partial<Spawn>).standIn ? { standIn: true as const } : {}),
   };
 }
 
@@ -86,9 +108,10 @@ export async function flowAnswer(
   $: EngineInterface,
   agentId: string,
   answer: string,
+  reason?: string,
 ) {
   await load($);
-  const answered = agentAnswer(state.task, agentId, answer);
+  const answered = agentAnswer(state.task, agentId, answer, reason);
   if (answered) {
     state.task = answered;
     await save($);

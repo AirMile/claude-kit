@@ -11,6 +11,7 @@ import {
   type PlanBy,
   planBlock,
   planOutcome,
+  planWanted,
   wantsPlan,
 } from "./plan-gate-policy";
 
@@ -145,6 +146,13 @@ export async function planHold(
     }).catch(() => {});
   }
   return undefined;
+}
+
+// Whether the open task's writers wait for a plan here (the gate on, not observe or off): only
+// then is a Claude stand-in worth asking the user about (delegate.ts).
+export async function planWaits($: EngineInterface): Promise<boolean> {
+  await load($);
+  return planWanted(state.task) && (await modeHere($)) === "on";
 }
 
 // delegate.ts: a role plan run that started at `at` answered with `text`.

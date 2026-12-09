@@ -3,8 +3,9 @@ import { expect, test } from "claude-code/testing";
 import {
   ALWAYS_FOR_MS,
   clockTime,
+  type Hold,
   holdOf,
-  nextHold,
+  nextWarm,
   overLimit,
   rise,
   shouldPing,
@@ -67,25 +68,40 @@ test("resume time reads as a clock time, with the day when not today", async () 
   expect(clockTime(at.getTime() + 24 * 60 * 60_000, at.getTime())).toMatch(/^\w{3} 14:05$/);
 });
 
-test("the limit button cycles off, warm, pause (Limit); each chat keeps its own", async () => {
-  expect(nextHold("off")).toBe("warm");
-  expect(nextHold("warm")).toBe("pause");
-  expect(nextHold("pause")).toBe("off");
-  expect(holdOf(undefined, "s1")).toBe("off"); // a new chat starts Off
-  expect(holdOf({ s1: "pause", s2: "bogus" }, "s2")).toBe("off");
-  const kept = withHold({ s1: "off" }, "s2", "warm");
-  expect(kept).toEqual({ s1: "off", s2: "warm" });
+const OFF = { limit: false, warm: "off" as const };
+const LIMIT = { limit: true, warm: "off" as const };
+const WARM = { limit: false, warm: "warm" as const };
+
+test("the Warm button cycles off, warm, compact; each chat keeps its own two switches", async () => {
+  expect(nextWarm("off")).toBe("warm");
+  expect(nextWarm("warm")).toBe("compact");
+  expect(nextWarm("compact")).toBe("off");
+  expect(holdOf(undefined, "s1")).toEqual(OFF); // a new chat starts with both off
+  expect(holdOf({ s1: LIMIT, s2: "bogus" }, "s2")).toEqual(OFF);
+  expect(holdOf({ s1: { limit: true, warm: "hot" } }, "s1")).toEqual(OFF);
+  const both = { limit: true, warm: "compact" as const };
+  expect(holdOf({ s1: both }, "s1")).toEqual(both); // Limit and Warm at once
+  const kept = withHold({ s1: OFF }, "s2", WARM);
+  expect(kept).toEqual({ s1: OFF, s2: WARM });
   const many = Object.fromEntries(
-    Array.from({ length: 25 }, (_, i) => [`s${i}`, "off"]),
+    Array.from({ length: 25 }, (_, i) => [`s${i}`, OFF]),
   );
-  const trimmed = withHold(many, "new", "warm");
+  const trimmed = withHold(many, "new", WARM);
   expect(Object.keys(trimmed).length).toBe(20);
-  expect(trimmed.new).toBe("warm");
+  expect(trimmed.new).toEqual(WARM);
+});
+
+test("a hold stored by the one button of before is read as the two switches", async () => {
+  const old = { a: "off", b: "pause", c: "warm" };
+  expect(holdOf(old, "a")).toEqual(OFF);
+  expect(holdOf(old, "b")).toEqual(LIMIT);
+  expect(holdOf(old, "c")).toEqual(WARM);
+  expect(withHold(old, "d", OFF)).toEqual({ a: OFF, b: LIMIT, c: WARM, d: OFF });
 });
 
 test("Limit pings while work is open, Always for a day, Off never", async () => {
   const idle = {
-    hold: "pause" as const,
+    hold: LIMIT as Hold,
     openWork: false,
     pauseUntil: null,
     pauseRefused: false,
@@ -94,23 +110,28 @@ test("Limit pings while work is open, Always for a day, Off never", async () => 
   };
   expect(wantsPing(idle, NOW)).toBe(false); // nothing open: let it cool
   expect(wantsPing({ ...idle, openWork: true }, NOW)).toBe(true);
-  expect(wantsPing({ ...idle, hold: "off", openWork: true }, NOW)).toBe(false);
-  expect(wantsPing({ ...idle, hold: "warm" }, NOW)).toBe(true);
+  expect(wantsPing({ ...idle, hold: OFF, openWork: true }, NOW)).toBe(false);
+  expect(wantsPing({ ...idle, hold: WARM }, NOW)).toBe(true);
+  expect(wantsPing({ ...idle, hold: { limit: false, warm: "compact" } }, NOW)).toBe(true);
   const dayAgo = NOW - ALWAYS_FOR_MS - 1;
-  expect(wantsPing({ ...idle, hold: "warm", lastTurn: dayAgo }, NOW)).toBe(false);
+  expect(wantsPing({ ...idle, hold: WARM, lastTurn: dayAgo }, NOW)).toBe(false);
+  // Both on: past Warm's day, Limit still pings while work is open.
+  const both = { limit: true, warm: "warm" as const };
+  expect(wantsPing({ ...idle, hold: both, lastTurn: dayAgo }, NOW)).toBe(false);
+  expect(wantsPing({ ...idle, hold: both, lastTurn: dayAgo, openWork: true }, NOW)).toBe(true);
   // A pause decides by its reset alone.
   const paused = { ...idle, pauseUntil: Date.parse(IN_2H) };
   expect(wantsPing(paused, NOW)).toBe(true);
   expect(wantsPing({ ...paused, pauseRefused: true }, NOW)).toBe(false);
   // A planned compact goes before a ping, except in a pause, which holds the compact back.
-  expect(wantsPing({ ...idle, hold: "warm", compactDue: true }, NOW)).toBe(false);
+  expect(wantsPing({ ...idle, hold: WARM, compactDue: true }, NOW)).toBe(false);
   expect(wantsPing({ ...idle, openWork: true, compactDue: true }, NOW)).toBe(false);
   expect(wantsPing({ ...paused, compactDue: true }, NOW)).toBe(true);
 });
 
 test("no ping while the cache is fresh, nor once a sleep let it go cold", async () => {
   const always = {
-    hold: "warm" as const,
+    hold: WARM,
     openWork: false,
     pauseUntil: null,
     pauseRefused: false,

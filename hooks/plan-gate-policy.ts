@@ -8,7 +8,8 @@ import type { Level } from "./task-policy";
 // prompt, so a plan made a prompt earlier still counts and a late answer from before an edit
 // does not. plan-gate.ts holds the writers (Edit, Write, run_task, a writing delegate).
 
-export type PlanBy = "gpt" | "gemini" | "none"; // none: no other family could take it
+// none: no other family was set up to take it; claude: a stand-in the user agreed to
+export type PlanBy = "gpt" | "gemini" | "claude" | "none";
 export type PlanWant = {
   want: number; // the prompt that asked for it
   since: number; // the last source edit known then: a plan must start after it
@@ -107,6 +108,7 @@ export function planBlock(task: Task | undefined): string | undefined {
     "kit plan gate: this change request wants a blind second plan from another model family " +
     "before its first source edit. Call mcp__kit__delegate role plan with a brief that states " +
     "the goal, the facts and the constraints but not your own solution; weigh its answer, then " +
-    'edit. The user can say "skip second opinion" or run /plangate off.'
+    "edit. No other family with room: kit asks the user whether a Claude model stands in. " +
+    'The user can say "skip second opinion" or run /plangate off.'
   );
 }

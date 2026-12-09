@@ -134,6 +134,10 @@ function joined(stored?: Task, meanwhile?: Task): Task | undefined {
     ...((meanwhile.plan ?? stored.plan)
       ? { plan: meanwhile.plan ?? stored.plan }
       : {}),
+    // an answer given meanwhile (a stand-in dialog) joins the stored ones
+    ...((meanwhile.standIn ?? stored.standIn)
+      ? { standIn: { ...stored.standIn, ...meanwhile.standIn } }
+      : {}),
     // Who wrote and how big it got may only grow: a review must still see every writer.
     track: grown,
     gateV: (Math.max(gateV ?? 0, raised) || undefined) as Task["gateV"],

@@ -26,11 +26,12 @@ import {
   getHold,
   limitInfo,
   resumeNow,
-  setHold,
-  warmCommandRun,
+  setLimit,
+  setWarm,
 } from "./limit-guard";
-import { limitCommandRun } from "./limit-command";
-import { type Hold, nextHold } from "./limit-policy";
+import { limitCommandRun, warmCommandRun } from "./limit-command";
+import { planCompact } from "./auto-compact";
+import { nextWarm, type Warm } from "./limit-policy";
 import { type Effort, displayName, effortLabel } from "./model-policy";
 
 // The band above the prompt, one line that never wraps, an open menu (a bordered
@@ -39,12 +40,13 @@ import { type Effort, displayName, effortLabel } from "./model-policy";
 // plans, whose table holds the GPT and Gemini switches; register.tsx measures after each turn).
 // Right, in this order: the effort main requests run at, the model and the profile's mark
 // (◔ ◑ ● for Lean, Balanced, Quality from auto-model.ts, ○ dim for off), together opening the
-// profile menu with the profiles and, with the profile off, the efforts; the limit hold
-// (limit-guard.ts), a switch a press cycles: off, Limit (pause at the plan limit, the cache warm
-// while work is open) or Warm (also warm while idle, keep-warm.ts), with the pings so far; and
+// profile menu with the profiles and, with the profile off, the efforts; the chat's two
+// switches (limit-guard.ts): Limit, on or off (pause at the plan limit, the cache warm while
+// work is open), and Warm, which a press cycles: off, Warm (warm while idle, keep-warm.ts) or
+// Compact (warm, a large context compacted first, auto-compact.ts), with the pings so far; and
 // rightmost the context figure, opening Compact and Clear, run just after the press. The
 // plan-limit pause with Resume now (limit-guard.ts) follows on its own line. It yields to a
-// survey. /band draws it again; /warm toggles the hold's keep warm.
+// survey. /band draws it again; /warm and /limit set the switches in text.
 
 export const bandCommand: CommandSpec = {
   name: "band",
@@ -52,10 +54,10 @@ export const bandCommand: CommandSpec = {
   immediate: true,
 };
 
-const HOLD_LABEL: Record<Hold, string> = {
-  off: "⏸ Off",
-  pause: "⏸ Limit",
-  warm: "⏸♨ Warm",
+const WARM_LABEL: Record<Warm, string> = {
+  off: "♨ Off",
+  warm: "♨ Warm",
+  compact: "♨ Compact",
 };
 
 let menu: Menu | null = null; // the unfolded menu row
@@ -83,6 +85,12 @@ async function switchPlan($: EngineInterface, plan: Switched, next: boolean) {
   if (!next) return;
   await (plan === "gpt" ? gptStatus($) : readGemini($));
   redraw();
+}
+
+// The Warm button: on Compact the turn that just ended is planned too (auto-compact.ts).
+async function pressWarm($: EngineInterface, next: Warm) {
+  await setWarm($, next);
+  if (next === "compact") await planCompact($);
 }
 
 export function kitBand(on: On) {
@@ -207,11 +215,19 @@ export function kitBand(on: On) {
               </Box>,
             )}
             <Button
-              key="kit-hold"
-              label={`${HOLD_LABEL[hold]}${warmInfo()}`}
-              dimColor={hold === "off"}
+              key="kit-limit"
+              label={hold.limit ? "⏸ Limit" : "⏸ Off"}
+              dimColor={!hold.limit}
               onPress={() => {
-                void setHold($, nextHold(hold));
+                void setLimit($, !hold.limit);
+              }}
+            />
+            <Button
+              key="kit-warm"
+              label={`${WARM_LABEL[hold.warm]}${warmInfo()}`}
+              dimColor={hold.warm === "off"}
+              onPress={() => {
+                void pressWarm($, nextWarm(hold.warm));
               }}
             />
             {trigger(

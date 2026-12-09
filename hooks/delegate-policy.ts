@@ -167,13 +167,24 @@ export type RouteInput = {
   now: number;
 };
 
-// A fresh Claude reviewer on the plan's strongest model (Fable bills extra on Pro).
+// The plan's strongest Claude model (Fable bills extra on Pro): a fresh reviewer, and the
+// stand-in for another family (stand-in.ts).
+export const standInModel = (plan: Plan | undefined): "opus" | "fable" =>
+  plan === "pro" ? "opus" : "fable";
+
+// A fresh Claude reviewer on the plan's strongest model.
 function reviewer(i: RouteInput, why: string): Route {
   const picked = onClaude("review", why);
   return picked.provider === "claude"
-    ? { ...picked, model: i.plan === "pro" ? "opus" : "fable" }
+    ? { ...picked, model: standInModel(i.plan) }
     : picked;
 }
+
+// Why GPT could not take it (a route's gptOut), as the user set things up: GPT off in the band,
+// Codex missing, no such model. Anything else (its limits, unread meters) passes with time.
+const STANDING =
+  /^(?:GPT is off in the band|Codex is not available here|no \S+ model in Codex's catalog)/;
+export const gptBusy = (why: string): boolean => !STANDING.test(why);
 
 // The model GPT takes shared work on; reviews and plans run on Sol.
 const SHARED: Record<Role, Family> = {
@@ -238,8 +249,7 @@ export function route(i: RouteInput): Route {
           `Claude does this itself; GPT is for a review, a second plan or a model you name: ${here}`,
         );
   const fits = (f: Family) => i.models[f] !== undefined && !full(f);
-  const family =
-    i.continues ?? (i.risky && fits("astra") ? "astra" : "sol");
+  const family = i.continues ?? (i.risky && fits("astra") ? "astra" : "sol");
   const want = i.models[family];
   const unread = i.gpt && !i.gpt.five_hour && !i.gpt.seven_day;
   const refused = unread ? "ChatGPT's limits could not be read" : full(family);
@@ -260,7 +270,7 @@ export function route(i: RouteInput): Route {
     const picked: Route = i.risky
       ? {
           provider: "none",
-          reason: `${why}; a V3 task needs another family: it stays open until it has a review or the user waives it`,
+          reason: `${why}; a V3 task needs another family: it stays open until it has a review, the user lets a Claude reviewer stand in (kit asks) or waives it`,
         }
       : reviewer(i, `${why}: a fresh Claude reviewer stands in`);
     return { ...picked, ...(gptOut ? { gptOut } : {}) } as Route;
