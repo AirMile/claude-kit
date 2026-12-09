@@ -105,8 +105,10 @@ in a fenced `text` block, never a quote (it must copy clean into a mail).
 
 - Order: what was observed, what it costs their customer, the proof, one ask.
 - One ask that costs little: twenty minutes, a visit, a yes to an introduction. Never two.
-- A site point comes from the prospect note's letter points, quoted as written there. None
-  for this business → the angle `site` is not available; never make one up.
+- A site point comes from the prospect note's letter points, nothing added to it. None
+  for this business → the angle `site` is not available; never make one up. A letter point
+  about what a phone does (a number that cannot be tapped) is skipped: only a real phone shows it.
+- No colon and no semicolon in a message: two sentences, or a comma.
 - Proof: only figures and names the plan gives, and a client name only when the plan says
   permission was given; none → the angles `proof` and `nearby` are not available. Never a
   promise of more requests, revenue or ranking.

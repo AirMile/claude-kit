@@ -29,26 +29,50 @@ up. Test: said aloud to the owner it sounds like a remark, not their about page 
 | "Jullie leveren kwaliteit en service."                  | "Jullie schrijven dat de tweede generatie nu de zaak leidt."              |
 | "Jullie hebben veel ervaring in de installatiebranche." | "Twaalf diensten, van dakgoten tot cv-ketels, en dat met eigen monteurs." |
 
-Specific but stacked, so still wrong: "Ik las dat het bedrijf in 1994 is opgericht en dat
-jullie het op 1 januari 2016 hebben overgenomen. Dat is dit jaar tien jaar geleden!" Better:
-"Ik las dat jullie al sinds 1994 met een vast team van vakmensen werken."
+Specific but stacked, so still wrong: "Ik las dat het bedrijf in 1987 is opgericht en dat
+jullie het op 1 maart 2011 hebben overgenomen. Dat is dit jaar vijftien jaar geleden!" Better:
+"Ik las dat jullie al sinds 1987 elk dak met eigen dakdekkers leggen."
 
 Leave out: flattery without a fact, anything about the owner as a person, a fact from
 outside their site, and a guess dressed as a fact ("jullie zullen het wel druk hebben").
 
+## Value
+
+A site has to earn itself back, and it does that differently per business. Before looking for
+points, name the one action that pays for this site, from what their own site says about
+their customers and their work:
+
+| Their site shows                                  | It pays back when a visitor | Walk this route at phone width                                      |
+| ------------------------------------------------- | --------------------------- | ------------------------------------------------------------------- |
+| jobs for home owners and businesses, quotes       | asks for a quote            | home, each service and project page and the menu, to the quote form |
+| breakdowns, emergencies, "24 uur bereikbaar"      | calls now                   | the number and the hours on the first screen of every page          |
+| VvE's, housing corporations, tenders, big clients | shortlists them             | references, named clients, certificates, a contact person           |
+
+More than one fits, or none is clear → the action the plan's offer serves, else the quote
+request, the default for a trade. Walk the route from every page where the visitor decides,
+not only from the home page: a quote button that sits in the home page banner alone is
+missing on the service and project pages, and that is where someone thinks "this is what I
+want". A route with nothing wrong gives no point: note it under "Left out".
+
+The value chooses the points and is never a sentence in the message: no promise of more
+requests, revenue or calls.
+
 ## Points
 
-Four groups, ranked by what it costs their customer. Take the two highest seen points, from
-different groups when two groups have one: two from one group read as one complaint said
-twice, so that is the fallback, written as two clearly different gains.
+Four groups, ranked by what it costs their customer. Point one is the highest seen point on
+the value route. Point two is the highest seen point from another group: two from one group
+read as one complaint said twice. Only when no other group has a point is point two from the
+same group, written as a clearly different gain. Nothing seen on the value route → the two
+highest from different groups.
 
-1. **Cannot ask**: no form or button to request a quote, a form that fails or asks too much,
-   a phone number that cannot be tapped, contact details only on a deep page, nothing to do
-   outside opening hours.
+1. **Cannot ask**: no form or button to request a quote, the quote button on the home page
+   only (not in the menu, not on the service or project pages), a form that fails or asks
+   too much, contact details only on a deep page, nothing to do outside opening hours.
 2. **Cannot judge**: no photos of finished work, no projects or references, no faces or
    team, services listed without what is included, no word on area or response time.
 3. **Cannot read**: on a phone a heading breaks mid-word, text lies over an image, a notice
-   covers the page, a menu does not open, a page is wider than the screen.
+   covers the page, a menu does not open, text or the menu falls off a page wider than the
+   screen.
 4. **Looks abandoned**: the newest project or news item is years old, a dead link, a page
    that ends in "niet gevonden", a browser warning instead of the site.
 
@@ -57,17 +81,31 @@ site. Use it only as the second point beside one from group 1, 2 or 3.
 
 Every point passes one test first: it changes what their customer can do, see or decide. A
 blemish only the owner notices is never a point, however certain it is: a spelling mistake
-(also in their own name), a copyright year, a doubled word in a page title. Such a find goes
-under "Left out", for the talk. Fewer than two points left after this test → no draft.
+(also in their own name), a copyright year, a doubled word in a page title. The same holds
+for a layout fault that hides nothing: a page that scrolls sideways into an empty strip, a
+map that fails to load beside the written address. A layout fault is a point only with what
+the visitor cannot read or reach because of it. Such a find goes under "Left out", for the
+talk. Fewer than two points left after this test → no draft.
 
-Write each point as fault plus gain, the gain in the main clause:
+A browser at phone width is not a phone. Whether a number can be tapped, a call starts or
+a map opens is decided by the device, and a real phone lets you tap a number that is plain
+text in the page. So "the phone number cannot be tapped" is never a point, whatever the
+page's code says, unless the user says they saw it on a phone that day. The same holds for
+anything else only a device can show.
 
-| Verdict or technique (never)                   | Chance from the customer's side                                                                        |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| "Jullie website is verouderd."                 | "Het laatste project op de homepage is uit 2018; recent werk laat zien dat jullie volop bezig zijn."   |
-| "De site scoort slecht op mobiel."             | "Op een telefoon is het nummer niet aan te tikken; met één tik bellen scheelt een bezoeker overtypen." |
-| "Er is geen call-to-action."                   | "Een kort offerteformulier maakt het makkelijker om direct een aanvraag te doen, ook buiten werktijd." |
-| "Jullie missen content over jullie projecten." | "Foto's van afgeronde projecten ontbreken, terwijl die juist jullie vakwerk kunnen laten zien."        |
+A point is an observation the reader can check, not a judgment. "Er wordt onvoldoende naar
+de offerte gestuurd" is a judgment; "op de pagina's Diensten en Projecten staat geen knop
+naar de offerteaanvraag" is the same point, and they can open the page and see it.
+
+Write each point as fault plus gain, as two sentences or joined with a comma, never with a
+colon or a semicolon:
+
+| Verdict, judgment or technique (never)         | Chance from the customer's side                                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| "Jullie website is verouderd."                 | "Het laatste project op de homepage is uit 2018, terwijl recent werk laat zien dat jullie volop bezig zijn."                   |
+| "Er wordt te weinig naar de offerte gestuurd." | "Op de pagina's Diensten en Projecten staat geen knop naar de offerteaanvraag, juist waar een bezoeker beslist."               |
+| "Er is geen call-to-action."                   | "Op de contactpagina staat geen formulier, terwijl een kort offerteformulier ook buiten werktijd een aanvraag mogelijk maakt." |
+| "Jullie missen content over jullie projecten." | "Foto's van afgeronde projecten ontbreken, terwijl die juist jullie vakwerk kunnen laten zien."                                |
 
 Tie a point to the opening where it is true: forty years of work and not one photo of it is
 one thought, and it is the thought the reader remembers.

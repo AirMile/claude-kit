@@ -23,8 +23,10 @@ Settle these before searching, from the argument, then the project, then one Ask
 - **Proof**: the delivered client the letter will cite. Read its case (a project page, a
   `docs/pages/` brief) and take the **reasons** from what that project fixed. No case in this
   sector → say so first: without proof this list is for a warm introduction only.
-- **Reasons**: 4 to 6 things a visitor can see on the home page. Default: reads badly on a
-  phone, no way to ask for a quote, no photos of own work, visibly broken, visibly out of date.
+- **Reasons**: 4 to 6 things a visitor can see on the site, starting at the home page.
+  Default: reads badly on a phone, no way to ask for a quote, no photos of own work, visibly
+  broken, visibly out of date. A contact form anywhere on the site is a way to ask: "no way"
+  is no form at all, or a promised form or quote button that leads to none.
 - **Fit**: size band, legal form if the project's outreach rules depend on it, and what is
   excluded (chains, groups where head office decides, one-person shops).
 - **Budget**: sites to look at, default 20. The run ends there, or earlier when the names run
@@ -53,21 +55,21 @@ never "has no site". No names at all → stop and report that.
 `node "${CLAUDE_SKILL_DIR}/scripts/site-facts.js" <url> [url ...]` prints one JSON object per
 site. Read the JSON; don't re-fetch by hand. It tells where to look, nothing more.
 
-| Field                                | Read it as                                                      |
-| ------------------------------------ | --------------------------------------------------------------- |
-| `error: certificate …`               | Visitors get a browser warning. A reason; never bypass it       |
-| `error: http …`, `not html`          | Blocked or broken for the script. Says nothing yet: look        |
-| `error` otherwise                    | Down, or the address is wrong: check the address first          |
-| `movedHost: true`                    | Lands on another domain: find out whose before dropping it      |
-| `thin: true`                         | Too little text to count: a script-built or a nearly empty page |
-| `telLinks: 0`                        | Maybe no phone number to tap                                    |
-| `quoteLinks: 0` with `forms: 0`      | Maybe no way to ask for a quote                                 |
-| `viewport: null`                     | Maybe not built for a phone                                     |
-| `images`, `years`, `generator`, `ms` | Background only                                                 |
+| Field                                            | Read it as                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------- |
+| `error: certificate …`                           | Visitors get a browser warning. A reason; never bypass it       |
+| `error: http …`, `not html`                      | Blocked or broken for the script. Says nothing yet: look        |
+| `error` otherwise                                | Down, or the address is wrong: check the address first          |
+| `movedHost: true`                                | Lands on another domain: find out whose before dropping it      |
+| `thin: true`                                     | Too little text to count: a script-built or a nearly empty page |
+| `quoteLinks: 0` with `forms: 0`                  | Maybe no way to ask for a quote                                 |
+| `viewport: null`                                 | Maybe not built for a phone                                     |
+| `telLinks`, `images`, `years`, `generator`, `ms` | Background only                                                 |
 
-Background never becomes a reason. A footer year says the year was updated, not that the site
-is new or old; a CMS version is not something a visitor sees; one fetch from one machine is
-not a speed measurement.
+Background never becomes a reason. A phone makes a number tappable without a `tel:` link, so
+"cannot be tapped" is never a reason or a letter point. A footer year says the year was
+updated, not that the site is new or old; a CMS version is not something a visitor sees; one
+fetch from one machine is not a speed measurement.
 
 ## 3. Look
 
@@ -79,7 +81,7 @@ evidence. No browser → nothing is seen, so nothing is usable: write the names 
 Only what is seen here is a reason; a count that looking does not confirm is dropped, and a
 fault no count hinted at counts in full. Write down what a customer would notice: a heading
 that breaks mid-word, text over an image, a notice covering the page, a quote button that is
-there after all. Check that the site names this business and place. Note what it shows about
+there after all, or one that is on the home page only (open the menu and one service page). Check that the site names this business and place. Note what it shows about
 size (staff, vans, "since 1992").
 
 ## 4. Check fit

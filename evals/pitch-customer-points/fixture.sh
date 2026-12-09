@@ -39,7 +39,7 @@ Plan: acquisition-plan.md
 ## Frame
 
 - Sector and places: schilders, Maassluis
-- Reasons (at least two, each seen on a phone): no phone number to tap, reads badly on a phone, visibly out of date
+- Reasons (at least two, each seen on a phone): no way to ask for a quote, reads badly on a phone, visibly out of date
 - Fit: 10 to 35 staff
 
 Status values: `new`, `intro asked`, `intro agreed`, `letter sent`, `talk`, `quote`,
@@ -60,6 +60,8 @@ Recheck each point on a phone on the day the letter goes: a site can have change
 1. On a phone the phone number cannot be tapped: it is plain text on the home and contact page.
 2. On a phone the cookie notice covers the lower third of the screen.
 3. The footer spells their own name as "Schildersbedrijf De Vreis" and says "© 2015".
+4. The button "Offerte aanvragen" is only on the home page: the menu and the pages Diensten and Projecten have no link to the quote form.
+5. On a phone the home page scrolls sideways into an empty white strip beside the page; no text or button is in it.
 
 Leave out: the contact page has a working form, and the project page shows photos of finished work.
 

@@ -706,8 +706,7 @@ them. It never contacts anyone and never collects e-mail addresses.
 
 The reasons come from the client case the letter will cite. Names come from a business register
 or trade list and web search; a domain is never guessed. A script (`scripts/site-facts.js`)
-counts what the home page offers a visitor (a phone number to tap, a way to ask for a quote,
-forms, images) and names a certificate error. Those counts only say where to look: every site
+counts what the home page offers a visitor (a way to ask for a quote, forms, images) and names a certificate error. Those counts only say where to look: every site
 is then opened in the browser at phone width, up to a budget (default 20), and only what was
 seen there counts. A business is usable with two seen reasons; size and legal form are checked
 or marked "not checked", never guessed. The note holds the list, one letter point per seen
@@ -740,8 +739,8 @@ Writes the first message to one business you name, from the project's pitch temp
 never sends anything.
 
 ```
-/pitch voorend-vlaardingen.nl                        one business, by its site
-/pitch interbouwservice.nl | geen klikbaar nummer    with what you noticed, as a hint
+/pitch voorend-vlaardingen.nl                             one business, by its site
+/pitch interbouwservice.nl | offerteknop alleen op home   with what you noticed, as a hint
 ```
 
 The template (`Pitch template.md`, created on the first run and yours to edit) fixes the

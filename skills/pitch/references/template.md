@@ -5,7 +5,9 @@ copy rules. The message text is Dutch because the sender writes in Dutch: transl
 sentences once when the user's language differs. `<…>` is filled per business, `{…}` is filled
 once per project from the plan, everything else is copied as it stands. A draft that goes by
 post opens with `Betreft:` where the template says `Onderwerp:`. `{naam afzender}` is a
-person's name from the plan or the user, never left open and never guessed.
+person's name from the plan or the user, never left open and never guessed. The subject stays
+plain: the sender writes their own. The message itself has no colon and no semicolon, also
+not in the sender paragraph: they make a mail read as machine-written.
 
 ```markdown
 ---
@@ -18,7 +20,7 @@ date: <YYYY-MM-DD>
 
 ## Message
 
-Onderwerp: <bedrijf>: <wat punt 1 oplevert, in een paar woorden>
+Onderwerp: De website van <bedrijf>
 
 Beste <voornaam>,
 
@@ -67,14 +69,15 @@ is the first two paragraphs; the third and the sign-off are the sender's.
 > om de ervaring en professionaliteit van Voorend ook online sterker naar voren te laten komen.
 >
 > Tijdens onze analyse vielen ons twee concrete verbeterpunten op. Zo ontbreken foto's van
-> afgeronde projecten, terwijl die juist jullie vakwerk kunnen laten zien. Daarnaast maakt een
-> kort offerteformulier het voor bezoekers makkelijker om direct een aanvraag te doen, ook
-> buiten werktijd. In een praktijkvoorbeeld bij een dienstverlener aan huis leidde een
+> afgeronde projecten, terwijl die juist jullie vakwerk kunnen laten zien. Daarnaast staat
+> op de contactpagina geen formulier, terwijl een kort offerteformulier het voor bezoekers
+> makkelijker maakt om direct een aanvraag te doen, ook buiten werktijd. In een praktijkvoorbeeld bij een dienstverlener aan huis leidde een
 > makkelijker bereikbaar offerteformulier tot 45% meer boekingen.
 >
-> Bij Your Media First ontwerpen en bouwen we websites volledig op maat. We verzorgen het hele
-> traject binnen ons bureau: van paginastructuur en teksten tot fotografie, webdesign en de
-> bouw van de website. Zo hebben jullie van begin tot eind één aanspreekpunt.
+> Bij Your Media First ontwikkelen we websites volledig op maat. We werken niet met
+> standaardtemplates, maar bouwen alles vanaf de basis op. We verzorgen het volledige traject
+> inhouse, van strategie, paginastructuur en websiteteksten tot professionele fotografie,
+> webdesign en de technische realisatie. Zo hebben jullie van begin tot eind één aanspreekpunt.
 >
 > We hebben onze ideeën uitgewerkt in een concreet voorstel. Hebben jullie binnenkort een
 > halfuur tijd voor een vrijblijvende kennismaking? We komen graag bij jullie langs om het

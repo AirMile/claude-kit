@@ -56,28 +56,29 @@ anywhere else, and written only in the draft's salutation.
 
 ## 2. Find the two points
 
-Open the site in the browser at phone width (375 px), then at desktop width, and walk the
-route of their customer: arrive, understand what they do, see proof of work, ask for a quote
-or call. A screenshot is only to see a fault; keep none. Reset the viewport afterwards. Letter
+First name how this site earns itself back: which visitor must do what (`references/points.md
+§ Value`, from step 1's facts). Open the site in the browser at phone width (375 px), then at
+desktop width, and walk that visitor's route from every page they decide on (home, a service
+page, a project page, the menu): not whether a form exists, but whether they reach it from
+there. A screenshot is only to see a fault; keep none. Reset the viewport afterwards. Letter
 points in a note and the user's hint are where to look first; each is seen again or dropped.
 
-Rank what was seen by `references/points.md § Points` and take the two highest, from different
-groups when two groups have one. A point must change what their customer can do, see or
-decide: a blemish only the owner notices (a spelling mistake, also in their own name, a
-footer year) is never a point. Each point is written as:
-
-- what is missing or goes wrong, concrete enough that they can find it (quoted where it is
-  text on the page), and
-- what the visitor or the business gains once it is there, tied to something from step 1
-  where it fits ("foto's van afgeronde projecten, terwijl die juist jullie vakwerk laten zien").
+Rank what was seen by `references/points.md § Points`: point one from the value route, point
+two the highest from another group, the same group only when no other has one. A point must change what their customer can do, see or decide: a
+blemish only the owner notices (a spelling mistake, a footer year) is never a point. Each
+point is what is missing, named so that they can find it (the page, the quoted text), plus
+what the visitor or the business gains once it is there, tied to step 1 where it fits.
 
 Rules:
 
-- Worded as a chance, from the customer's side. Never a verdict ("verouderd", "slecht",
-  "onprofessioneel"), never technique (CMS, scores, code, SEO rank), never taste.
+- Worded as a chance, from the customer's side. Never a verdict ("verouderd", "slecht"),
+  never technique (CMS, scores, code, SEO rank), never taste, and never a judgment the reader
+  cannot check ("te weinig gestuurd naar de offerte"): name the pages and what they lack.
 - Only what was seen today. A stopped certificate or a bot check is not bypassed.
-- A third strong point is noted under the draft as spare, not added to the message.
-- Fewer than two seen points, or only "looks abandoned" → no draft: report which.
+- What only a real phone decides (whether a number can be tapped: it can, also without a
+  `tel:` link) is never a point, also when a note or a hint says "on a phone".
+- A third strong point is noted under the draft as spare. Fewer than two seen points, or
+  only "looks abandoned" → no draft: report which.
 
 **Evidence sentence** (the "45% meer boekingen" line): only a figure the plan or the project's
 template lists with its source, belonging to one of the two chosen points; what the plan
@@ -91,20 +92,19 @@ today` in place of the `Seen` line. No note for this business → no draft.
 ## 3. Write
 
 Fill the project's template, in the user's language. The sender paragraph and the sign-off
-are copied as they stand. Then check the draft against this list and fix it before writing:
+are copied as they stand, but for a colon or semicolon. Then check the draft against this list and fix it before writing:
 
-- 120 to 200 words between salutation and sign-off; four paragraphs; no bullet list.
-- Paragraph 1: the opening, nothing about the sender's offer. Paragraph 2: two points.
+- 120 to 220 words between salutation and sign-off; four paragraphs; no bullet list.
+  Paragraph 1: the opening, nothing about the sender's offer. Paragraph 2: two points.
 - One ask. The proposal sentence ("uitgewerkt in een concreet voorstel") only when the user
   said a proposal for this business exists; otherwise the template's variant without it.
-- Voice (`ik`, `we`) and form of address (`jullie`, `u`) as the template has them.
-- Subject line, for post a `Betreft:` line: the business name and what point one gains,
-  eight words at most, no exclamation mark, nothing that reads as a reply (`Re:`).
+- Voice (`ik`, `we`) and address (`jullie`, `u`) as the template has them. Subject (post:
+  `Betreft:`) always "De website van <bedrijf>". No colon or semicolon after that label.
 - No placeholder left but `[voornaam]`. Open `{…}` or sourceless fixed figure → no draft: ask.
 
-**Channel** comes from the plan, never from this skill. The plan forbids or has not verified
-e-mail to this business (no consent) → the draft is for the first direct channel the plan
-does allow, usually a letter by post: `Channel: post · e-mail: <the plan's rule>`, repeated
+**Channel** comes from the plan, never from this skill. A channel the plan's latest dated
+entry says the sender chooses decides, with the rule it sets aside named on the Channel line. Else: the plan forbids or has not verified e-mail to this business → the first direct channel
+it does allow, usually post: `Channel: post · e-mail: <the plan's rule>`, repeated
 in the report. The template stays the text, also when the plan holds a letter of its own:
 name that letter in the report. No direct channel at all (introductions only) → no draft.
 

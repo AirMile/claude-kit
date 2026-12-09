@@ -18,7 +18,7 @@ status: <n> usable after looking at <n> sites
 
 - Sector and places: <…>
 - Proof: <client, and since when it is live>
-- Reasons (at least two, each seen on a phone): <the list>
+- Reasons (at least two, each seen at phone width in a browser): <the list>
 - Fit: <size band, legal form, exclusions>
 
 Status values: `new`, `intro asked`, `intro agreed`, `letter sent`, `talk`, `quote`,
