@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: pitch-story-year
+tags: [pitch]
+context:
+  scaffold_script: fixture.sh

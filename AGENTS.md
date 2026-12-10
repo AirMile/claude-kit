@@ -29,7 +29,7 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   (SessionStart, + test) reports a missing folder, docs link or view note (when `§ Backlog`
   names a Todoist project) in one line, silent when all is fine or no Obsidian folder is named
 - `skills/<name>/scripts/`: deterministic helpers (commit: `staging-check.js`, setup:
-  `migrate-v1.js` and `detect-tools.js` (+ test: Test/Lint/Build/Security/Quality from manifests), scan: `seo-facts.js`, prospects: `site-facts.js` (+ test), design-page: `craft-check.js` (+ test; evaluated in the page, like audit's `references/page-check.js`), codex: `codex-status.js`), called via `${CLAUDE_SKILL_DIR}` and allowed in the
+  `migrate-v1.js` and `detect-tools.js` (+ test: Test/Lint/Build/Security/Quality from manifests), scan: `seo-facts.js`, prospects: `site-facts.js` (+ test), pitch: `page-facts.js` (+ test: years, roles and links of a prospect's pages, `--check` for quotes), design-page: `craft-check.js` (+ test; evaluated in the page, like audit's `references/page-check.js`), codex: `codex-status.js`), called via `${CLAUDE_SKILL_DIR}` and allowed in the
   skill's `allowed-tools`
 - `rules/frontend.md`: path-scoped user rule; plugins can't ship rules, so it is symlinked to
   `~/.claude/rules/frontend.md` (see README)

@@ -7,21 +7,29 @@ must think "they looked at us", not "they send this to everyone".
 
 Four kinds of fact, the strongest first. A fact counts only with the page it stands on.
 
-1. **Occasion**: something dated this year or next. An anniversary counted from a founding
-   year the site states, a move, a new branch, a new service, a vacancy that shows growth.
-   "Mooi dat jullie dit jaar veertig jaar bestaan!"
-2. **Their own words**: what they say sets them apart, quoted or closely followed. A family
+1. **Occasion**: something dated this year or next. A round anniversary (`page-facts.js`
+   counts it as `round`; the words by the year say what began) from a beginning, a move,
+   a new branch, a new service, a vacancy that shows growth. "In 1997 begonnen, volgend jaar dus
+   dertig jaar. Een mooie mijlpaal!"
+2. **Long history**: twenty years or more in one place, also without a round number. The
+   year and the place, then what that means for them: "al sinds 1934 gevestigd in
+   Vlaardingen. Met zoveel jaar vakmanschap hebben jullie een mooi verhaal te vertellen!"
+3. **Their own words**: what they say sets them apart, quoted or closely followed. A family
    business in its second generation, a specialism few others have, a promise ("binnen een
    uur op locatie").
-3. **Their work**: a named project, a kind of client, a recognition or membership they show.
-4. **Years and place**: since when and where. Never an opening by itself unless it leads into
-   kind 1 ("al sinds 1986 actief in Vlaardingen. Mooi dat jullie dit jaar veertig jaar bestaan!").
+4. **Their work**: a named project, a kind of client, a recognition or membership they show.
 
-Take one thought, not a list: the highest kind the site gives, with a second fact only where
-the two read as one remark. At most two short sentences and one year, before the template's
-fixed "Toen ik jullie website bekeek" sentence. No full date, no
+Take the highest kind the site gives, and one thought, not a list: a second fact only where
+the two read as one remark. A year their site states beats a finer detail without one: the
+owner reads their own founding year as "they know us". At most two short sentences and one
+year, before the template's fixed "Toen ik jullie website bekeek" sentence. No full date, no
 change of owner, no staff count added for weight: every extra fact makes it read as looked
 up. Test: said aloud to the owner it sounds like a remark, not their about page read back.
+
+The year is worded as the site words it. Where the site says the business was founded:
+"opgericht in". Where it says a story, a family or a predecessor began ("ons verhaal begint
+in 1967 met een witgoedwinkel"): "jullie verhaal begon in 1967, volgend jaar zestig jaar
+geleden", never that the business was founded then or exists that long.
 
 | Weak (fits any competitor)                              | Specific (fails the swap test)                                            |
 | ------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -93,9 +101,12 @@ text in the page. So "the phone number cannot be tapped" is never a point, whate
 page's code says, unless the user says they saw it on a phone that day. The same holds for
 anything else only a device can show.
 
-A point is an observation the reader can check, not a judgment. "Er wordt onvoldoende naar
-de offerte gestuurd" is a judgment; "op de pagina's Diensten en Projecten staat geen knop
-naar de offerteaanvraag" is the same point, and they can open the page and see it.
+A point is an observation, not a judgment, and it is short. The message says what is
+missing in one plain sentence ("Zo ontbreekt een contact- of offerteformulier") and what the
+visitor gains in the next; which pages were walked and what each lacks goes in the `Seen`
+line with its link, where the sender checks it in one click. One detail in the message only
+where it helps the reader find it (the button that leads nowhere, quoted). "Er wordt
+onvoldoende naar de offerte gestuurd" stays a judgment: say what is not there.
 
 Write each point as fault plus gain, as two sentences or joined with a comma, never with a
 colon or a semicolon:

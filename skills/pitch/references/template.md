@@ -7,7 +7,9 @@ once per project from the plan, everything else is copied as it stands. A draft 
 post opens with `Betreft:` where the template says `Onderwerp:`. `{naam afzender}` is a
 person's name from the plan or the user, never left open and never guessed. The subject stays
 plain: the sender writes their own. The message itself has no colon and no semicolon, also
-not in the sender paragraph: they make a mail read as machine-written.
+not in the sender paragraph: they make a mail read as machine-written. `## Style` is where
+the sender's own preferences go (the greeting, a favourite opening, sentences they always
+rewrite, a sent mail as the example): the skill follows it on wording, never on facts.
 
 ```markdown
 ---
@@ -39,6 +41,13 @@ makkelijker maakt, en wanneer>. <Bewijszin, alleen met een cijfer uit de lijst h
 
 {Afsluiting},
 {naam afzender}
+
+## Style
+
+- Greeting: `Beste <voornaam>,`.
+- <bedrijf>: in full in the subject and at first mention, after that without its trade word
+  and with its initials (Aannemingsbedrijf A. van der Lugt, then A. van der Lugt).
+- <The sender's own: what they changed in a draft before sending, one line each.>
 
 ## Ask
 

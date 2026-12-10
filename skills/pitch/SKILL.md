@@ -3,14 +3,14 @@ name: pitch
 description: Write the first message to one named business from the project's pitch template - an opening that shows who they are, two improvement points seen on their own site, the sender's offer and one ask. Use with /pitch.
 disable-model-invocation: true
 argument-hint: "<url or business> [| what you noticed] [; next business …]"
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/page-facts.js" *)
 ---
 
 # Pitch
 
-Turns one business into one message that could only have been written to that business: the
-template fixes the shape, this skill supplies a short opening that shows the sender knows who
-they are and two improvement points their customer would feel. It never sends, never changes
-a status and never writes a claim it did not see. `/outreach` decides who is next.
+One business, one message that could only have been written to it: the template fixes the
+shape, this skill supplies an opening that shows who they are and two points their customer
+feels. It never sends, changes a status or writes a claim it did not see; `/outreach` does.
 
 ## 0. Read
 
@@ -18,41 +18,45 @@ Folder: the Obsidian folder `AGENTS.md § Backlog` names (invoking this skill is
 write there; follow the `obsidian` skill), otherwise cwd. Read:
 
 - **Plan**: the note the user names, else the one the prospect notes link to, else
-  `docs/product.md`: the sender, the offer, the allowed channels, what may be promised, and
-  any proof figure with its source.
+  `docs/product.md`: sender, offer, allowed channels, what may be promised, proof figures.
 - **Template**: `Pitch template.md` (cwd: `pitch-template.md`). Missing → create it from
   `${CLAUDE_SKILL_DIR}/references/template.md`, with the sender paragraph, sign-off and
   sender's name from the plan; not in the plan → one AskUserQuestion. From then on the
-  project's copy rules: the user edits it, this skill follows it.
+  project's copy rules: the user edits it, this skill follows it. Its `## Style` wins over
+  `references/points.md` on how to say something, never on what may be claimed.
 - **Prospect notes** (`Prospects *.md`, cwd: `prospects-*.md`): the row and letter points of
   each named business, when it has them.
-- **Drafts**: `Outreach drafts.md` (cwd: `outreach-drafts.md`). A business that already has a
-  draft there → say so and ask before writing a second.
+- **Drafts**: `Outreach drafts.md` (cwd: `outreach-drafts.md`). Has a draft there → ask first.
 
 The argument names the businesses, five a run at most. A note after `|` is a hint about where
 to look, never a point by itself. No site named → the prospect note's, else ask; never guess.
 
 ## 1. Know the business
 
-Read their own site: home, the about page, the contact page, and a project or news page when
-there is one. Collect facts with the page each stands on:
+First `node "${CLAUDE_SKILL_DIR}/scripts/page-facts.js" <home> <about> <contact>`, then for
+a history, team or project page its `links` show (labels that look alike are two pages). It
+prints every year with its words and `round` (the count, were that year the beginning) and
+each role passage: a timeline far down the page is where the start year and the owner stand. An
+`error`, `cut`, an `…Omitted` count or `textChars` under 400 → that page in the browser.
+Then read the pages and collect, each with its URL: since when and where, the trade and who
+they work for, what sets them apart in their own words (quote it), and anything dated.
 
-- since when, where, which trade, what they specialise in and who they work for
-- what they say sets them apart, in their own words (quote it)
-- something dated: an anniversary, a move, a new branch, a vacancy, a recent project
-
-Choose the opening by `${CLAUDE_SKILL_DIR}/references/points.md § Opening`: one thought in
-at most two short sentences and one year, never facts in a row. It must fail the swap test:
-put a competitor's name in the sentence; if it still reads true, it is not specific. Rules:
+Choose the opening by `${CLAUDE_SKILL_DIR}/references/points.md § Opening`: one thought, at
+most two short sentences and one year, that no longer reads true with a competitor's name
+in it (the swap test). Rules:
 
 - Only facts their own site states: no reviews, registers or social media, nothing personal.
-- An anniversary only from a founding year the site states, counted against today's date.
-- Never praise the site that the next paragraph improves. Praise the business.
-- No fact that passes the swap test → no draft: say what was missing.
+- A year as the site words it: "ons verhaal begint in 1967" is their story, counted as that,
+  never "opgericht in 1967". A copyright year is no beginning.
+- Praise the business, never the site the next paragraph improves. No such fact → no draft.
+- "No year" or "names no person" under a draft is a claim too: only when the script's
+  `years` and `roles` for home and about show none.
 
-**Salutation**: the name the user gave, else the owner or contact person their own site
-names (two owners → both first names); otherwise leave `[voornaam]`. Never looked up
-anywhere else, and written only in the draft's salutation.
+**Name**: in full in the subject and at first mention, after that without its trade word
+(`Aannemingsbedrijf A. van der Lugt` → `A. van der Lugt`): initials kept, never shorter.
+**Salutation**: the template's greeting with the name the user gave, else the owner or
+directors their site names, a timeline entry too (two → both first names, more → who joined
+last), else `[voornaam]`. A person's name comes from nowhere else, only into the salutation.
 
 ## 2. Find the two points
 
@@ -60,39 +64,33 @@ First name how this site earns itself back: which visitor must do what (`referen
 § Value`, from step 1's facts). Open the site in the browser at phone width (375 px), then at
 desktop width, and walk that visitor's route from every page they decide on (home, a service
 page, a project page, the menu): not whether a form exists, but whether they reach it from
-there. A screenshot is only to see a fault; keep none. Reset the viewport afterwards. Letter
-points in a note and the user's hint are where to look first; each is seen again or dropped.
+there. Keep no screenshot; reset the viewport afterwards. Letter points in a note and the
+user's hint are where to look first; each is seen again or dropped.
 
 Rank what was seen by `references/points.md § Points`: point one from the value route, point
-two the highest from another group, the same group only when no other has one. A point must change what their customer can do, see or decide: a
-blemish only the owner notices (a spelling mistake, a footer year) is never a point. Each
-point is what is missing, named so that they can find it (the page, the quoted text), plus
-what the visitor or the business gains once it is there, tied to step 1 where it fits.
-
-Rules:
+two the highest from another group (the same only when no other has one). In the message a
+point is one plain sentence of what is missing and one of what the visitor gains. The pages,
+quotes and widths that prove it go in the `Seen` line, each with its link; the message
+carries at most one such detail, where it helps them find it. Rules:
 
 - Worded as a chance, from the customer's side. Never a verdict ("verouderd", "slecht"),
-  never technique (CMS, scores, code, SEO rank), never taste, and never a judgment the reader
-  cannot check ("te weinig gestuurd naar de offerte"): name the pages and what they lack.
-- Only what was seen today. A stopped certificate or a bot check is not bypassed.
-- What only a real phone decides (whether a number can be tapped: it can, also without a
-  `tel:` link) is never a point, also when a note or a hint says "on a phone".
-- A third strong point is noted under the draft as spare. Fewer than two seen points, or
-  only "looks abandoned" → no draft: report which.
+  never technique (CMS, scores, code, SEO rank), never taste, and never a point whose `Seen`
+  line the sender cannot open and check.
+- Only what was seen today, no certificate stop or bot check bypassed. What only a real
+  phone decides (a number that can be tapped) is never a point.
+- A third strong point → `Spare`. Under two seen, or only "looks abandoned" → no draft.
 
 **Evidence sentence** (the "45% meer boekingen" line): only a figure the plan or the project's
-template lists with its source, belonging to one of the two chosen points; what the plan
-forbids wins over the template. None → left out. Never a figure from memory, never a promise
-of more requests, revenue or ranking, a client's name only with the plan's permission.
+template lists with its source, for one of the two points; what the plan forbids wins. Never
+a figure from memory, a promise of more requests or revenue, or a client's name unpermitted.
 
-No browser → nothing can be seen today. Work only from a prospect note's letter points and
-row: mark the draft `not rechecked` on top and list the points as `From the note, not seen
-today` in place of the `Seen` line. No note for this business → no draft.
+No browser → work only from a prospect note's row and letter points: `not rechecked` on
+top, `From the note, not seen today` in place of the `Seen` line. No note → no draft.
 
 ## 3. Write
 
 Fill the project's template, in the user's language. The sender paragraph and the sign-off
-are copied as they stand, but for a colon or semicolon. Then check the draft against this list and fix it before writing:
+are copied as they stand, but for a colon or semicolon. Check the draft and fix it:
 
 - 120 to 220 words between salutation and sign-off; four paragraphs; no bullet list.
   Paragraph 1: the opening, nothing about the sender's offer. Paragraph 2: two points.
@@ -102,21 +100,24 @@ are copied as they stand, but for a colon or semicolon. Then check the draft aga
   `Betreft:`) always "De website van <bedrijf>". No colon or semicolon after that label.
 - No placeholder left but `[voornaam]`. Open `{…}` or sourceless fixed figure → no draft: ask.
 
-**Channel** comes from the plan, never from this skill. A channel the plan's latest dated
-entry says the sender chooses decides, with the rule it sets aside named on the Channel line. Else: the plan forbids or has not verified e-mail to this business → the first direct channel
-it does allow, usually post: `Channel: post · e-mail: <the plan's rule>`, repeated
-in the report. The template stays the text, also when the plan holds a letter of its own:
-name that letter in the report. No direct channel at all (introductions only) → no draft.
+**Channel** comes from the plan. One its latest dated entry says the sender chooses decides,
+with the rule it sets aside on the Channel line. Else: e-mail forbidden or not verified → the
+first direct channel it allows, usually post: `Channel: post · e-mail: <the plan's rule>`.
+The plan holds a letter of its own → name it in the report. Introductions only → no draft.
 
-**Fresh reader**, before the file is written: one subagent (Agent tool) gets only the drafts
-with the lines under them and judges each as the recipient. Faults: the opening reads as
-looked-up data in a row; their customer gains nothing from a point; a claim is not in the
-lines under the draft. A fault → fix it once by the rules above, which still decide (no
-source → out, under two points → no draft), and ask again; one left → `Reader: <its words>`
-above the draft. No Agent tool or a failed call → judge it yourself: `reader: self`.
+**Check**, before the file is written (a `not rechecked` draft: only the recipient reading).
+First the script again, `--check <url> "<quote>" …`, for every quoted text under the drafts:
+`MISSING` or `ERROR` → find it in the browser, else drop the claim; `found` prints the link
+for the line. Then one subagent (Agent tool) gets only the drafts, the lines under them and
+the template, and opens the linked pages itself. It reports what the site contradicts (a
+quote on another page, a form that is there, a person or year the lines call absent, a
+year that began something else, a name cut short), then reads each message as the recipient: an
+opening that reads as data in a row, a point their customer gains nothing from. A fault →
+fix it once by the rules above (no source → out, under two points → no draft) and ask again;
+one left → `Check: <its words>` above the draft. No Agent tool or a failed call → do its
+part yourself: `check: self`.
 
-Write to `Outreach drafts.md` (cwd: `outreach-drafts.md`), a dated section on top, per draft.
-Never change a prospect row, a status or the outreach log: `/outreach` settles what went out.
+Write to `Outreach drafts.md` (cwd: `outreach-drafts.md`), a dated section on top, per draft:
 
 ```markdown
 ### <Business> (<place>)
@@ -125,8 +126,8 @@ Channel: <channel, or the rule that stops it>
 
 <a fenced `text` block, never a quote: the subject line, a blank line, the message>
 
-- Sources: <fact> (<page URL>) · <evidence figure, if used> (<its source>)
-- Seen <date>: <point> (<page>, <width>) · <point> (<page>, <width>)
+- Sources: <fact> (<link>) · <evidence figure, if used> (<its source>)
+- Seen <date>: <point> (<link>, <width>) · <point> (<link>, <width>)
 - Spare: <third point, or "none">
 - Left out: <hints and letter points not confirmed; what the site does well>
 - Before sending: recheck both points on a phone that day · check the name
@@ -141,10 +142,9 @@ businesses  <n> named · <n> drafted · <n> no draft
 <business>  no draft: <one point | site in order | no specific fact | no site | no channel>
 channel     <channel> · <the plan's rule that stops e-mail, if any>
 evidence    <figure and source | left out: none listed>
-reader      <n> passed · <n> rewritten · <n> flagged | self
+check       <n> quotes found · <n> passed · <n> rewritten · <n> flagged | self
 written     <file>
-next        read each draft aloud, recheck on a phone, send by <channel> · /outreach <what went out>
+next        open each link, recheck on a phone, send by <channel> · /outreach <what went out>
 ```
 
-Under it, in prose: hints not confirmed, a letter the plan holds, what the user must supply (a
-name, a source for a figure, whether a proposal exists), per draft the sentence to check first.
+Under it: hints not confirmed, what the user must supply, per draft the sentence to check.

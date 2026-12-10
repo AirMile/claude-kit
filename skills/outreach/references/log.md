@@ -16,7 +16,7 @@ status: round <n>
 
 ## Tried
 
-Kind: `search`, `search proposed`, `intro ask`, `letter`, `visit`, `follow-up`, `reply`.
+Kind: `search`, `search proposed`, `pitch proposed`, `intro ask`, `letter`, `visit`, `follow-up`, `reply`.
 Result: `drafted`, `proposed`, `sent <date>`, `no answer after <n> days`, `answer: <what>`, `talk <date>`,
 `quote`, `client`, `stopped: <why>`.
 

@@ -731,7 +731,8 @@ introducer, channel and angle; a combination the log holds with a result is not 
 a second touch to the same business takes another angle, and against a round without result
 only one thing changes at a time. A channel the plan forbids or has not verified (cold e-mail
 in the Netherlands) is never drafted for. A new search is handed to `/prospects` as a frame.
-Drafts land in `Outreach drafts.md`, one log row per step.
+In a project with a pitch template a first approach is handed to `/pitch`, and a draft `/pitch`
+wrote is logged and left as it is. Drafts land in `Outreach drafts.md`, one log row per step.
 
 ### /pitch
 
@@ -745,14 +746,19 @@ never sends anything.
 
 The template (`Pitch template.md`, created on the first run and yours to edit) fixes the
 shape: an opening about them, two improvement points, the sender's paragraph, one ask. The
-opening is one short thought from their own site that would not fit a competitor (an
-anniversary counted from their founding year, their own words), never facts in a row. The two
+opening is one short thought from their own site that would not fit a competitor (a round
+anniversary, a long history in one place, their own words), never facts in a row. A script
+(`scripts/page-facts.js`) reads their pages first, so a start year or an owner's name in a
+timeline far down the page is not missed. The name keeps its initials. The two
 points are seen in the browser at phone width and ranked by what they cost a customer: cannot
 ask, cannot judge, cannot read, looks abandoned; a blemish only the owner notices (a spelling
-mistake, a footer year) is never a point. Before the drafts are written a fresh subagent
-reads each one as the recipient and sends back an opening that reads as looked-up data or a
-point without gain. A figure such as "45% more bookings" goes in only with its
-source in the template; the proposal sentence only when a proposal exists. Fewer than two
+mistake, a footer year) is never a point. In the message a point is short; the pages and
+quotes that prove it stand under the draft, each with a link that opens the page at the
+quote. Before the drafts are written the script checks every quote against its page and a
+fresh subagent opens the linked pages itself, reports what the site contradicts and reads
+each draft as the recipient. A figure such as "45% more bookings" goes in only with its
+source in the template; the proposal sentence only when a proposal exists. The template's
+`Style` section holds the sender's own wording (greeting, favourite opening). Fewer than two
 seen points or no specific fact means no draft. A channel the plan forbids (cold e-mail) is
 named above the draft. Drafts land in `Outreach drafts.md`, where `/outreach` finds them.
 
