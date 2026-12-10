@@ -1003,7 +1003,8 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   - **Context menu**: **Compact** and **Clear**, run at once or when the running turn ends.
   - **Limit**, a switch: `⏸ Off` (no pause; the default) or `⏸ Limit` (pause at the plan
     limit, the cache warm while work is open).
-  - **Warm**, a switch a press cycles: `♨ Off` (no pings; the default) → `♨ Warm` (keep the
+  - **Warm**, a switch a press cycles: `♨ Off` (no pings; the default; it reads `♨ Auto` while
+    Limit is on, since Limit still warms the cache while work is open) → `♨ Warm` (keep the
     cache warm while idle; `♨×3` after it counts the pings) → `♨ Compact` (the same, and a
     large context is compacted first); see Keep warm. Both are set apart, so Limit and Warm
     can be on together, and kept per chat, over a reload or restart; a new chat starts with
@@ -1049,9 +1050,10 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
 
 - **Plan limit pause**: only while the limit button reads `⏸ Limit` for this chat (`/limit on|off`).
   When the 5-hour limit nears 100%, the chat pauses before
-  its next model request. The pause point is 95%, lower when the percentage climbs fast
-  between two readings (other chats and agents count too: the figure is account-wide), and
-  2 points stay free. While paused, prompts and skill or prompt commands are kept and
+  its next model request. The pause point is 95% on Pro and 98% on Max (a point is a far
+  bigger share of a Max window; `/mode plan` shows which plan kit reads), lower when the
+  percentage climbs fast between two readings (other chats and agents count too: the figure
+  is account-wide), and 2 points (Pro) or 1 (Max) stay free. While paused, prompts and skill or prompt commands are kept and
   replayed in order at the reset; commands run as commands. Local commands keep working.
   A built-in that already ran is not replayed; kit says its existing effects stand.
   Attachments are not kept, and the hold message says so. A person's prompt is replayed as

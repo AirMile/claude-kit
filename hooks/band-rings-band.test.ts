@@ -37,6 +37,24 @@ test("on the right: the model and profile, then Limit and Warm, the context righ
   await ui.unmount();
 });
 
+test("Limit on with Warm off: the Warm button reads Auto, since Limit warms while work is open", async ($, on) => {
+  const w = bandWorld(on, { store: { limitHold: { s1: { limit: true, warm: "off" } } } });
+  await twice($);
+  const ui = await mountBand($, "desktop");
+  expect((await ui.find({ key: "kit-actions" }))?.text).toMatch(/⏸ Limit♨ Auto/);
+  await ui.press({ key: "kit-warm" }); // a press goes to Warm, as from Off
+  await wait();
+  expect((w.store.limitHold as Record<string, unknown>).s1).toEqual({ limit: true, warm: "warm" });
+  expect((await ui.find({ key: "kit-actions" }))?.text).toMatch(/⏸ Limit♨ Warm/);
+  await ui.press({ key: "kit-limit" }); // Limit off: the plain Off is back after the cycle
+  await wait();
+  await ui.press({ key: "kit-warm" });
+  await ui.press({ key: "kit-warm" });
+  await wait();
+  expect((await ui.find({ key: "kit-actions" }))?.text).toMatch(/⏸ Off♨ Off/);
+  await ui.unmount();
+});
+
 test("the terminal band keeps its text meters, draws no ring and asks agy nothing", async ($, on) => {
   const w = bandWorld(on, { surface: "terminal" });
   await twice($);

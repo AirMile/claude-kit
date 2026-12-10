@@ -3,7 +3,7 @@ import type { CommandSpec, EngineInterface } from "claude-code";
 import {
   getHold, limitInfo, limitPaused, resumeNow, setLimit, setWarm,
 } from "./limit-guard";
-import type { Warm } from "./limit-policy";
+import { type Warm, warmShown } from "./limit-policy";
 import { planCompact } from "./auto-compact";
 import { hasKept, keptCount, sendingNow } from "./limit-queue";
 
@@ -14,7 +14,7 @@ export const limitCommand: CommandSpec = {
   immediate: true,
 };
 
-const WARM = { off: "Off", warm: "Warm", compact: "Warm + compact" } as const;
+const WARM = { off: "Off", auto: "Auto", warm: "Warm", compact: "Warm + compact" } as const;
 
 const prompts = (n: number) => `${n} kept prompt${n === 1 ? "" : "s"}`;
 
@@ -47,7 +47,7 @@ export async function limitCommandRun($: EngineInterface, args: string) {
     hold.limit ? "Limit on" : "Limit off",
     info,
     /queued|kept/.test(info) ? "" : `${n} kept`,
-    `warm button: ${WARM[hold.warm]}`,
+    `warm button: ${WARM[warmShown(hold)]}`,
   ];
   return (
     `limit button: ${parts.filter(Boolean).join(" · ")}.` +

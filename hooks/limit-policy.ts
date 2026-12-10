@@ -4,23 +4,32 @@
 // The percentage is account-wide, so the rise between two of this session's readings also
 // counts what other chats and agents spent meanwhile. The pause point drops by three such
 // rises (they may land before the next reading), and two points stay free for keep-alives.
+// On Max a point is a far bigger share of the window than on Pro, so the fixed floors are one
+// point each there: the pause point tops out at 98 instead of 95.
+
+import type { Plan } from "./model-policy";
 
 export type Reading = { kind: string; percentUsed: number; resetsAt?: string };
 
 // Only the 5-hour window pauses: a weekly pause would last days, so the week is left to the user.
 const WINDOWS = ["five_hour"];
-const KEEP_FREE = 2; // points left for keep-alive pings
-const MIN_MARGIN = 3;
+const KEEP_FREE: Record<Plan, number> = { pro: 2, max: 1 }; // points left for keep-alive pings
+const MIN_MARGIN: Record<Plan, number> = { pro: 3, max: 1 };
 const MIN_STOP = 90; // never pause earlier than this
 export const PING_EVERY_MS = 50 * 60_000; // inside the 1-hour cache lifetime
 export const CACHE_LIFE_MS = 60 * 60_000; // later than this a ping would rebuild, not renew
 export const PING_HORIZON_MS = 5 * 60 * 60_000; // further away, a cold start is cheaper
 
-export function stopAt(rises: readonly number[]): number {
+export function stopAt(rises: readonly number[], plan: Plan = "pro"): number {
   const worst = Math.max(0, ...rises);
-  const margin = Math.max(MIN_MARGIN, Math.ceil(3 * worst));
-  return Math.max(MIN_STOP, 100 - margin - KEEP_FREE);
+  const margin = Math.max(MIN_MARGIN[plan], Math.ceil(3 * worst));
+  return Math.max(MIN_STOP, 100 - margin - KEEP_FREE[plan]);
 }
+
+// What the Warm button reads: with Limit on, Off is "Auto", since Limit still warms the cache
+// while work is open (a pause, background work, a wake-up). The stored value stays "off".
+export const warmShown = (h: Hold): Warm | "auto" =>
+  h.warm === "off" && h.limit ? "auto" : h.warm;
 
 // The windows still running (a reading whose reset has passed is stale) that reached `limit`;
 // the pause lasts until the last of them resets.

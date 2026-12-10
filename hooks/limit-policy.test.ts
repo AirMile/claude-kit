@@ -24,6 +24,14 @@ test("the pause point drops as the account burns faster", async () => {
   expect(stopAt([20])).toBe(90); // never earlier than 90
 });
 
+test("on Max the same percentage is a far bigger share, so the pause point sits later", async () => {
+  expect(stopAt([], "pro")).toBe(95);
+  expect(stopAt([], "max")).toBe(98);
+  expect(stopAt([0.2], "max")).toBe(98);
+  expect(stopAt([2], "max")).toBe(93); // the margin for fast climbs is the same on both
+  expect(stopAt([20], "max")).toBe(90); // never earlier than 90
+});
+
 test("only a running 5-hour window at the limit pauses", async () => {
   const at = (kind: string, pct: number, resetsAt = IN_2H) => ({
     kind,

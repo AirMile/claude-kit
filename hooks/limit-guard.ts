@@ -7,6 +7,7 @@ import type {
   TurnStepResult,
 } from "claude-code";
 
+import { getPlan } from "./plan";
 import {
   endPauseWarm,
   noteActive,
@@ -122,7 +123,7 @@ export async function noteLimits(
   }
   if (paused || !(await getHold($)).limit) return; // only the Limit switch pauses
   const now = await $.clock.now();
-  const hit = overLimit(readings, stopAt(rises), now);
+  const hit = overLimit(readings, stopAt(rises, await getPlan($)), now);
   if (hit) await pause($, hit.until, hit.percent, now);
 }
 

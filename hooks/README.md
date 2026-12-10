@@ -24,7 +24,7 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   open its pane
 - **Band**: the band above the prompt (`hooks/kit-band.tsx`: one line of usage, the Limit button
   (off (default) or on: pause + warm while work is open) and the Warm button a press cycles (Off
-  (default), Warm, Compact), both per chat; the profile
+  (default; reads Auto while Limit is on), Warm, Compact), both per chat; the profile
   menu (profile and effort) and the context menu in `hooks/band-menus.tsx`, the plan meters in
   `hooks/band-meters.tsx`: text on a terminal, elsewhere a 5h and a week ring of Claude, ChatGPT and
   Gemini (the pure `hooks/band-rings.ts`; a plan switched off leaves the ring, its figures stay in

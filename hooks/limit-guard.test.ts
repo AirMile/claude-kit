@@ -5,13 +5,13 @@ import { expect, test, type TestBody } from "claude-code/testing";
 const NOW = Date.parse("2026-10-16T12:00:00Z");
 const RESET = "2026-10-16T14:00:00Z";
 
-function world(on: On, holds?: Record<string, unknown>) {
+function world(on: On, holds?: Record<string, unknown>, more: Record<string, unknown> = {}) {
   const toasts: string[] = [];
   const seen = { pingStopped: () => {}, toast: (_t: string) => {} };
   const entered: string[] = [];
   // How the prompt beneath answers a text: refuse it, fail, or hang.
   const beneath: Record<string, "drop" | "reject" | "hang"> = {};
-  const store: Record<string, unknown> = { limitHold: holds };
+  const store: Record<string, unknown> = { limitHold: holds, ...more };
   const clock = { now: NOW, tick: () => {} };
   const session = { id: "s1" };
   on("clock.now", async () => ({ value: clock.now }));
@@ -93,6 +93,15 @@ test("near the limit the chat pauses and keeps new prompts for the reset", async
   const r = await $.prompt.submit(TYPED);
   expect(r.drop ?? "").toContain("this prompt is sent at");
   expect(w.entered).toEqual([]);
+});
+
+test("on Max a chat keeps going at 97% and pauses at 98%; Pro paused at 97% already", async ($, on) => {
+  const w = world(on, { s1: { limit: true, warm: "off" } }, { plan: "max" });
+  await $.session.measure(measure(97));
+  expect(w.toasts.some((t) => t.includes("paused until"))).toBe(false);
+  expect((await $.prompt.submit(TYPED)).drop).toBe(undefined);
+  await $.session.measure(measure(98));
+  expect(w.toasts.some((t) => t.includes("paused until"))).toBe(true);
 });
 
 // Only the Limit switch pauses: off (the default), also with Warm on, keeps the chat going.

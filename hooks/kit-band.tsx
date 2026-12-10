@@ -31,7 +31,7 @@ import {
 } from "./limit-guard";
 import { limitCommandRun, warmCommandRun } from "./limit-command";
 import { planCompact } from "./auto-compact";
-import { nextWarm, type Warm } from "./limit-policy";
+import { nextWarm, type Warm, warmShown } from "./limit-policy";
 import { type Effort, displayName, effortLabel } from "./model-policy";
 
 // The band above the prompt, one line that never wraps, an open menu (a bordered
@@ -54,8 +54,9 @@ export const bandCommand: CommandSpec = {
   immediate: true,
 };
 
-const WARM_LABEL: Record<Warm, string> = {
+const WARM_LABEL: Record<Warm | "auto", string> = {
   off: "♨ Off",
+  auto: "♨ Auto", // Warm off with Limit on: Limit warms while work is open
   warm: "♨ Warm",
   compact: "♨ Compact",
 };
@@ -224,7 +225,7 @@ export function kitBand(on: On) {
             />
             <Button
               key="kit-warm"
-              label={`${WARM_LABEL[hold.warm]}${warmInfo()}`}
+              label={`${WARM_LABEL[warmShown(hold)]}${warmInfo()}`}
               dimColor={hold.warm === "off"}
               onPress={() => {
                 void pressWarm($, nextWarm(hold.warm));

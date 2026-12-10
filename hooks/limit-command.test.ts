@@ -42,3 +42,15 @@ test("refusing /limit registration cannot skip session start", async ($, on) => 
   expect(registered.includes("kitcompact")).toBe(true);
   expect(w.toasts.some((t) => t.includes("/limit") && t.includes("could not register"))).toBe(true);
 });
+
+test("/limit status names Warm Auto while Limit is on and Warm is off", async ($, on) => {
+  world(on);
+  await $.command.run({ command: "limit", args: "on" } as never);
+  expect((await $.command.run({ command: "limit", args: "status" } as never)).text ?? "").toContain(
+    "warm button: Auto",
+  );
+  await $.command.run({ command: "limit", args: "off" } as never);
+  expect((await $.command.run({ command: "limit", args: "status" } as never)).text ?? "").toContain(
+    "warm button: Off",
+  );
+});
