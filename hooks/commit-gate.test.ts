@@ -78,6 +78,22 @@ test("another session's edit in the main checkout does not hold a checked worktr
   expect((await commitThere($)).deny).toContain("kit commit gate");
 });
 
+// Inbox 2026-11-27: the peer's edit lands between the turn's baseline and the first worktree
+// edit, so the main checkout's print has moved when the task goes away. That move is not this
+// task's code: it must not become a part of the main checkout the gate waits on.
+test("another session's edit in the main checkout before the first worktree edit does not hold the commit", async ($, on) => {
+  const git = { index: "base", work: "m1" };
+  const w = world(on, {}, git);
+  await stop($ as never); // the session root's baseline: m1
+  git.work = "m2"; // the peer edits the main checkout only
+  for (const f of ["a", "b", "c", "d"])
+    await write($ as never, `${WT}/src/${f}.ts`);
+  w.later(1000);
+  await bash($ as never, `cd ${WT} && npm test`);
+  w.later(1000);
+  expect((await commitThere($)).deny).toBeUndefined();
+});
+
 test("a check run in the main checkout does not count for a worktree task", async ($, on) => {
   const git = { index: "base", work: "m1" };
   const w = world(on, {}, git);
@@ -236,7 +252,12 @@ test("/commitgate observe never denies, logs what it would hold, and status show
   expect(String((await run($, "observe")).text)).toContain("observe");
   expect((await commit($)).deny).toBeUndefined();
   const logged = (
-    w.store.flowLog as { event: string; track?: string; reason?: string; at: number }[]
+    w.store.flowLog as {
+      event: string;
+      track?: string;
+      reason?: string;
+      at: number;
+    }[]
   ).filter((e) => e.event === "gate-observe");
   expect(logged.length).toBe(1);
   expect(logged[0]?.track).toBe("medium");
@@ -262,9 +283,11 @@ test("a dry-run commit is answered with the stamp, a light task too", async ($, 
   await write($ as never, "/p/app/src/a.ts");
   w.later(1000);
   const ask = async () =>
-    ((await bash($ as never, "git commit --dry-run --short")) as {
-      context?: string[];
-    }).context?.join("\n") ?? "";
+    (
+      (await bash($ as never, "git commit --dry-run --short")) as {
+        context?: string[];
+      }
+    ).context?.join("\n") ?? "";
   expect(await ask()).toContain("`Verified: none`");
   await bash($ as never, "npm test");
   w.later(1000);

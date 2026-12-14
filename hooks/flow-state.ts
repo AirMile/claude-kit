@@ -16,6 +16,9 @@ export const state: {
   block?: { for: string; text: string };
   lookup?: Promise<unknown>; // edits' repo lookups still running (flow.ts): checks and the commit gate wait
   lookups?: number; // how many have started: a judgement made while one began is made again
+  // With no task open: a shell command changed the session root since its baseline print
+  // (flow.ts's promptPrint); a task that baseline opens takes it as its `rootShell`.
+  rootShell?: true;
 } = {};
 
 // `judge` once no repo lookup runs, again (a few times at most) when one started meanwhile.
@@ -145,6 +148,7 @@ function joined(stored?: Task, meanwhile?: Task): Task | undefined {
     gptWrote: base.gptWrote || meanwhile.gptWrote || undefined,
     geminiWrote: base.geminiWrote || meanwhile.geminiWrote || undefined,
     claudeWrote: base.claudeWrote || meanwhile.claudeWrote || undefined,
+    rootShell: base.rootShell || meanwhile.rootShell || undefined,
   };
 }
 

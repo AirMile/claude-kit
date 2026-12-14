@@ -91,7 +91,13 @@ test("a check's timeout is capped by the remaining total deadline", async ($, on
   expect(w.spawned.length).toBe(1);
 });
 
-for (const guard of ["brief", "checks", "unnamed", "missing", "tight"] as const) {
+for (const guard of [
+  "brief",
+  "checks",
+  "unnamed",
+  "missing",
+  "tight",
+] as const) {
   test(`run_task does not start: ${guard}`, async ($, on) => {
     const w = world(on, {
       missing: guard === "missing",
@@ -113,8 +119,7 @@ for (const guard of ["brief", "checks", "unnamed", "missing", "tight"] as const)
     );
     expect(out).toContain("run_task not run");
     expect(out).toContain("Not run:");
-    if (guard === "unnamed")
-      expect(out).toContain("Claude does this itself");
+    if (guard === "unnamed") expect(out).toContain("Claude does this itself");
     if (guard === "tight") expect(out).toContain("5h window is at 99%");
     expect(w.spawned.length).toBe(0);
     expect(w.checks.length).toBe(0);
@@ -211,6 +216,14 @@ for (const argv of [["true"], ["echo", "x; vitest"], ["/check", "test"]])
     expect(w.checks.length).toBe(1);
     expect(w.store.flowTasks).toMatchObject({ s1: { checks: 0 } });
   });
+
+// A check run_task runs in the session root may write code there (a build): before the task goes
+// away to a worktree, that change is the task's own, not another session's (flow-place.ts).
+test("a check that changes the session root's print marks it as the task's own shell change", async ($, on) => {
+  const w = world(on, { flow: true, basePrint: "base" });
+  await run($, { checks: [["npx", "vitest", "run"]] });
+  expect(w.store.flowTasks).toMatchObject({ s1: { rootShell: true } });
+});
 
 test("a check argv AGENTS.md lists counts as that command, recognised or not", async ($, on) => {
   const w = world(on, { flow: true });

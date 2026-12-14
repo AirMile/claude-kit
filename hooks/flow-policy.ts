@@ -71,6 +71,9 @@ export type Task = {
   parts?: Record<string, Task>;
   ownEditAt?: number; // with parts: when the task's own repo last changed
   shell?: true; // a part: a shell command changed its code (no file named)
+  // Before it went away: a shell command of this task changed the session root's print, so a
+  // move of that print at the switch is this task's code, not another session's (flow-place.ts).
+  rootShell?: true;
   checkedPrint?: string; // the worktree a passing check started on
   verifiedPrint?: string; // the worktree the verifier said PASS on
   lastEditAt: number; // without git: when code last changed (0: not yet)

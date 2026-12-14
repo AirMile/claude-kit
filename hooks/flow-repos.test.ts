@@ -230,10 +230,14 @@ test("each `git -C` folder of one command is watched", async ($, on) => {
 
 test("a shell change in the session root before the task went away still needs its check", async ($, on) => {
   const git = { index: "base", work: "m1" };
-  const w = world(on, {}, git);
+  // a `git apply` in the session root: only git sees it
+  const w = world(on, {}, git, (cmd) => {
+    if (cmd.startsWith("git apply")) git.work = "m2";
+    return "";
+  });
   await stop($ as never);
   await write($ as never, "/p/app/README.md"); // opens nothing: not code
-  git.work = "m2"; // a `git apply` in the session root: only git sees it
+  await bash($ as never, "git apply fix.patch");
   for (const f of ["a", "b", "c", "d"])
     await write($ as never, `${A}/src/${f}.ts`);
   w.later(1000);
@@ -244,6 +248,37 @@ test("a shell change in the session root before the task went away still needs i
   w.later(1000);
   expect((await stop($ as never)).block).toBeUndefined();
 });
+
+// A change git sees in the session root counts as this task's only when one of its own shell
+// commands made it, whichever: a check that writes code, or one whose folder is unknown.
+for (const [what, cmd] of [
+  ["a check that writes code", "npm run build"],
+  ["a command in an unknown folder", "cd /p/app/src; git apply fix.patch"],
+  ["a git -C from the worktree", `cd ${A} && git -C /p/app apply fix.patch`],
+  ["a git -C to a variable", `cd ${A} && git -C "$MAIN" apply fix.patch`],
+  [
+    "a path out of the worktree",
+    `cd ${A} && patch -p1 -d ../../.. < fix.patch`,
+  ],
+  ["a redirect into the main checkout", `cd ${A} && printf x >/p/app/src/a.ts`],
+  ["a path glued to an option", `cd ${A} && make -C/p/app build`],
+  ["a Windows path", `cd ${A} && pwsh -c Set-Content C:\\p\\app\\src\\a.ts x`],
+] as const)
+  test(`${what} in the session root before the task went away still needs its check`, async ($, on) => {
+    const git = { index: "base", work: "m1" };
+    const w = world(on, {}, git, (c) => {
+      if (c === cmd) git.work = "m2";
+      return "";
+    });
+    await stop($ as never);
+    await bash($ as never, cmd);
+    for (const f of ["a", "b", "c", "d"])
+      await write($ as never, `${A}/src/${f}.ts`);
+    w.later(1000);
+    await bash($ as never, `cd ${A} && npm test`);
+    w.later(1000);
+    expect((await stop($ as never)).block).toContain("/p/app");
+  });
 
 test("at the switch, only the session root's checks on its code as it is now stand", async ($, on) => {
   on("fs.read", async (_$, e) => ({

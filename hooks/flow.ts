@@ -17,7 +17,14 @@ import { classifyPrompt, isResume } from "./flow-prompt";
 import { endEntry, type Ending } from "./flow-log";
 import * as policy from "./flow-policy";
 import { failures, present } from "./flow-repos";
-import { otherWork, placeEdit, shellAfter, shellBefore } from "./flow-place";
+import {
+  otherWork,
+  placeEdit,
+  reachesOut,
+  shellAfter,
+  shellBefore,
+  shellHome,
+} from "./flow-place";
 import {
   awayRoot,
   log,
@@ -291,6 +298,7 @@ export async function flowPrompt(
   const now = await $.clock.now();
   const raw = await worktreePrint($);
   promptPrint = raw; // a new task's base, in the session root
+  state.rootShell = undefined;
   const p = state.task?.away ? undefined : raw; // what the open task is judged by
   // A short reply ("ja") continues an open task; without one it is a request of its own.
   const thin = !!state.task && isThin(text);
@@ -391,6 +399,9 @@ export async function flowEdit(
   const before = state.task;
   // A task this edit opens takes the turn's checks that ran before it, before any of its own.
   state.task = step.started ? creditLoose(step.task, loose) : step.task; // recorded at once: a commit meanwhile sees this edit
+  // Its base is promptPrint: a shell command changed the session root since.
+  if (step.started && state.rootShell)
+    state.task = { ...state.task, rootShell: true };
   if (step.started) loose = [];
   // Code in another repo (a worktree): the session root's print would credit or hold this task
   // for what happens there, so it goes by tool calls, its checks run there, and its commands
@@ -419,6 +430,9 @@ export async function flowEdit(
       switching && pre?.basePrint !== undefined
         ? await worktreePrint($)
         : undefined;
+    // A shell change this turn seen with no task in memory (the store unread then) is its too.
+    if (switching && state.rootShell && state.task && !state.task.away)
+      state.task = { ...state.task, rootShell: true };
     if (where && state.task)
       state.task = placeEdit(
         state.task,
@@ -499,6 +513,7 @@ export async function flowStop(
     const now = await $.clock.now();
     // This turn's checks before git saw the change count for it, in the order they ran.
     state.task = creditLoose(policy.newTask(now, "light", promptPrint), loose);
+    if (state.rootShell) state.task = { ...state.task, rootShell: true };
     loose = [];
     await log($, {
       task: state.task.id,
@@ -516,6 +531,7 @@ export async function flowStop(
   endedOnQuestion = (lastMessage ?? "").trim().endsWith("?");
   loose = [];
   promptPrint = raw; // the next turn's changes count from here
+  state.rootShell = undefined;
   state.task = v.task;
   await save($);
   const now = await $.clock.now();
@@ -636,6 +652,7 @@ export async function resetFlow($: EngineInterface) {
   pendingBlock = undefined;
   loose = [];
   promptPrint = undefined;
+  state.rootShell = undefined;
   endedOnQuestion = false;
   await save($);
 }
@@ -649,10 +666,18 @@ export function flow(on: On) {
     const start = begun && "startedAt" in begun ? begun : undefined;
     const check = away ? undefined : found;
     if (!check) await flowShellSeen($);
-    // A command that is no check may change code in another repo of an away task.
-    const watched: [{ key: string; print: string }, string][] = [];
+    // A command may change code: any, in the session root before the task goes away; one that
+    // is no check, in another repo of an away task (flow-place.ts).
+    const watched: [
+      NonNullable<Awaited<ReturnType<typeof shellBefore>>>,
+      string,
+    ][] = [];
+    const dirs = gitDirs(e.command, dir);
+    const known = dir && !reachesOut(e.command, dir);
+    const home = await shellHome($, known ? dirs : [undefined, ...dirs]);
+    if (home) watched.push([home, home.key]);
     if (otherWork(e.command))
-      for (const at of gitDirs(e.command, dir)) {
+      for (const at of dirs) {
         const seen = await shellBefore($, at);
         if (seen) watched.push([seen, at]);
       }

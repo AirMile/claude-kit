@@ -19,6 +19,7 @@ export function world(
     buildMs?: number;
     checkMs?: number;
     flow?: boolean;
+    basePrint?: string; // the flow task's, so it is judged by git's print
     hold?: "root" | "check";
   } = {},
 ) {
@@ -28,7 +29,7 @@ export function world(
   const checks: { argv: readonly string[]; init?: ProcessRunInit }[] = [];
   const notices: string[] = [];
   const task = {
-    ...newTask(now, "medium"),
+    ...newTask(now, "medium", opts.basePrint),
     levels: { d: 1, e: 1, v: 1, r: 0 },
   };
   const store: Record<string, unknown> = {
@@ -94,18 +95,19 @@ export function world(
           models: opts.missing
             ? []
             : [{ id: "gpt-6.1-terra" }, { id: "gpt-6.1-sol" }],
-          ...(opts.unread
-            ? { error: "codex app-server did not answer" }
-            : {}),
-          limits: opts.unread ? {} : {
-            five_hour: {
-              pct:
-                opts.claude || spawned.length >= (opts.fullAfter ?? Infinity)
-                  ? 99
-                  : 1,
-            },
-            seven_day: { pct: 1 },
-          },
+          ...(opts.unread ? { error: "codex app-server did not answer" } : {}),
+          limits: opts.unread
+            ? {}
+            : {
+                five_hour: {
+                  pct:
+                    opts.claude ||
+                    spawned.length >= (opts.fullAfter ?? Infinity)
+                      ? 99
+                      : 1,
+                },
+                seven_day: { pct: 1 },
+              },
         }),
       );
     if (e.argv[0] === "git")
