@@ -7,12 +7,9 @@ import {
   routeDelegation,
   runDelegated,
 } from "./delegate-run";
-import {
-  flowCheckEnd,
-  flowCheckStart,
-  flowLevels,
-} from "./flow";
+import { flowCheckEnd, flowCheckStart, flowLevels } from "./flow";
 import { checkOfArgv } from "./flow-check";
+import { shellAfter, shellHome } from "./flow-place";
 import { planHold } from "./plan-gate";
 import { listedCommands } from "./flow-required";
 import {
@@ -157,6 +154,7 @@ async function runTask($: EngineInterface, input: RunInput, toolUseId: string) {
         const timeoutMs = Math.min(CHECK_MS, TOTAL_MS - (at - began));
         if (timeoutMs <= 0) break;
         const result: CheckResult = { argv: check, code: null, output: "" };
+        const home = await shellHome($, [root]); // a build may write code there
         try {
           const ran = await $.process.run(check, { cwd: root, timeoutMs });
           result.code = ran.exitCode;
@@ -169,6 +167,7 @@ async function runTask($: EngineInterface, input: RunInput, toolUseId: string) {
             ? `timed out after ${timeoutMs} ms`
             : `could not start: ${String(err)}`;
         }
+        if (home) await shellAfter($, home, root);
         checks.push(result);
         if (start) {
           const note = await flowCheckEnd(

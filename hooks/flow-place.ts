@@ -8,7 +8,8 @@ import { scratch, toplevel, within, worktreePrint } from "./flow-store";
 import { inRoot } from "./spec";
 
 // Where a change of an away task lands (flow-repos.ts): the task's own repo or one of its parts.
-// Pure except `shellBefore`/`shellAfter`, which see a shell command change another repo.
+// Pure except `shellBefore`/`shellHome`/`shellAfter`, which see a shell command change another
+// repo (or, before the task goes away, the session root).
 
 // A change at `now` in a further repo `key`: its part, made or reopened. `file`: the path, when
 // known (a shell change has none). The task as a whole changed too (its review and verifier are
@@ -77,7 +78,12 @@ export function placeEdit(
         ? (before ?? t)
         : t;
     const judged = rootPrint !== undefined && base.basePrint !== undefined;
-    const moved = judged && rootPrint !== base.basePrint; // git saw it change, a shell too
+    // Git saw it change by a shell command of this task (`rootShell`, shellAfter); a move
+    // without one is another session's edit in the main checkout, not this task's code.
+    const moved =
+      judged &&
+      rootPrint !== base.basePrint &&
+      !!(base.rootShell || t.rootShell);
     const part =
       root && (rootFiles.length || moved)
         ? {
@@ -94,6 +100,7 @@ export function placeEdit(
       ...t,
       away,
       basePrint: undefined,
+      rootShell: undefined,
       required: undefined,
       requiredRoot: undefined,
       listed: undefined,
@@ -197,12 +204,28 @@ export function otherWork(command: string): boolean {
     );
 }
 
+// Whether a command may reach past `dir` in ways gitDirs cannot name: a variable, `~`, a
+// command substitution, `..`, or any `/` that is not a plain relative path (`src/a.ts`): an
+// absolute path outside `dir` (a Windows one too), also glued to an option (`-C/p`) or after `>`.
+// On the safe side: then shellHome measures the session root anyway.
+export function reachesOut(command: string, dir: string): boolean {
+  if (/[$~`]|\.\./.test(command)) return true;
+  return command.split(/[\s"';&|()<>]+/).some((raw) => {
+    const tok = raw.replace(/\\/g, "/"); // Windows: `C:\p\app` as `C:/p/app`
+    if (/^[a-zA-Z]:\//.test(tok)) return !within(tok, dir);
+    const i = tok.indexOf("/");
+    if (i < 0) return false;
+    if (i > 0 && /^[\w.@+][\w.@+-]*$/.test(tok.slice(0, i))) return false;
+    return !within(tok.slice(i), dir);
+  });
+}
+
 // A shell command about to run in `dir`, for an away task: the repo it is in, other than the
 // task's own, and that repo's print now; undefined when there is nothing to watch.
 export async function shellBefore(
   $: EngineInterface,
   dir: string | undefined,
-): Promise<{ key: string; print: string } | undefined> {
+): Promise<{ key: string; print: string; home?: true } | undefined> {
   await state.lookup;
   await load($);
   const away = state.task?.away;
@@ -217,18 +240,57 @@ export async function shellBefore(
   return print === undefined ? undefined : { key, print };
 }
 
+// Any shell command (a check too: a build may write code; run_task's checks too) while the task
+// is not away yet, or none is open: the session root's print now (`home`), so a change git sees
+// there at the switch (placeEdit's `moved`) is known to be this chat's, not another session's.
+// Wherever it runs, unless git places every folder it works in (`dirs`: its own and each
+// `git -C`) in another repo; once one changed it, no more are watched.
+export async function shellHome(
+  $: EngineInterface,
+  dirs: readonly (string | undefined)[],
+): Promise<{ key: string; print: string; home: true } | undefined> {
+  await state.lookup;
+  await load($);
+  const t = state.task;
+  if (t?.away || t?.rootShell || state.rootShell) return undefined;
+  if (t && t.basePrint === undefined) return undefined; // judged by tool calls: no switch print
+  const root = await $.session.root().catch(() => undefined);
+  if (!root) return undefined;
+  const rootTop = await toplevel($, root);
+  let elsewhere = dirs.length > 0;
+  for (const dir of dirs) {
+    const top = dir ? await toplevel($, dir) : undefined;
+    if (!top || top === rootTop) elsewhere = false;
+    if (!elsewhere) break;
+  }
+  if (elsewhere) return undefined;
+  const print = await worktreePrint($);
+  return print === undefined ? undefined : { key: root, print, home: true };
+}
+
 // After the command: code it changed there (a `git subtree pull`, a codemod) is this task's,
-// in that repo's part, so it is held until that repo has a passing check.
+// in that repo's part, so it is held until that repo has a passing check; a home change on a
+// task gone away meanwhile is the session root's part. A task not away yet keeps only that it
+// changed the session root (`rootShell`), for placeEdit's switch.
 export async function shellAfter(
   $: EngineInterface,
-  seen: { key: string; print: string },
+  seen: { key: string; print: string; home?: true },
   dir: string,
 ) {
-  const top = (await toplevel($, dir)) ?? dir;
-  const after = await worktreePrint($, top);
+  const after = seen.home
+    ? await worktreePrint($)
+    : await worktreePrint($, (await toplevel($, dir)) ?? dir);
   if (after === undefined || after === seen.print) return;
+  // Also kept apart from the task: a stored task read later (step.started false) or one in
+  // memory switching away right now takes it there (flow.ts).
+  if (seen.home) state.rootShell = true;
   await load($);
-  if (!state.task?.away) return;
+  if (!state.task?.away) {
+    if (seen.home && state.task)
+      state.task = { ...state.task, rootShell: true };
+    await save($);
+    return;
+  }
   const root = await $.session.root().catch(() => undefined);
   state.task = addPart(
     state.task,
