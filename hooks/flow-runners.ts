@@ -48,7 +48,13 @@ const RUNNERS = RUNNER.map(
 );
 const find = (command: string): CheckKind | undefined =>
   RUNNERS.find(([, pattern]) => pattern.test(command))?.[0];
+// A virtualenv's own runner (`tools/.venv/bin/pytest`, `.venv/Scripts/pytest.exe`) is that runner.
+const VENV = /^(?:\S*\/)?\.?venv\/(?:bin|Scripts)\/(\S+?)(?:\.exe)?(?=\s|$)/;
 // `yarn vitest run` runs a binary without `exec`; `yarn add jest` is no check.
-export const kindOf = (command: string): CheckKind | undefined =>
-  find(command.replace(/^node\.exe(?=\s)/i, "node")) ??
-  find(command.replace(/^yarn\s+/, ""));
+export const kindOf = (raw: string): CheckKind | undefined => {
+  const command = raw.replace(VENV, "$1");
+  return (
+    find(command.replace(/^node\.exe(?=\s)/i, "node")) ??
+    find(command.replace(/^yarn\s+/, ""))
+  );
+};

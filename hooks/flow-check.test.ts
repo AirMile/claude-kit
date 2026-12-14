@@ -567,3 +567,16 @@ test("unfollowed shell syntax gives no evidence; pipefail only when it is the on
   expect(checkOf("set -o pipefail; node --test | tail")?.piped).toBe(false);
   expect(checkOf("node --test C:\\x\\y.mjs")?.masked).toBe(undefined);
 });
+
+test("a virtualenv runner path is a check of its runner's kind", async () => {
+  for (const command of [
+    "tools/.venv/bin/pytest",
+    ".venv/bin/pytest tools/tests -q",
+    "venv/bin/mypy .",
+    ".venv/Scripts/pytest.exe -q",
+  ]) {
+    expect(checkOf(command)?.kinds.length).toBe(1);
+    expect(checkKindOfArgv(command.split(" "))).not.toBe(undefined);
+  }
+  expect(checkOf(".venv/bin/python -c 1")).toBe(undefined);
+});

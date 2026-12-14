@@ -7,8 +7,6 @@ allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/staging-check.js")
 
 # Commit
 
-Turns the working tree into one or more clean commits. Called by the user (`feature=<slug>` lands a finished spec's work).
-
 ## 1. Pre-flight
 
 One Bash call: `git status --porcelain`, `git diff --stat`, `git diff --cached --stat`, and
@@ -91,16 +89,19 @@ Conventional: `<type>(<scope>)!: <description>`, then a body that says why, not 
 - No AskUserQuestion (non-interactive run) → any ask in this skill takes its (Recommended)
   option when the request said to commit, never pushes; else show the message and stop.
 
-**Hook failure** → show the output; fix the cause and create a **new** commit (never amend after
-a failed commit). Skipping hooks (`--no-verify`) only when the user chooses it. Amend only when
-the user asks **and** the last commit is unpushed **and** it was made in this session.
+**Commit gate hold** → rerun what it names, bare (a piped run never counts); only the user waives
+it. **Hook failure** → show the output; fix the cause and create a **new** commit (never amend
+after a failed commit). Skipping hooks (`--no-verify`) only on the user's choice. Amend only when
+the user asks **and** the last commit is unpushed **and** made in this session.
 
 ## 6. Push
 
 `feature=<slug>` mode (only when the user typed it themself; "commit this" is a plain commit)
 lands the finished work as the project chose: typing it is the ask a flow note's "push nothing"
-waits for. Otherwise never push unless the user asked for it
-in this request, or answers yes now.
+waits for. Otherwise never push unless the user asked for it in this request, or answers yes now.
+Before any push, `Land:` too: `git fetch <push remote>`, then `git log --oneline <target>..HEAD`
+(new branch: `<push remote>/<default>..HEAD`); a commit there this session did not make → name it
+(hash, subject) and push only after the user OKs those too.
 
 **Going live** (before any push below that puts commits on a default branch a host deploys:
 `vercel.json`, `.vercel/`, `netlify.toml`, `fly.toml`, `render.yaml`, or `AGENTS.md` says so):
@@ -108,13 +109,14 @@ in this request, or answers yes now.
 code that goes out; then scan what goes out (`origin/<default>..HEAD`, after the merge when
 there is one): new migration files the deploy does not run itself, env var names missing from
 `.env.example`, changed host or runtime config, a changed lockfile (new packages, major bumps;
-run `Security:`, where only packages this range added or bumped count). A red check → stop.
-Something must happen first → name it with how, and the rollback (the previous commit; Vercel:
-promote the previous deployment), and ask before pushing, also in `feature=<slug>` mode. Clean →
-no extra question; the report says it went live. After the push: the production URL from
-`AGENTS.md` answers 200 once the host deployed; a site's first go-live with `docs/seo.md` or an
-indexing switch → the switch is on, `robots.txt` allows, `sitemap.xml` answers 200.
-A version bump, changelog entry or tag only when the user asks: tag the merged
+run `Security:`, where only packages this range added or bumped count). A red check → stop, unless
+it fails only on a missing env var or file and the range touches nothing a build reads (`docs/`,
+`AGENTS.md`): skip it, say so. Something must happen first → name it with how, and the rollback
+(the previous commit; Vercel: promote the previous deployment), and ask before pushing, also in
+`feature=<slug>` mode. Clean → no extra question; the report says it went live. After the push:
+the production URL from `AGENTS.md` answers 200 once the host deployed; a site's first go-live
+with `docs/seo.md` or an indexing switch → the switch is on, `robots.txt` allows, `sitemap.xml`
+answers 200. A version bump, changelog entry or tag only when the user asks: tag the merged
 `origin/<default>`, never the branch tip. Never publish to a registry without a separate OK.
 
 - **`feature=<slug>` mode** → `Land:` in `AGENTS.md § Git`, without asking. Missing → one
@@ -145,4 +147,4 @@ Rejected → sync with the default branch first; no remote → `merge` lands loc
 checkout), `pr` stops; say so.
 
 Report: one line per commit (`<hash> <subject>`), the branch and whether it was pushed, merged
-or has a PR, and every changed file left out.
+or has a PR, every pushed commit this session did not make, and every changed file left out.
