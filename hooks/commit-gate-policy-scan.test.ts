@@ -2,6 +2,7 @@ import { expect, test } from "claude-code/testing";
 
 import {
   docsOnly,
+  gateDocs,
   loosenedBlock,
   loosenedChecks,
   messageReason,
@@ -338,4 +339,43 @@ test("docsOnly: a diff of docs files only, never an empty or mixed one", () => {
   ).toBe(false);
   // A docs file whose text reads like a code file's header changes nothing.
   expect(docsOnly(diff("README.md", [], ["++ b/src/a.ts"]))).toBe(true);
+});
+
+// The gate narrows flow's docs rule: a docs/ folder outside the root holds code, and some .md
+// or .txt files are checks or config.
+test("gateDocs: no code under a nested docs/, no check or config spelled as docs", () => {
+  for (const p of [
+    "README.md",
+    "skills/x/AGENTS.md",
+    "pkg/docs/guide.md",
+    "notes/todo.TXT",
+    "docs/specs/x.yaml",
+    "Doc/diagram.png",
+    "docs/",
+    "./docs/a.md",
+    "docs\\win.md",
+  ])
+    expect(gateDocs(p)).toBe(true);
+  for (const p of [
+    "app/docs/page.tsx",
+    "src/doc/gen.ts",
+    "pkg/docs/",
+    "evals/commit-no-push/graders/committed.md",
+    "evals/x/prompt.md",
+    "AGENTS.md",
+    "agents.md",
+    "requirements.txt",
+    "py/requirements-dev.txt",
+    "CMakeLists.txt",
+    "tests/golden/out.txt",
+    "src/__tests__/case.md",
+    "src/a.ts",
+    "docs",
+  ])
+    expect(gateDocs(p)).toBe(false);
+  expect(docsOnly(diff("app/docs/page.tsx", [], ["x"]))).toBe(false);
+  expect(docsOnly(diff("evals/x/graders/a.md", ["pattern: 1"], []))).toBe(
+    false,
+  );
+  expect(docsOnly(diff("AGENTS.md", ["- Test: `npm test`"], []))).toBe(false);
 });

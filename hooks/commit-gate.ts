@@ -18,6 +18,7 @@ import {
 } from "./commit-gate-policy-plan";
 import {
   docsOnly,
+  gateDocs,
   loosenedBlock,
   loosenedChecks,
   messageReason,
@@ -25,7 +26,6 @@ import {
 } from "./commit-gate-policy-scan";
 import { load, settled, state, taskPrint } from "./flow-state";
 import { log, readLog } from "./flow-store";
-import { isSource } from "./flow-policy";
 import { clean } from "./guard-policy";
 
 // The commit gate (commit-gate-policy.ts says when): a `git commit` in the Bash tool is denied
@@ -232,7 +232,8 @@ async function looseness(
     return { block: unknownBlock(why), log: `loosened check unknown: ${why}` };
   }
   // Docs only, and nothing it cannot see: every path the call names is docs as written (a
-  // name from an earlier `cd` may point elsewhere), and no amend (it keeps its code).
+  // name from an earlier `cd` may point elsewhere; a folder as `docs` is read as `docs/`), and
+  // no amend (it keeps its code).
   const named =
     "unknown" in plan
       ? []
@@ -241,7 +242,11 @@ async function looseness(
         );
   const docs =
     docsOnly(read.diff) &&
-    named.every((p) => !isSource(p) && !p.split(/[\\/]/).includes("..")) &&
+    named.every(
+      (p) =>
+        (gateDocs(p) || gateDocs(`${p.replace(/[\\/]+$/, "")}/`)) &&
+        !p.split(/[\\/]/).includes(".."),
+    ) &&
     !commits(command).some((c) => /--am(?:e|en|end)?(?![\w-])/.test(c.rest))
       ? ({ docs: true } as const)
       : {};

@@ -246,14 +246,29 @@ function headerPaths(line: string): string[] | undefined {
   return paths.length ? paths : undefined;
 }
 
-// A diff that touches docs only (flow's own rule, flow-policy.ts `isSource`): such a commit
-// carries no code for the open task's verification to vouch for. Empty, or a header it cannot
-// read: not docs only, so the gate holds as before.
+// Docs to the gate: flow's rule (flow-policy.ts `isSource`), narrowed and never widened, so the
+// gate passes no more than flow treats as docs. A file that is not .md/.txt counts only in the
+// root's docs/ or doc/ (flow takes any `docs/` folder, as a Next `app/docs/page.tsx`). Never
+// docs: a check (a test path, evals/: graders are .md), the root AGENTS.md (§ Commands says
+// which checks a task needs), and .txt/.md files a tool reads as config.
+const DOC_TEXT = /\.(?:md|txt)$/i;
+const ROOT_DOCS = /^docs?\//i;
+const NOT_DOCS =
+  /(?:^|\/)evals\/|^agents\.md$|(?:^|\/)(?:requirements[\w.-]*\.txt|cmakelists\.txt)$/i;
+export function gateDocs(path: string): boolean {
+  const p = path.replace(/\\/g, "/").replace(/^\.\//, "");
+  if (isSource(p) || NOT_DOCS.test(p) || TEST_FILE.test(p)) return false;
+  return DOC_TEXT.test(p) || ROOT_DOCS.test(p);
+}
+
+// A diff that touches docs only (`gateDocs`): such a commit carries no code for the open
+// task's verification to vouch for. Empty, or a header it cannot read: not docs only, so the
+// gate holds as before.
 export function docsOnly(diff: string): boolean {
   const headers = diff.split("\n").filter((l) => l.startsWith("diff --git "));
   if (!headers.length) return false;
   return headers.every((h) => {
     const paths = headerPaths(h);
-    return !!paths && paths.every((p) => !isSource(p));
+    return !!paths && paths.every(gateDocs);
   });
 }

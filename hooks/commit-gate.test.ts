@@ -294,7 +294,7 @@ test("a dry-run commit is answered with the stamp, a light task too", async ($, 
   expect(await ask()).toContain("`Verified: tests`");
 });
 
-// A commit of docs only (flow's own rule: .md, .txt, docs/) waits for no verification, even
+// A commit of docs only (`gateDocs`: .md, .txt, the root docs/) waits for no verification, even
 // with unverified code open in the task; one code file in it and the task holds it again.
 const DOCS_DIFF = [
   "diff --git a/README.md b/README.md",
@@ -356,4 +356,26 @@ test("a docs-only commit still waits when the call names a code path or amends",
   expect((await go("git add docs/../n.ts && git commit -m x")).deny).toContain(
     "kit commit gate",
   );
+});
+
+test("a docs-only commit may name the root docs folder, not a nested one or a grader", async ($, on) => {
+  const git = { index: "a", work: "a", staged: DOCS_DIFF };
+  const w = world(on, {}, git);
+  await medium($, w);
+  const go = (cmd: string) => bash($ as never, cmd) as Promise<Call>;
+  expect((await go("git add docs && git commit -m x")).deny).toBeUndefined();
+  expect((await go("git add docs/ && git commit -m x")).deny).toBeUndefined();
+  expect((await go("git add src/docs && git commit -m x")).deny).toContain(
+    "kit commit gate",
+  );
+  // A grader is .md, and a check: the task holds it.
+  git.staged = [
+    "diff --git a/evals/a/graders/ok.md b/evals/a/graders/ok.md",
+    "--- a/evals/a/graders/ok.md",
+    "+++ b/evals/a/graders/ok.md",
+    "@@ -3,1 +3,1 @@",
+    '-pattern: "^2\\n"',
+    '+pattern: "."',
+  ].join("\n");
+  expect((await go("git commit -m x")).deny).toContain("kit commit gate");
 });
