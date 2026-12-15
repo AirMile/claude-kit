@@ -2,6 +2,8 @@
 // check is a fail", agents/verifier.md § Rules); this is the part of it a staged diff shows
 // without a model. A hit with no reason next to it holds the commit like missing verification.
 
+import { isSource } from "./flow-policy";
+
 export type Loosened = { file: string; line: number; what: string };
 
 const TEST_FILE =
@@ -221,3 +223,37 @@ export const unknownBlock = (why: string): string =>
   `kit commit gate: cannot see what this commit takes in (${why}), so it cannot scan it for a loosened check ` +
   "(agents/verifier.md). Stage in one Bash call and commit in the next. " +
   'The user can say "skip verify" or run /commitgate off.';
+
+// The paths a `diff --git` header names, on every split of it (a path may hold spaces, and git
+// quotes one with special characters); undefined when no split has git's `x/` prefix on both
+// sides (diff.noprefix and the like: the gate then holds).
+const Q = String.raw`"((?:[^"\\]|\\.)*)"`;
+function headerPaths(line: string): string[] | undefined {
+  const rest = line.slice("diff --git ".length);
+  const m =
+    new RegExp(`^${Q} ${Q}$`).exec(rest) ??
+    new RegExp(`^${Q} (.*)$`).exec(rest) ??
+    new RegExp(`^(.*?) ${Q}$`).exec(rest);
+  const splits: [string, string][] = m
+    ? [[m[1] ?? "", m[2] ?? ""]]
+    : [...rest.matchAll(/ (?=[a-z]\/)/g)].map((s) => [
+        rest.slice(0, s.index),
+        rest.slice((s.index ?? 0) + 1),
+      ]);
+  const paths = splits
+    .filter((pair) => pair.every((p) => /^[a-z]\//.test(p)))
+    .flatMap((pair) => pair.map((p) => p.slice(2)));
+  return paths.length ? paths : undefined;
+}
+
+// A diff that touches docs only (flow's own rule, flow-policy.ts `isSource`): such a commit
+// carries no code for the open task's verification to vouch for. Empty, or a header it cannot
+// read: not docs only, so the gate holds as before.
+export function docsOnly(diff: string): boolean {
+  const headers = diff.split("\n").filter((l) => l.startsWith("diff --git "));
+  if (!headers.length) return false;
+  return headers.every((h) => {
+    const paths = headerPaths(h);
+    return !!paths && paths.every((p) => !isSource(p));
+  });
+}

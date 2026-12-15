@@ -56,7 +56,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   `$.store`)
 - **Commit gate**: the commit gate (`hooks/commit-gate.ts` on `hooks/commit-gate-policy.ts`:
   `git commit` is denied while the open medium or heavy task is unverified, by the Stop gate's own
-  evidence, `/commitgate off | observe` per project (observe logs what it would hold to flow's log
+  evidence, unless it takes in docs only (flow's `isSource` rule: `.md`, `.txt`, `docs/`;
+  `docsOnly` in the scan file), `/commitgate off | observe` per project (observe logs what it would hold to flow's log
   as `gate-observe`); a `git commit --dry-run` is answered with /commit's `Verified:` stamp; any
   commit is also held for a loosened check in its staged diff, the verifier's rule, by the pure
   `hooks/commit-gate-policy-scan.ts` on what every commit of the Bash call takes in

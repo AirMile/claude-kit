@@ -1,6 +1,7 @@
 import { expect, test } from "claude-code/testing";
 
 import {
+  docsOnly,
   loosenedBlock,
   loosenedChecks,
   messageReason,
@@ -307,4 +308,34 @@ test("a deleted test file, a commented-out test and a replacement in another fil
     ),
   ].join("\n");
   expect(whats(moved)).toEqual(["a removed test", "a removed assertion"]);
+});
+
+test("docsOnly: a diff of docs files only, never an empty or mixed one", () => {
+  const docs = [
+    diff("README.md", ["old"], ["new"]),
+    diff("docs/specs/x.yaml", [], ["a: 1"]),
+    diff("notes/todo.txt", ["a"], []),
+    diff("doc/guide.html", [], ["<p>"]),
+    diff("docs/new name.md", [], ["x"], "docs/old name.md"),
+    // git quotes a path with special characters
+    [
+      'diff --git "a/docs/caf\\303\\251.md" "b/docs/caf\\303\\251.md"',
+      "+x",
+    ].join("\n"),
+  ];
+  for (const d of docs) expect(docsOnly(d)).toBe(true);
+  expect(docsOnly(docs.join("\n"))).toBe(true);
+  expect(docsOnly("")).toBe(false);
+  expect(docsOnly(`${docs[0]}\n${diff("src/a.ts", [], ["x"])}`)).toBe(false);
+  // A renamed file is code when either side is.
+  expect(docsOnly(diff("docs/a.md", [], [], "src/a.ts"))).toBe(false);
+  expect(docsOnly(diff("src/a md.ts", [], ["x"]))).toBe(false);
+  // Every split of a header with spaces counts, not only the outer two.
+  expect(
+    docsOnly(
+      "diff --git a/src/x.md c/y.ts b/docs/k.md q/z.md\n+++ b/docs/k.md q/z.md",
+    ),
+  ).toBe(false);
+  // A docs file whose text reads like a code file's header changes nothing.
+  expect(docsOnly(diff("README.md", [], ["++ b/src/a.ts"]))).toBe(true);
 });

@@ -293,3 +293,67 @@ test("a dry-run commit is answered with the stamp, a light task too", async ($, 
   w.later(1000);
   expect(await ask()).toContain("`Verified: tests`");
 });
+
+// A commit of docs only (flow's own rule: .md, .txt, docs/) waits for no verification, even
+// with unverified code open in the task; one code file in it and the task holds it again.
+const DOCS_DIFF = [
+  "diff --git a/README.md b/README.md",
+  "--- a/README.md",
+  "+++ b/README.md",
+  "@@ -1,1 +1,1 @@",
+  "-old",
+  "+new",
+  "diff --git a/docs/guide.md b/docs/guide.md",
+  "--- /dev/null",
+  "+++ b/docs/guide.md",
+  "@@ -0,0 +1,1 @@",
+  "+# Guide",
+].join("\n");
+const CODE_DIFF = [
+  "diff --git a/src/a.ts b/src/a.ts",
+  "--- a/src/a.ts",
+  "+++ b/src/a.ts",
+  "@@ -1,1 +1,1 @@",
+  "-const a = 1;",
+  "+const a = 2;",
+].join("\n");
+
+test("a docs-only commit is not held by an unverified task, a mixed one is", async ($, on) => {
+  const git = { index: "a", work: "a", staged: DOCS_DIFF };
+  const w = world(on, {}, git);
+  await medium($, w);
+  expect((await commit($)).deny).toBeUndefined();
+  await run($, "observe");
+  expect((await commit($)).deny).toBeUndefined();
+  const logged = ((w.store.flowLog ?? []) as { event: string }[]).filter(
+    (e) => e.event === "gate-observe",
+  );
+  expect(logged.length).toBe(0);
+  await run($, "on");
+  git.staged = `${DOCS_DIFF}\n${CODE_DIFF}`;
+  expect((await commit($)).deny).toContain("kit commit gate");
+});
+
+test("a docs-only commit still waits when the call names a code path or amends", async ($, on) => {
+  const w = world(on, {}, { index: "a", work: "a", staged: DOCS_DIFF });
+  await medium($, w);
+  const go = (cmd: string) => bash($ as never, cmd) as Promise<Call>;
+  expect(
+    (await go("git add docs/guide.md && git commit -m x")).deny,
+  ).toBeUndefined();
+  // `a.ts` from a folder the gate does not know (an earlier `cd`): not seen as docs.
+  expect((await go("git add a.ts && git commit -m x")).deny).toContain(
+    "kit commit gate",
+  );
+  // An amend keeps the code of the commit it rewrites.
+  expect((await go("git commit --amend -m x")).deny).toContain(
+    "kit commit gate",
+  );
+  // git takes a unique prefix of an option; `..` may leave the docs folder.
+  expect((await go("git commit --amen -m x")).deny).toContain(
+    "kit commit gate",
+  );
+  expect((await go("git add docs/../n.ts && git commit -m x")).deny).toContain(
+    "kit commit gate",
+  );
+});

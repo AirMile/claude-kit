@@ -2,6 +2,7 @@ import type { CommandSpec, EngineInterface, On } from "claude-code";
 
 import {
   commitBlock,
+  commits,
   commitWants,
   GATE_MODES,
   type GateMode,
@@ -16,6 +17,7 @@ import {
   scanPlan,
 } from "./commit-gate-policy-plan";
 import {
+  docsOnly,
   loosenedBlock,
   loosenedChecks,
   messageReason,
@@ -23,6 +25,7 @@ import {
 } from "./commit-gate-policy-scan";
 import { load, settled, state, taskPrint } from "./flow-state";
 import { log, readLog } from "./flow-store";
+import { isSource } from "./flow-policy";
 import { clean } from "./guard-policy";
 
 // The commit gate (commit-gate-policy.ts says when): a `git commit` in the Bash tool is denied
@@ -30,7 +33,8 @@ import { clean } from "./guard-policy";
 // logs what it would hold (flow's log, event `gate-observe`, so false holds can be reviewed
 // before enforcing), /commitgate off neither. Kept in $.store per project root. A dry-run commit
 // is answered with the commit's `Verified:` stamp (/commit asks for it). Any commit, task or
-// not, is also held for a loosened check in what it takes in (commit-gate-policy-scan.ts).
+// not, is also held for a loosened check in what it takes in (commit-gate-policy-scan.ts). A
+// commit of docs only (flow's rule: .md, .txt, docs/) waits for no task: it carries no code.
 
 const KEY = "kit:commitgate";
 const OBSERVED = "gate-observe";
@@ -101,7 +105,8 @@ export async function commitGateCommandRun(
 }
 
 const NO_REPO = "\0no-repo";
-const DIFF = ["-M", "-U0", "--no-ext-diff", "--no-color"];
+// `--no-relative`: a user's diff.relative would narrow `:/` to the cwd again.
+const DIFF = ["-M", "-U0", "--no-ext-diff", "--no-color", "--no-relative"];
 const MAX_NEW = 200; // untracked files read one by one; more and the gate cannot tell
 
 // One read-only git call: its output, or undefined when it failed. `--no-index` exits 1 on a
@@ -151,7 +156,7 @@ async function readPlan(
               "--cached",
               ...DIFF,
               "--",
-              ".",
+              ":/",
               ...t.map((p) => `:(exclude)${p}`),
             ]),
             await git($, cwd, ["diff", "HEAD", ...DIFF, "--", ...t]),
@@ -208,12 +213,13 @@ async function readPlan(
 
 // Why the call's commits wait for a loosened check (or for a scan the gate could not make), and
 // the log line for observe mode; nothing when they may go. The user's "skip verify" waives it.
+// `docs`: what they take in is docs only, so the open task's verification does not apply.
 async function looseness(
   $: EngineInterface,
   dir: string | undefined,
   command: string,
   waived: boolean,
-): Promise<{ block?: string; log?: string }> {
+): Promise<{ block?: string; log?: string; docs?: true }> {
   const plan = scanPlan(command);
   const read = !dir
     ? undefined
@@ -225,12 +231,30 @@ async function looseness(
     const why = "unknown" in plan ? plan.unknown : "git could not read it";
     return { block: unknownBlock(why), log: `loosened check unknown: ${why}` };
   }
+  // Docs only, and nothing it cannot see: every path the call names is docs as written (a
+  // name from an earlier `cd` may point elsewhere), and no amend (it keeps its code).
+  const named =
+    "unknown" in plan
+      ? []
+      : [plan.tracked, plan.untracked].flatMap((p) =>
+          Array.isArray(p) ? p : [],
+        );
+  const docs =
+    docsOnly(read.diff) &&
+    named.every((p) => !isSource(p) && !p.split(/[\\/]/).includes("..")) &&
+    !commits(command).some((c) => /--am(?:e|en|end)?(?![\w-])/.test(c.rest))
+      ? ({ docs: true } as const)
+      : {};
   const hits = loosenedChecks(read.diff);
   const reason = read.messages.length > 0 && read.messages.every(messageReason);
   const block = loosenedBlock(hits, reason);
   return block
-    ? { block, log: `loosened check: ${hits.map((h) => h.what).join(", ")}` }
-    : {};
+    ? {
+        ...docs,
+        block,
+        log: `loosened check: ${hits.map((h) => h.what).join(", ")}`,
+      }
+    : docs;
 }
 
 export function commitGate(on: On) {
@@ -269,7 +293,10 @@ export function commitGate(on: On) {
       };
     });
     const loose = await looseness($, dir, command, !!judged.task?.stopAsked);
-    const block = [judged.block, loose.block].filter(Boolean).join("\n");
+    const wants = loose.docs ? [] : judged.wants;
+    const block = [loose.docs ? undefined : judged.block, loose.block]
+      .filter(Boolean)
+      .join("\n");
     if (!block) return next(e);
     if (mode === "observe") {
       await log($, {
@@ -277,7 +304,7 @@ export function commitGate(on: On) {
         task: judged.task?.id,
         track: judged.task?.track,
         text: dir ? key(dir) : "",
-        reason: [...judged.wants, ...(loose.log ? [loose.log] : [])].join("; "),
+        reason: [...wants, ...(loose.log ? [loose.log] : [])].join("; "),
       }).catch(() => {});
       return next(e);
     }
