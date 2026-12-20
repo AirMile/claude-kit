@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
- * PostToolUse (Write|Edit): format the edited file.
- * Biome when the project has biome.json (for the extensions it supports), else Prettier.
+ * PostToolUse (Write|Edit): format the edited file, only where the project configures a
+ * formatter: Biome when it has biome.json (for the extensions Biome supports), Prettier when
+ * a Prettier config covers the file. No config, no formatting.
  * Failures are silent: formatting must never block an edit.
+ * codex-hooks.cjs uses formatCommand and run from here.
  */
 
 const { execFileSync } = require("child_process");
@@ -31,6 +33,52 @@ const PRETTIER_ONLY = new Set([
   ".graphql",
   ".gql",
 ]);
+
+// Prettier's own config file names (its CONFIG_FILES list), minus package.yaml.
+const PRETTIER_CONFIG =
+  /^(\.prettierrc(\.(json5?|ya?ml|toml|[cm]?[jt]s))?|prettier\.config\.[cm]?[jt]s)$/;
+
+function configuresPrettier(dir) {
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return false;
+  }
+  if (names.some((name) => PRETTIER_CONFIG.test(name))) return true;
+  if (!names.includes("package.json")) return false;
+  try {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(dir, "package.json"), "utf8"),
+    );
+    return pkg.prettier != null;
+  } catch {
+    return false;
+  }
+}
+
+// Like Prettier: search from the file's folder upwards, but no further than the project.
+function hasPrettierConfig(file, cwd) {
+  const root = path.resolve(cwd);
+  let dir = path.dirname(path.resolve(root, file));
+  for (;;) {
+    if (configuresPrettier(dir)) return true;
+    const parent = path.dirname(dir);
+    if (dir === root || parent === dir) return false;
+    dir = parent;
+  }
+}
+
+/** The npx arguments that format this file, or null when the project configures none. */
+function formatCommand(file, cwd) {
+  const ext = path.extname(file).toLowerCase();
+  const both = BIOME_OR_PRETTIER.has(ext);
+  if (!both && !PRETTIER_ONLY.has(ext)) return null;
+  if (both && fs.existsSync(path.join(cwd, "biome.json"))) {
+    return ["biome", "format", "--write", file];
+  }
+  return hasPrettierConfig(file, cwd) ? ["prettier", "--write", file] : null;
+}
 
 function run(args, cwd) {
   const opts = { stdio: "pipe", timeout: 20000, cwd };
@@ -65,20 +113,11 @@ async function main() {
   const file = data.tool_input?.file_path || data.tool_input?.path;
   if (!file) return;
 
-  const ext = path.extname(file).toLowerCase();
   const cwd = process.env.CLAUDE_PROJECT_DIR || data.cwd || process.cwd();
-  const biome = fs.existsSync(path.join(cwd, "biome.json"));
-
-  if (BIOME_OR_PRETTIER.has(ext)) {
-    run(
-      biome
-        ? ["biome", "format", "--write", file]
-        : ["prettier", "--write", file],
-      cwd,
-    );
-  } else if (PRETTIER_ONLY.has(ext)) {
-    run(["prettier", "--write", file], cwd);
-  }
+  const args = formatCommand(file, cwd);
+  if (args) run(args, cwd);
 }
 
-main();
+if (require.main === module) main();
+
+module.exports = { formatCommand, run };

@@ -1,34 +1,11 @@
 #!/usr/bin/env node
 /** Codex hooks: kit context at session start, push guard, format-on-save. */
 
-const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const { formatCommand, run } = require("./format-on-save.cjs");
 
 const PUSH = /(^|[\s;&|()`])git(\s+-[cC]\s+\S+)*\s+push\b/;
-const FORMATTABLE = new Set([
-  ".js",
-  ".jsx",
-  ".ts",
-  ".tsx",
-  ".mjs",
-  ".cjs",
-  ".css",
-  ".json",
-  ".jsonc",
-]);
-const PRETTIER_ONLY = new Set([
-  ".scss",
-  ".less",
-  ".md",
-  ".mdx",
-  ".html",
-  ".yml",
-  ".yaml",
-  ".graphql",
-  ".gql",
-]);
-
 function denyPush(command) {
   if (!PUSH.test(command)) return false;
   if (/^\s*(?:KIT_PUSH_OK=1\s+|\$env:KIT_PUSH_OK=1;\s*)/i.test(command)) {
@@ -66,39 +43,11 @@ function filesFrom(input) {
   return [...files];
 }
 
-function run(args, cwd) {
-  const options = { stdio: "pipe", timeout: 20000, cwd };
-  try {
-    if (process.platform === "win32") {
-      execFileSync(
-        "npx.cmd",
-        args.map((arg) => `"${arg}"`),
-        { ...options, shell: true },
-      );
-    } else {
-      execFileSync("npx", args, options);
-    }
-  } catch {
-    // Formatting must never block an edit.
-  }
-}
-
 function formatFiles(input, data) {
   const cwd = data.cwd || process.cwd();
-  const biome = fs.existsSync(path.join(cwd, "biome.json"));
-
   for (const file of filesFrom(input)) {
-    const extension = path.extname(file).toLowerCase();
-    if (FORMATTABLE.has(extension)) {
-      run(
-        biome
-          ? ["biome", "format", "--write", file]
-          : ["prettier", "--write", file],
-        cwd,
-      );
-    } else if (PRETTIER_ONLY.has(extension)) {
-      run(["prettier", "--write", file], cwd);
-    }
+    const args = formatCommand(file, cwd);
+    if (args) run(args, cwd);
   }
 }
 

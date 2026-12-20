@@ -8,8 +8,9 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
 
 - `skills/<name>/SKILL.md`: one workflow per skill; `task-readiness` is the core skill
 - `agents/verifier.md`: fresh-context verify subagent used by `task-readiness`
-- `hooks/hooks.json`: push-guard (PreToolUse) + format-on-save (PostToolUse);
-  `hooks/push-guard.test.cjs` is its regression test. Its `modules` names `hooks/register.tsx`,
+- `hooks/hooks.json`: push-guard (PreToolUse) + format-on-save (PostToolUse, only with a Biome
+  or Prettier config in the project; `hooks/codex-hooks.cjs` shares its `formatCommand`);
+  `hooks/push-guard.test.cjs` and `hooks/format-on-save.test.cjs` are their regression tests. Its `modules` names `hooks/register.tsx`,
   the kit mod (Claude Code 2.1.287+): compaction, pins, the band, model and effort per prompt,
   flow with its verify, commit and plan gates, the checker guard, `mcp__kit__delegate` and
   `mcp__kit__run_task`, the limit pause. Which file does what, and the accepted limits of the
@@ -84,8 +85,8 @@ before changing what a skill reads or writes.
 - Lean on native Claude Code features (subagents, `/simplify`, `/security-review`,
   AGENTS.md loading) instead of rebuilding them.
 - Never push without the user's OK (`hooks/push-guard.cjs`), except a plain push in auto mode (a force push still asks).
-- Validate after edits: `claude plugin validate .`, `node hooks/push-guard.test.cjs` and
-  `node hooks/codex-hooks.test.cjs`. At the root that validate only checks `marketplace.json`,
+- Validate after edits: `claude plugin validate .`, `node hooks/push-guard.test.cjs`,
+  `node hooks/format-on-save.test.cjs` and `node hooks/codex-hooks.test.cjs`. At the root that validate only checks `marketplace.json`,
   never the mod: for hooks, copy `.claude-plugin/{plugin.json,types}`, `hooks`, `skills`,
   `agents` to a scratch dir and validate there. `node hooks/fixtures-shellcheck.test.cjs`
   (shellcheck on `evals/*/fixture.sh`; skips when `shellcheck` isn't installed). The local CLI

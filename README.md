@@ -940,9 +940,12 @@ holds even in bypass mode, but don't say the same for `ask`.
 
 ### format-on-save
 
-`PostToolUse` on Write/Edit. Formats the edited file with **Biome** when the project has a
-`biome.json` (for JS/TS/CSS/JSON) and **Prettier** otherwise (also Markdown, HTML, YAML, SCSS,
-GraphQL). Failures are silent; formatting never blocks an edit.
+`PostToolUse` on Write/Edit. Formats the edited file only where the project configures a
+formatter: with **Biome** when it has a `biome.json` (for JS/TS/CSS/JSON), with **Prettier** when
+a Prettier config (`.prettierrc*`, `prettier.config.*` or a `prettier` key in `package.json`)
+sits between the file and the project root (also Markdown, HTML, YAML, SCSS, GraphQL). No config
+→ the file is left as written; an empty `.prettierrc` (`{}`) opts in to Prettier's defaults.
+Failures are silent; formatting never blocks an edit.
 
 ### kit mod
 
@@ -1469,7 +1472,7 @@ skills/setup/scripts/             migrate-v1.js, detect-tools.js (+ .test.cjs)
 skills/scan/scripts/              seo-facts.js, seo-facts.test.cjs
 skills/perf/scripts/              gpu-cost.js, gpu-cost.test.cjs
 agents/verifier.md
-hooks/hooks.json, push-guard.cjs, push-guard.test.cjs, format-on-save.cjs
+hooks/hooks.json, push-guard.cjs, push-guard.test.cjs, format-on-save.cjs (+ .test.cjs)
 rules/frontend.md                 user rule, symlinked into ~/.claude/rules/
 AGENTS.md                         rules for working on this repo
 ```
