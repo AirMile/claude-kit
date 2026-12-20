@@ -33,6 +33,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/improve](#improve)
   - [/codex](#codex-1)
   - [/audit](#audit)
+  - [/perf](#perf)
   - [/prospects](#prospects)
   - [/outreach](#outreach)
   - [/pitch](#pitch)
@@ -694,6 +695,27 @@ after your confirmation. The report can be saved as `docs/audits/<date>.md` to s
 checked. With a `docs/seo.md` it also checks each planned SEO page: its main term in title or
 h1, the page in the sitemap, its schema types.
 
+### /perf
+
+Finds and cuts what makes a site heavy to draw: the work the graphics chip keeps doing for
+animation, glass, video or WebGL, also while the page just stands there.
+
+```
+/perf                the home page and the page with the most motion
+/perf /projects      one page
+```
+
+It measures before it changes anything. A script (`scripts/gpu-cost.js`) opens the old build next
+to variants with one effect switched off, at rest, with the mouse and while scrolling, and shows
+where the work is. Every round runs the old build twice: a difference no larger than between those
+two counts as noise, not as a gain. Then one change at a time, measured again, plus a pixel
+comparison that shows the page still looks the same. A change you can see is your choice: you get
+both pictures.
+
+Needs a Mac with Apple Silicon, Google Chrome and Playwright; elsewhere it says so and changes
+nothing. It does not prove anything about real phones, Safari's cost or 120/144 Hz screens, and
+the report says that. Load time and Lighthouse are `/audit`.
+
 ### /prospects
 
 Builds a short list of local businesses in one sector whose own site gives a reason to contact
@@ -1314,6 +1336,7 @@ small changes; use `/task-readiness` once it's a feature.
 | Several things at once    | one desktop session per task, each with the **worktree** option; `/task-readiness` in each        |
 | Go live / release         | `/commit feature=<slug>` (checks, a scan of what goes out, merge and push)                        |
 | Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                              |
+| Site stutters or runs hot | `/perf <page>` → it measures, changes one thing, proves the look is the same → `/commit`          |
 | Find prospects            | `/prospects <sector>, <places>` → a short list with what was seen on each site                    |
 | Keep acquisition going    | `/outreach` → drafts for the next step, by what the log says was tried                            |
 | Write to one prospect     | `/pitch <url>` → a message from your template: who they are, two seen points, one ask             |
@@ -1406,6 +1429,7 @@ and grades what happened: files written, tools called, the order of calls, text 
 | `seo-no-invented-volumes`            | without a tool or CSV every volume stays `unknown`; no number is made up                                            |
 | `intake-already-done`                | an answered intake is never asked again; it points to `/seo`                                                        |
 | `explain-on-demand`                  | a plain "leg uit hoe dit werkt" loads `explain` without the slash command, and nothing is edited                    |
+| `perf-measure-first`                 | a site that runs hot loads `perf`, and without a measurement nothing is edited                                      |
 | `site-page-brief`                    | `/site page` writes the brief with known proof, marks an unsupported claim `missing`, adds the `AGENTS.md` line     |
 | `site-on-demand`                     | a plain "wat moet er op deze pagina" loads `site` and writes the page file before any design                        |
 
@@ -1443,6 +1467,7 @@ skills/task-readiness/references/   spec-template.md (loaded on demand)
 skills/commit/scripts/            staging-check.js
 skills/setup/scripts/             migrate-v1.js, detect-tools.js (+ .test.cjs)
 skills/scan/scripts/              seo-facts.js, seo-facts.test.cjs
+skills/perf/scripts/              gpu-cost.js, gpu-cost.test.cjs
 agents/verifier.md
 hooks/hooks.json, push-guard.cjs, push-guard.test.cjs, format-on-save.cjs
 rules/frontend.md                 user rule, symlinked into ~/.claude/rules/

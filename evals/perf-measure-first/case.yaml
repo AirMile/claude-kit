@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: perf-measure-first
+tags: [perf]
+context:
+  scaffold_script: fixture.sh
