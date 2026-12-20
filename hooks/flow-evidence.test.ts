@@ -169,21 +169,29 @@ test("below V3 a fresh Claude reviewer counts; no writer reviews itself on GPT",
   ).toContain("author gpt");
 });
 
-test("Gemini counts as its own family: it reviews Claude's or GPT's code, never its own", async () => {
-  const ok = (w: Partial<Task>, family: Family) =>
-    reviewProblem(onReview(work(w), review({ family })), "p1") === undefined;
-  expect(ok({ claudeWrote: true }, "gemini")).toBe(true);
-  expect(ok({ gptWrote: true }, "gemini")).toBe(true);
-  expect(ok({ geminiWrote: true }, "gemini")).toBe(false);
-  expect(ok({ geminiWrote: true }, "gpt")).toBe(true);
-  expect(ok({ geminiWrote: true }, "claude")).toBe(true);
-  expect(ok({ geminiWrote: true, claudeWrote: true }, "gemini")).toBe(true);
-  expect(
-    reviewProblem(
-      onReview(work({ geminiWrote: true }), review({ family: "gemini" })),
-      "p1",
-    ),
-  ).toContain("author gemini");
+// Gemini is gone from kit, but a task stored before that may still hold its review or plan.
+test("an older chat's stored Gemini review still counts as another family's", async () => {
+  const old = (outcome: "pass" | "fail") =>
+    work({ review: review({ family: "gemini" as Family, outcome }) });
+  expect(reviewProblem(old("pass"), "p1")).toBeUndefined();
+  expect(reviewProblem({ ...old("pass"), gateV: 3 }, "p1")).not.toContain("another family");
+  expect(reviewProblem(old("fail"), "p1")).toContain("P0/P1");
+  const claude = onReview(old("fail"), review({ family: "claude", at: 9 }));
+  expect(reviewProblem(claude, "p1")).toContain("P0/P1"); // Claude may not displace it
+  const gpt = onReview(old("fail"), review({ family: "gpt", at: 9 }));
+  expect(reviewProblem(gpt, "p1")).toBeUndefined();
+});
+
+test("code an older chat had Gemini write: its own review is no other family's, Claude's is", () => {
+  const by = (family: string) =>
+    work({
+      gateV: 3,
+      review: review({ family: family as Family, outcome: "pass", depth: true }),
+      ...({ geminiWrote: true } as object),
+    });
+  expect(reviewProblem(by("gemini"), "p1")).toContain("another family");
+  expect(reviewProblem(by("claude"), "p1")).toBeUndefined();
+  expect(reviewProblem(by("gpt"), "p1")).toBeUndefined();
 });
 
 test("a current verifier PASS counts as Claude at V2, while V3 needs a review", async () => {
@@ -633,7 +641,7 @@ test("a stale pass (print changed) keeps the generic wording", () => {
 });
 
 test("a Claude pass does not clear another family's fail on the same code", async () => {
-  for (const family of ["gpt", "gemini"] as Family[]) {
+  for (const family of ["gpt"] as Family[]) {
     const failed = onReview(work(), review({ family, outcome: "fail" }));
     const after = onReview(failed, review({ family: "claude", at: 7 }));
     expect(reviewProblem(after, "p1")).toContain("P0/P1");
@@ -675,21 +683,6 @@ test("no Claude run, in any order, displaces another family's fail on this code"
     const late = claude(failed, { print: basePrint && "p9", at: 6 });
     expect(late.review?.family).toBe("gpt");
   }
-});
-
-test("a Gemini run may not displace GPT's fail on this code; GPT may displace Gemini's", async () => {
-  const fail = (family: "gpt" | "gemini") =>
-    onReview(work(), review({ family, outcome: "fail", at: 7 }));
-  const after = onReview(fail("gpt"), review({ family: "gemini", at: 9 }));
-  expect(after.review?.family).toBe("gpt");
-  expect(reviewProblem(after, "p1")).toContain("P0/P1");
-  const fixed = onReview(
-    fail("gpt"),
-    review({ family: "gemini", print: "p2", at: 9 }),
-  );
-  expect(fixed.review?.family).toBe("gemini"); // changed code is a new round
-  const gpt = onReview(fail("gemini"), review({ family: "gpt", at: 9 }));
-  expect(gpt.review?.family).toBe("gpt");
 });
 
 test("a hold for code this chat never edited names the other session", async () => {

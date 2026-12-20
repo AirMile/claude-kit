@@ -11,7 +11,7 @@ import { openParts, partNeeds, partSentence } from "./flow-repos";
 
 // Evidence, pure: checks and reviews belong to the code they started on, by git's fingerprint
 // or, without git, the order of observed edits. A missing reviewer excuses a hold, not evidence.
-export type Family = "gpt" | "claude" | "gemini";
+export type Family = "gpt" | "claude"; // a stored task may still hold "gemini": another family too
 export type ReviewRecord = {
   outcome: "pass" | "fail" | "no verdict" | "error";
   family: Family;
@@ -89,7 +89,7 @@ export function verifierReason(
   if (gateLevel(t) >= 3) return "a V3 task";
   if (t.track !== "heavy") return undefined;
   if (!testPassed(t, print)) return "no passing test run on this code";
-  // the excuse lapses once a review passed after all (e.g. Gemini after GPT had no room)
+  // the excuse lapses once a review passed after all (e.g. once GPT had room again)
   if (t.noReviewer?.round === roundOf(t, print) && reviewProblem(t, print))
     return "no reviewer this round";
   return undefined;
@@ -115,7 +115,8 @@ export const verifierCurrent = (t: Task, print: string | undefined) =>
 const writers = (t: Task): Family[] => {
   const w: Family[] = [];
   if (t.gptWrote) w.push("gpt");
-  if (t.geminiWrote) w.push("gemini");
+  // an older chat's task: kit no longer sets it, but that code was not Claude's
+  if ((t as { geminiWrote?: boolean }).geminiWrote) w.push("gemini" as Family);
   if (t.claudeWrote || w.length === 0) w.push("claude");
   return w;
 };
@@ -152,8 +153,8 @@ export function reviewProblem(
     return "the reviewer reported P0/P1 findings: fix them, then review again";
   if (r.outcome === "no verdict") return "the review had no `verdict:` line";
   if (!reviewCounts(t, r))
-    return t.gptWrote || t.geminiWrote
-      ? `${t.gptWrote ? "GPT" : "Gemini"} wrote the code: call mcp__kit__delegate role review with author ${t.gptWrote ? "gpt" : "gemini"} to use another family`
+    return t.gptWrote
+      ? "GPT wrote the code: call mcp__kit__delegate role review with author gpt to use another family"
       : 'Claude wrote the code and a V3 review needs another family: mcp__kit__delegate role review for GPT; no room → kit asks the user whether a Claude reviewer stands in, else wait, or the user says "skip verify"';
   if (gateLevel(t) >= 3 && !r.depth)
     return "a V3 review needs a `failure-paths:` line";
@@ -217,12 +218,10 @@ export const onReview = (task: Task, record: ReviewRecord): Task => {
     sameCode &&
     noVerdict &&
     (previous?.outcome === "pass" || previous?.outcome === "fail");
-  // A stand-in (Claude for any other family, Gemini for GPT) may not displace those findings:
+  // A stand-in (Claude for any other family) may not displace those findings:
   // not on code that did not change (with any outcome, or a stand-in's fail would open the way
   // for its pass), nor with a late answer that started before them.
-  const standsIn =
-    (record.family === "claude" && previous?.family !== "claude") ||
-    (record.family === "gemini" && previous?.family === "gpt");
+  const standsIn = record.family === "claude" && previous?.family !== "claude";
   const displaces =
     standsIn &&
     previous?.outcome === "fail" &&
@@ -315,9 +314,9 @@ export function holdText(
   if (problem)
     sentences.push(
       `kit flow: ${problem}. Get a review via mcp__kit__delegate role review` +
-        `${t.gptWrote ? " (author gpt when GPT wrote the code)" : t.geminiWrote ? " (author gemini when Gemini wrote the code)" : ""}. ` +
+        `${t.gptWrote ? " (author gpt when GPT wrote the code)" : ""}. ` +
         "The review answer must start with `verdict: pass|fail`." +
-        (gateLevel(t) < 3 || !t.review || t.gptWrote || t.geminiWrote
+        (gateLevel(t) < 3 || !t.review || t.gptWrote
           ? " On the Claude route, put the footer from delegate’s answer word for word in the subagent prompt or it is not recognised as a review."
           : ""),
     );

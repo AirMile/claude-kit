@@ -12,35 +12,17 @@ const CATALOG = [
   "gpt-5.6-terra",
 ];
 
-const AGY_MODELS = [
-  "Fetching available models...",
-  "gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)",
-  "gemini-4-hydrogen-xhigh\tGemini 4 Hydrogen (XHigh)",
-  "gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)",
-  "gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)",
-  "gemini-3.8-flash-high\tGemini 3.8 Flash (High)",
-  "gemini-3.8-flash-medium\tGemini 3.8 Flash (Medium)",
-  "gemini-3.8-flash-low\tGemini 3.8 Flash (Low)",
-  "claude-sonnet-4-6\tClaude Sonnet 4.6 (Thinking)",
-  "gpt-oss-120b-medium\tGPT-OSS 120B (Medium)",
-].join("\n");
-
 export function world(
   on: On,
   opts: {
     store?: Record<string, unknown>;
     status?: Record<string, unknown>; // what codex-status.js prints
     events?: string[]; // what Codex writes on stdout
-    agy?: { json?: string; code?: number }; // what agy prints on stdout, and its exit code
     clean?: boolean; // the worktree is unchanged after the run
     fullAfter?: number; // ChatGPT's 5h window reads full after this many runs
     usage?: { fails: boolean }; // Claude's week reads 0% used, until the read fails
-    agyJsons?: string[]; // one stdout per agy run, in order (a retry gets the second)
-    noAgy?: boolean; // agy is not installed
-    agyUsage?: string; // what `agy --print=/usage` prints; absent: the model list (no reading)
     brokenKey?: string; // reading this store key fails
     brokenWrite?: string; // writing this store key fails
-    offDuring?: "diff" | "status" | "agy"; // the Gemini switch is turned off during that run
   } = {},
 ) {
   const spawned: { argv: readonly string[]; input?: string }[] = [];
@@ -76,7 +58,7 @@ export function world(
     };
   });
   on("process.run", async (_$, e) => {
-    if (e.argv[0] === "node" && !String(e.argv[1]).endsWith("agy-find.js")) {
+    if (e.argv[0] === "node") {
       statusReads++;
       const status = opts.status ?? {
         argv: ["/bin/codex"],
@@ -99,33 +81,7 @@ export function world(
         },
       };
     }
-    if (e.argv[0] === "node")
-      // skills/agy/scripts/agy-find.js: where agy is
-      return {
-        value: {
-          exitCode: 0,
-          isStdoutTruncated: false,
-          isStderrTruncated: false,
-          stdout: opts.noAgy ? "" : "/bin/agy\n",
-          stderr: "",
-        },
-      };
-    if (e.argv[0] === "/bin/agy")
-      return {
-        value: {
-          exitCode: 0,
-          isStdoutTruncated: false,
-          isStderrTruncated: false,
-          stdout:
-            opts.agyUsage && e.argv.includes("--print=/usage")
-              ? opts.agyUsage
-              : AGY_MODELS,
-          stderr: "",
-        },
-      };
     if (e.argv[1] === "status") gitCalls++;
-    if (opts.offDuring && e.argv.includes(opts.offDuring))
-      store.gemini = false;
     return {
       value: {
         exitCode: 0,
@@ -143,12 +99,6 @@ export function world(
   });
   on("process.spawn", async function* (_$, e) {
     spawned.push({ argv: e.argv, input: e.input });
-    if (e.argv[0] === "/bin/agy") {
-      if (opts.offDuring === "agy") store.gemini = false;
-      const next = opts.agyJsons ? opts.agyJsons.shift() : undefined;
-      yield { stream: "stdout" as const, text: next ?? opts.agy?.json ?? "" };
-      return { value: { code: opts.agy?.code ?? 0, signal: null } };
-    }
     for (const line of opts.events ?? [])
       yield { stream: "stdout" as const, text: `${line}\n` };
     return { value: { code: 0, signal: null } };

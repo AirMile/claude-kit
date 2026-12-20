@@ -3,7 +3,7 @@ import type { Effort, Plan } from "./model-policy";
 
 // Where a delegated piece of work runs: Claude, or GPT through Codex. GPT takes what only
 // another model family can give: a review of this chat's work and a blind second plan (Sol; Astra
-// for the riskiest review; Gemini stands in when GPT cannot), and any role on a model the user names. On Claude Pro it also takes
+// for the riskiest review), and any role on a model the user names. On Claude Pro it also takes
 // searching (Luna), research (Sol) and building (Terra, Sol) while ChatGPT has its share of room,
 // to spare Claude's limits; on Max those stay on Claude. Pure: delegate.ts feeds it ChatGPT's meters and Codex's catalog. GPT models are
 // named by family and the newest version wins, so a new release is used without a code change; a
@@ -22,7 +22,7 @@ export const ROLES: readonly Role[] = [
 ];
 export type Family = "sol" | "terra" | "luna" | "astra";
 export const FAMILIES: readonly Family[] = ["sol", "terra", "luna", "astra"];
-export type Author = "claude" | "gpt" | "gemini";
+export type Author = "claude" | "gpt";
 export type Sandbox = "read-only" | "workspace-write";
 
 export type CatalogModel = { id: string; name?: string; description?: string };
@@ -51,9 +51,8 @@ export type Route =
       subagentType: "Explore" | "general-purpose";
       writes: boolean;
       why: string;
-      gptOut?: string; // why GPT cannot take this review or plan: Gemini may stand in
     }
-  | { provider: "none"; reason: string; gptOut?: string };
+  | { provider: "none"; reason: string; gptOut?: string }; // gptOut: why GPT cannot take this review or plan
 
 const ID = /^gpt-(\d+(?:\.\d+)*)-([a-z]+)$/;
 
@@ -267,89 +266,16 @@ export function route(i: RouteInput): Route {
       : undefined;
   if (i.role === "review") {
     // Risky work takes no Claude review of Claude's code, so it stays open.
-    const picked: Route = i.risky
-      ? {
-          provider: "none",
-          reason: `${why}; a V3 task needs another family: it stays open until it has a review, the user lets a Claude reviewer stand in (kit asks) or waives it`,
-        }
-      : reviewer(i, `${why}: a fresh Claude reviewer stands in`);
-    return { ...picked, ...(gptOut ? { gptOut } : {}) } as Route;
-  }
-  const picked = onClaude(i.role, `${why}: ${here}`);
-  return { ...picked, ...(gptOut ? { gptOut } : {}) } as Route;
-}
-
-// Gemini through the Antigravity CLI (agy): on request (provider "gemini"), and in place of GPT
-// for a review or second plan GPT cannot take while the Gemini switch is on (delegate.ts). Its
-// meters are shown in the band (agy-usage.ts) but routing does not weigh them. Ids read
-// `gemini-<version>-<family>-<effort>`; the newest version of the asked family wins, Hydrogen when none is named, and the
-// other models agy lists (Claude, GPT-OSS) are never picked.
-export type Provider = "gpt" | "gemini";
-export const PROVIDERS: readonly Provider[] = ["gpt", "gemini"];
-export type GeminiFamily = "hydrogen" | "flash" | "pro";
-export const GEMINI_FAMILIES: readonly GeminiFamily[] = [
-  "hydrogen",
-  "flash",
-  "pro",
-];
-export type GeminiEffort = "high" | "medium" | "low";
-
-export type GeminiRoute = {
-  provider: "gemini";
-  model: string;
-  name: string;
-  effort: GeminiEffort;
-  writes: boolean;
-};
-
-const GEMINI_ID = /^gemini-(\d+(?:\.\d+)*)-([a-z]+)-(high|medium|low)$/;
-const GEMINI_EFFORT: Record<Role, GeminiEffort> = {
-  search: "low",
-  research: "high",
-  plan: "high",
-  review: "high",
-  build: "medium",
-  "build+": "high",
-};
-
-export function geminiRoute(
-  role: Role,
-  ids: string[],
-  family: GeminiFamily = "hydrogen",
-): GeminiRoute | { provider: "none"; reason: string } {
-  const effort = GEMINI_EFFORT[role];
-  let best: { id: string; version: number[] } | undefined;
-  for (const id of ids) {
-    const hit = GEMINI_ID.exec(id);
-    if (!hit?.[1] || hit[2] !== family || hit[3] !== effort) continue;
-    const version = hit[1].split(".").map(Number);
-    if (!best || newer(version, best.version)) best = { id, version };
-  }
-  if (!best)
+    if (!i.risky) return reviewer(i, `${why}: a fresh Claude reviewer stands in`);
     return {
       provider: "none",
-      reason: `no ${family} model at ${effort} effort in agy's list: do it here`,
+      reason: `${why}; a V3 task needs another family: it stays open until it has a review, the user lets a Claude reviewer stand in (kit asks) or waives it`,
+      ...(gptOut ? { gptOut } : {}),
     };
-  const name = `Gemini ${best.version.join(".")} ${family.charAt(0).toUpperCase()}${family.slice(1)}`;
-  return {
-    provider: "gemini",
-    model: best.id,
-    name,
-    effort,
-    writes: role === "build" || role === "build+",
-  };
+  }
+  const picked = onClaude(i.role, `${why}: ${here}`);
+  return picked.provider === "none" && gptOut ? { ...picked, gptOut } : picked;
 }
-
-// `agy models` prints a banner line, then `<id>\t<name>` per model.
-export function parseAgyModels(stdout: string): string[] {
-  return stdout
-    .split(/\r?\n/)
-    .map((l) => l.split("\t")[0]?.trim() ?? "")
-    .filter((id) => GEMINI_ID.test(id));
-}
-
-// agy reads the prompt only from the flag's own value, so a brief has a ceiling (argv limits).
-export const AGY_MAX_BRIEF = 200_000;
 
 // The "Changed:" lines of a delegate answer. A read-only run changed nothing by definition: a
 // working tree that differs afterwards is someone else's edit (the user, a hook, another run).

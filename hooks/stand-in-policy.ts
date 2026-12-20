@@ -1,7 +1,7 @@
 import { family } from "./model-policy";
 import type { Task } from "./flow-policy";
 
-// A Claude stand-in, pure: when no other family (GPT, Gemini) has room for a heavy request's
+// A Claude stand-in, pure: when GPT has no room for a heavy request's
 // blind second plan or a V3 task's review, kit asks the user once per task and role whether a
 // model of Claude's own family may give it (stand-in.ts asks, in the engine's own dialog). Only
 // on their yes does a Claude subagent's plan count for the plan gate, or a Claude review at V3;
@@ -74,7 +74,7 @@ const WAIVER: Record<StandInRole, string> = {
 
 export function question(role: StandInRole, model: string): string {
   return (
-    `GPT and Gemini have no room for ${WHAT[role]}. May a fresh Claude ${model} subagent ` +
+    `GPT has no room for ${WHAT[role]}. May a fresh Claude ${model} subagent ` +
     "stand in (same family as this chat, so a weaker second opinion)?"
   );
 }
@@ -107,6 +107,6 @@ export function unanswered(role: StandInRole): string {
 export function declined(role: StandInRole): string {
   return (
     `No Claude stand-in for ${WHAT[role]}: the user did not agree in this task. Wait for GPT ` +
-    `or Gemini to have room, or the user says "${WAIVER[role]}".`
+    `to have room, or the user says "${WAIVER[role]}".`
   );
 }

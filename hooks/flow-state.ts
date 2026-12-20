@@ -146,7 +146,6 @@ function joined(stored?: Task, meanwhile?: Task): Task | undefined {
     gateV: (Math.max(gateV ?? 0, raised) || undefined) as Task["gateV"],
     spec: base.spec || meanwhile.spec,
     gptWrote: base.gptWrote || meanwhile.gptWrote || undefined,
-    geminiWrote: base.geminiWrote || meanwhile.geminiWrote || undefined,
     claudeWrote: base.claudeWrote || meanwhile.claudeWrote || undefined,
     rootShell: base.rootShell || meanwhile.rootShell || undefined,
   };

@@ -1,4 +1,38 @@
-# Measuring with gpu-cost.js
+# A website that is heavy to draw
+
+A page that seems to stand still can keep the graphics chip busy all day. This fills in the steps of
+`SKILL.md` for that case.
+
+- **Can it be measured** (§ 0): `node "${CLAUDE_SKILL_DIR}/scripts/gpu-cost.js" check`, from the
+  project root. Exit 3 → say what is missing and stop before any edit. A frame rate is no substitute.
+- **Workload** (§ 1): the page the user names plus one plain page of the same site; none named → the
+  home page and the page with the most motion or glass. Formats: the user's screen, the largest one
+  (`5k`: cost grows with the number of pixels) and `phone`. Phases: `rest` always, it runs all the
+  time; `hover` with `after` when something follows the mouse; `scroll` when the complaint is about
+  scrolling. Old and new production build each on their own free port.
+- **Baseline** (§ 2): the script measures the first arm twice per round and reports the noise itself.
+- **Where** (§ 3): one experiment with the old build and, per suspect, an arm that switches off one
+  effect (`css` or `js`): the endless animations, the glass, the blend layer, the canvas, the video.
+  Three rounds find the big one, they prove nothing, also not that a page has no problem. Check that
+  the effect was gone: the count under `on screen`, for a canvas the screenshot (a blocked canvas is
+  still counted). A shared cause is common: every step of an animation makes the browser redo the
+  glass, blur or blend that lies over it.
+- **Change** (§ 4): endless work first. Stop motion off screen, in a hidden tab, behind something
+  opaque or left running after the mouse is gone. Drop a blur over something already soft. A slow
+  drift does not need every frame, but not with CSS `steps()` without looking in Safari too: there it
+  can move the work to the main thread. A smaller canvas scaled up where the picture is soft anyway.
+  Never make an automatic quality brake kick in sooner.
+- **Prove** (§ 5): a run with only the original and the final build, six rounds, all formats and
+  phases. Only the verdict `lighter` counts; `no difference shown` → at most one more run with twelve
+  rounds. `heavier` in any phase or format sends the change back, also when rest won. `unfair`,
+  `no samples` or `samples missing` is no answer: solve it and run again, or name that phase as not
+  proven. Then `compare` old and new, also with reduced transparency and reduced motion when the site
+  has rules for them, and look at the screenshots yourself. Pixels show moments, not smoothness:
+  watch the animation in both builds, and after a change of tempo ask the user to look once.
+- **Report** (§ 6): GPU ms per second per page and format. Not proven: no real phone, no Safari cost,
+  no 120 or 144 Hz screen, unless the user tried it.
+
+## The script
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/gpu-cost.js" measure <experiment.json>   # cost

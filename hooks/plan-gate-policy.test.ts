@@ -53,8 +53,8 @@ test("a plan counts when it started after the last edit before the request, earl
     prompt(task(), { planAt: 40, planBy: "gpt" })?.plan?.done,
   ).toBeUndefined();
   // a run that ends later counts by its start
-  expect(onPlanRan(fresh, 70, "gemini")?.plan?.done).toBe("gemini");
-  expect(onPlanRan(fresh, 50, "gemini")?.plan?.done).toBeUndefined();
+  expect(onPlanRan(fresh, 70, "gpt")?.plan?.done).toBe("gpt");
+  expect(onPlanRan(fresh, 50, "gpt")?.plan?.done).toBeUndefined();
   // a new design request on the task wants its own plan
   const done = onPlanRan(fresh, 70, "gpt");
   expect(
@@ -121,30 +121,15 @@ test("a delegate answer counts when it carries a plan or no family could take it
   ).toBeUndefined();
   expect(
     planOutcome(
-      `turn 3: Gemini takes this plan (/gemini off stops this).\n${ok("Gemini 4 Hydrogen (plan, plan, read-only, effort high) finished")}`,
-    ),
-  ).toBe("gemini");
-  expect(
-    planOutcome(
       "GPT Sol 6.2 (plan, read-only, effort high) failed: stream broke\nSay why to the user, then do it here or on Claude.",
     ),
   ).toBeUndefined();
   expect(planOutcome("Not delegated: GPT is off in the band: plan here.")).toBe(
     "none",
   );
-  expect(
-    planOutcome(
-      "Gemini could not stand in: x\nNot delegated: ChatGPT's 5h window is full. Do it here.",
-    ),
-  ).toBeUndefined(); // Gemini was there and failed: try again, not "nobody"
-  // a named provider, model or thread: another family may still take it
+  // a named model or thread: an unpinned call may still be taken
   expect(
     planOutcome("Not delegated: GPT is off in the band: plan here.", true),
-  ).toBeUndefined();
-  expect(
-    planOutcome(
-      "Not delegated: agy (the Antigravity CLI) was not found on the PATH",
-    ),
   ).toBeUndefined();
   expect(planOutcome("Not run: the brief is empty.")).toBeUndefined();
   expect(

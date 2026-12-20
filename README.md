@@ -665,15 +665,6 @@ app's version may be a pre-release); tells apart "not installed" from "not logge
 in `/gpt`; and looks again every 30 seconds until Codex is ready, so installing it mid-session
 needs no restart.
 
-### /agy
-
-Hands a task to a Gemini model through the Antigravity CLI (`agy`), the same way `/codex` does
-for GPT. Claude recognises "Gemini", "agy" and "Antigravity" like the GPT names ("vraag Gemini
-wat hij hiervan vindt"); "GPT en Gemini" runs both blind on the same brief and compares them.
-Runs read-only (`--mode plan`) unless you asked for an implementation. It uses no `mcp__kit__`
-tool for the hand route; with the kit mod `mcp__kit__delegate` runs it (`provider: "gemini"`): only the response and the changed files come back, a Gemini review counts as another family's review in flow, and a writing role asks first. Unasked it only
-stands in for GPT (see **Delegation** below); its meters show in the band but weigh nothing.
-
 ### /audit
 
 A sweep over a whole site before you deliver it or launch a big change, beyond what a
@@ -697,24 +688,25 @@ h1, the page in the sitemap, its schema types.
 
 ### /perf
 
-Finds and cuts what makes a site heavy to draw: the work the graphics chip keeps doing for
-animation, glass, video or WebGL, also while the page just stands there.
+Finds and cuts what makes software slow or heavy while it runs: a game that drops frames, a site
+that spins the fan, an app that lags, a service that answers slowly, a script that takes too long.
 
 ```
-/perf                the home page and the page with the most motion
-/perf /projects      one page
+/perf                     the whole project, the heaviest place first
+/perf the boss fight      one scene, page, screen, endpoint or command
 ```
 
-It measures before it changes anything. A script (`scripts/gpu-cost.js`) opens the old build next
-to variants with one effect switched off, at rest, with the mouse and while scrolling, and shows
-where the work is. Every round runs the old build twice: a difference no larger than between those
-two counts as noise, not as a gain. Then one change at a time, measured again, plus a pixel
-comparison that shows the page still looks the same. A change you can see is your choice: you get
-both pictures.
+It measures before it changes anything: a workload that can be repeated exactly (the same scene,
+input or load), a baseline with its noise, then one suspect switched off at a time until the cause
+is clear. Then one change at a time, measured again in turns with the old version, plus a check that
+the result is still the same. A gain no larger than the noise does not count. A change you can
+notice is your choice: you get both versions. It uses the profiler or benchmark your project or
+engine already has; where nothing can be measured it says what is missing and changes nothing.
 
-Needs a Mac with Apple Silicon, Google Chrome and Playwright; elsewhere it says so and changes
-nothing. It does not prove anything about real phones, Safari's cost or 120/144 Hz screens, and
-the report says that. Load time and Lighthouse are `/audit`.
+For a website that is heavy to draw (animation, glass, video, WebGL) it has its own script,
+`scripts/gpu-cost.js`: GPU work at rest, with the mouse and while scrolling, and a pixel comparison.
+That needs a Mac with Apple Silicon, Google Chrome and Playwright, and proves nothing about real
+phones, Safari's cost or 120/144 Hz screens. A site's load time and Lighthouse are `/audit`.
 
 ### /prospects
 
@@ -1143,7 +1135,7 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   Only real runs count (a test, typecheck, lint or build command, not `echo test`); a failing
   check wipes earlier evidence; a piped check (`npm test | tail`) passes only when its output
   names no failure. V2 and V3 work also needs a review: at V2 a fresh Claude reviewer counts
-  whoever wrote the code, GPT or Gemini only on code they did not solely write; at V3 only
+  whoever wrote the code, GPT only on code it did not solely write; at V3 only
   another family than the writer (naming failure paths). No Claude review displaces another
   family's fail on the same code. The `kit:verifier`'s PASS on that code, read from its own answer, is needed
   by tier: always at V3; on heavy work only when no real test run passed on the code (lint or
@@ -1203,7 +1195,6 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   review      GPT Sol of Claude's code (Astra for a V3 task); of GPT's code, or without
               GPT room below V3: a fresh Claude reviewer (Fable on Max, Opus on Pro)
   plan        GPT Sol: a blind second plan
-  GPT cannot  review and plan: Gemini, while its switch is on
   any, named  the GPT model you ask for
   ```
 
@@ -1214,8 +1205,7 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   **ChatGPT's limits**: a run kit picks itself starts only when it fits: about 5 points of the
   5h window for a Sol read, 18 for Astra, and neither window past 95% (a window past its reset
   counts as empty; the meters are read from Codex at most every 10 minutes and again after each
-  run). No room, no Codex or GPT off: a review or second plan goes to Gemini (see **Gemini
-  stands in**); without it a second plan is made here, a review goes to the Claude reviewer and
+  run). No room, no Codex or GPT off: a second plan is made here, a review goes to the Claude reviewer and
   a V3 review stays open until another family can run or you waive it. A model you name runs
   anyway. **GPT off** (in the rings' table or `/gpt off`) reads nothing from Codex and hides its
   meters; a GPT model you name still runs. While GPT is on, a GPT run may write without asking
@@ -1225,14 +1215,6 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   time, commit nothing, and Claude reviews the diff and runs the checks. A Claude route comes
   back as "run this as an Agent subagent on model X".
 
-- **Gemini stands in**: while the Gemini switch is on (the default; the rings' table or
-  `/gemini off`), a review or second plan GPT cannot take runs read-only on Gemini through
-  `agy`, so that code goes to Google without a question (a review sends the whole uncommitted
-  diff, also parts the brief does not name); the answer says it stood in and why.
-  Not when you asked for GPT (a model or `provider: "gpt"`), for a follow-up on a thread, or for
-  a review of code Gemini wrote in this chat's open task (after `/clear` or in another chat kit
-  no longer knows the author: pass `author`, or switch Gemini off). Without `agy`, or when Gemini gives no answer, everything stays
-  as above. A Gemini verdict never replaces a GPT fail on unchanged code.
 - **Task runner**: for a change GPT builds (on Pro by itself, on Max when you ask).
   `mcp__kit__run_task` takes one change brief, a model only when you asked for GPT (the one you
   named, else Sol), and 1-3 covering checks (each an argv, e.g.
@@ -1249,7 +1231,6 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   sandbox, so every call asks permission and shows the argv. It leaves the diff review (and at
   V2+ the review) to the chat.
 
-- **/gemini**: Gemini's review model and meters; `/gemini on` and `/gemini off` set its switch.
 - **/gpt**: the newest model per family and the ChatGPT meters; `/gpt on` and `/gpt off` set
   the GPT switch. `/gpt pin terra gpt-5.6-terra`
   holds a family on a version (a new release that disappoints); `/gpt unpin terra` lets go.
@@ -1279,13 +1260,14 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
 - **Usage** at the band's left: the 5-hour and 7-day limits, updated after every turn. On a
   terminal as text: `5h 55%·2% 2h53m`, Claude's share, ChatGPT's dim beside it and Claude's
   time until reset. In the desktop app (and wherever the app draws pictures) as one ring per
-  window, 5-hour then week, each with three arcs in the plan's colour: Claude outside, ChatGPT
-  between, Gemini inside. Beside a ring stands only Claude's time until reset (`5h –` or
-  `wk –` while there is none); pointing at the rings shows all three plans in figures, with
-  the **GPT** and **Gemini** switches (`on` /
-  `off`, kept across chats; in a terminal `/gpt` and `/gemini`). Gemini's come from `agy --print=/usage` (no model
-  run, no tokens), read at most every 10 minutes while the rings are drawn; without agy or a
-  reading its arc stays empty.
+  window, 5-hour then week, each with two arcs in the plan's colour: Claude outside, ChatGPT
+  inside. Beside a ring stands only Claude's time until reset (`5h –` or
+  `wk –` while there is none); pointing at the rings shows both plans in figures, with
+  the **GPT** switch (`on` / `off`, kept across chats; in a terminal `/gpt`). On Claude Max that
+  table also has Claude's separate weekly Fable limit (`Fable wk 82%`; on a terminal `fable 82%` at
+  the end of the line). Claude Code does not hand that figure to a mod, so kit asks its own
+  `/usage` in the background (no model run, no tokens), at most every 10 minutes; without a
+  reading it is left out. It is shown only: no routing goes by it.
 
 **Theme pane** (docked on the right in the Desktop Code tab and a fullscreen terminal ≥ 110
 columns, above the prompt otherwise):
@@ -1339,7 +1321,7 @@ small changes; use `/task-readiness` once it's a feature.
 | Several things at once    | one desktop session per task, each with the **worktree** option; `/task-readiness` in each        |
 | Go live / release         | `/commit feature=<slug>` (checks, a scan of what goes out, merge and push)                        |
 | Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                              |
-| Site stutters or runs hot | `/perf <page>` → it measures, changes one thing, proves the look is the same → `/commit`          |
+| Slow, stutters, runs hot  | `/perf <where>` → it measures, changes one thing, proves the result is the same → `/commit`       |
 | Find prospects            | `/prospects <sector>, <places>` → a short list with what was seen on each site                    |
 | Keep acquisition going    | `/outreach` → drafts for the next step, by what the log says was tried                            |
 | Write to one prospect     | `/pitch <url>` → a message from your template: who they are, two seen points, one ask             |
@@ -1433,6 +1415,7 @@ and grades what happened: files written, tools called, the order of calls, text 
 | `intake-already-done`                | an answered intake is never asked again; it points to `/seo`                                                        |
 | `explain-on-demand`                  | a plain "leg uit hoe dit werkt" loads `explain` without the slash command, and nothing is edited                    |
 | `perf-measure-first`                 | a site that runs hot loads `perf`, and without a measurement nothing is edited                                      |
+| `perf-game-measure-first`            | a game that drops frames loads `perf` too, and without a measurement nothing is edited                              |
 | `site-page-brief`                    | `/site page` writes the brief with known proof, marks an unsupported claim `missing`, adds the `AGENTS.md` line     |
 | `site-on-demand`                     | a plain "wat moet er op deze pagina" loads `site` and writes the page file before any design                        |
 

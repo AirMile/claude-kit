@@ -17,22 +17,18 @@ import {
   YES,
 } from "./stand-in-policy";
 
-// A review or plan no other family took, per delegate call: "transient" when GPT's limits or a
-// failed Gemini kept it (room comes back: a Claude stand-in is worth asking about), "standing"
-// when the user set up no other family (GPT off or Codex missing, Gemini off or absent).
+// A review or plan no other family took, per delegate call: "transient" when GPT's limits
+// kept it (room comes back: a Claude stand-in is worth asking about), "standing" when the user
+// set up no other family (GPT off or Codex missing).
 export type NoFamily = "standing" | "transient";
 const noFamily = new Map<string, NoFamily>();
 export function noteNoFamily(
   id: string,
   role: Role,
-  missed: string,
-  gptOut: string | false | undefined,
+  gptOut: string | undefined,
 ) {
   if (role !== "plan" && role !== "review") return;
-  noFamily.set(
-    id,
-    missed || (gptOut && gptBusy(gptOut)) ? "transient" : "standing",
-  );
+  noFamily.set(id, gptOut && gptBusy(gptOut) ? "transient" : "standing");
 }
 export function takeNoFamily(id: string): NoFamily | undefined {
   const none = noFamily.get(id);

@@ -26,11 +26,10 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   (off (default) or on: pause + warm while work is open) and the Warm button a press cycles (Off
   (default; reads Auto while Limit is on), Warm, Compact), both per chat; the profile
   menu (profile and effort) and the context menu in `hooks/band-menus.tsx`, the plan meters in
-  `hooks/band-meters.tsx`: text on a terminal, elsewhere a 5h and a week ring of Claude, ChatGPT and
-  Gemini (the pure `hooks/band-rings.ts`; a plan switched off leaves the ring, its figures stay in
-  the table) with the GPT and Gemini switches in their hover table (`hooks/gemini-switch.ts`,
-  `/gemini` in `hooks/gemini-command.ts`), Gemini's figures from `agy --print=/usage` in
-  `hooks/agy-usage.ts`)
+  `hooks/band-meters.tsx`: text on a terminal, elsewhere a 5h and a week ring of Claude and
+  ChatGPT (the pure `hooks/band-rings.ts`; a plan switched off leaves the ring, its figures stay in
+  the table) with the GPT switch in their hover table, and Claude's weekly Fable limit, read from
+  `claude -p /usage --safe-mode` in `hooks/fable-usage.ts`)
 - **Model and effort**: model/effort per prompt and subagent (`hooks/auto-model.ts` on the pure
   `hooks/model-policy.ts`, switches kept by `hooks/model-switch.ts`, the Claude plan in
   `hooks/plan.ts`, `/mode`; every started subagent noted and logged by `hooks/spawn-record.ts`)
@@ -76,13 +75,11 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   `hooks/stand-in-policy.ts`); on yes a Claude subagent (opus or fable, no fork, started after the
   yes: stamped at spawn in `hooks/flow-agents.ts`) counts as that plan or review
 - **Delegate**: `mcp__kit__delegate` (`hooks/delegate.ts` on the pure `hooks/delegate-policy.ts`:
-  review, second plan and a named model to GPT (Gemini stands in for a review or plan GPT cannot
-  take, reviews GPT's code, and with both switches on takes its share by whose plan is used less:
-  `hooks/family-turn.ts` on the pure `hooks/family-balance.ts`; a V3 review stays on GPT), on Claude
+  review, second plan and a named model to GPT, on Claude
   Pro research and building too, within ChatGPT's limits (`hooks/gpt-limits.ts`), the newest GPT
   model per family; the Codex side, its catalog, the ChatGPT meters, the GPT switch and a run, in
   `hooks/codex-run.ts`; `/gpt` command in `hooks/gpt-command.ts`; its GPT run, route and writer lock
-  in `hooks/delegate-run.ts`, the Gemini side in `hooks/delegate-gemini.ts`)
+  in `hooks/delegate-run.ts`)
 - **Run task**: `mcp__kit__run_task` (`hooks/task-runner.ts` on the pure
   `hooks/task-runner-policy.ts`: one GPT change, the chat's checks run by the mod, fixes on the same
   thread)

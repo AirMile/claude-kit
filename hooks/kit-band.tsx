@@ -7,20 +7,18 @@ import {
   PROFILE_MARK,
   profileMenu,
 } from "./band-menus";
-import { geminiCached, readGemini } from "./agy-usage";
 import {
+  gptMeters,
   meterLine,
   meterRings,
   meterRows,
   NO_FIGURES,
-  planMeters,
   shownRows,
-  type Switched,
   type Usage,
   usageTable,
 } from "./band-meters";
 import { gptCached, gptOn, gptStatus, setGptOn } from "./codex-run";
-import { geminiOn, setGeminiOn } from "./gemini-switch";
+import { fableCached } from "./fable-usage";
 import { warmInfo } from "./keep-warm";
 import {
   getHold,
@@ -33,11 +31,12 @@ import { limitCommandRun, warmCommandRun } from "./limit-command";
 import { planCompact } from "./auto-compact";
 import { nextWarm, type Warm, warmShown } from "./limit-policy";
 import { type Effort, displayName, effortLabel } from "./model-policy";
+import { getPlan } from "./plan";
 
 // The band above the prompt, one line that never wraps, an open menu (a bordered
 // block) above it: shown while the pointer rests on its button, kept open by a press. Left:
-// plan usage (band-meters.tsx: text on a terminal, elsewhere a 5h and a week ring of all three
-// plans, whose table holds the GPT and Gemini switches; register.tsx measures after each turn).
+// plan usage (band-meters.tsx: text on a terminal, elsewhere a 5h and a week ring of both
+// plans, whose table holds the GPT switch and the weekly Fable limit; register.tsx measures after each turn).
 // Right, in this order: the effort main requests run at, the model and the profile's mark
 // (◔ ◑ ● for Lean, Balanced, Quality from auto-model.ts, ○ dim for off), together opening the
 // profile menu with the profiles and, with the profile off, the efforts; the chat's two
@@ -74,17 +73,13 @@ function unfold($: EngineInterface, next: Menu | null) {
   $.ui.invalidate("ui.render");
 }
 
-// Flips a plan's switch and, turned on, reads its meters (drawn as they arrive).
-async function switchPlan($: EngineInterface, plan: Switched, next: boolean) {
+// Flips the GPT switch and, turned on, reads its meters (drawn as they arrive).
+async function switchGpt($: EngineInterface, next: boolean) {
   const redraw = () => $.ui.invalidate("ui.render");
-  if (plan === "gpt") await setGptOn($, next);
-  else if (!(await setGeminiOn($, next))) {
-    $.ui.toast("kit: could not save the Gemini switch");
-    return;
-  }
+  await setGptOn($, next);
   redraw();
   if (!next) return;
-  await (plan === "gpt" ? gptStatus($) : readGemini($));
+  await gptStatus($);
   redraw();
 }
 
@@ -103,22 +98,22 @@ export function kitBand(on: On) {
     const run = await runState($);
     const pause = await limitInfo($);
     const hold = await getHold($);
-    const switches = { gpt: await gptOn($), gemini: await geminiOn($) };
+    const gpt = await gptOn($);
+    const fable = (await getPlan($)) === "max" ? fableCached() : undefined;
     const ctx = usage.find((u) => u.label === "ctx");
-    // The other plans' figures come from their last read, so a switch shows them at once.
+    // ChatGPT's figures come from their last read, so a switch shows them at once.
     const time = await $.clock.now();
     const codex = gptCached();
     const read = meterRows([
       ...usage,
-      ...planMeters("gpt", codex?.error ? undefined : codex?.limits, time),
-      ...planMeters("gem", geminiCached(), time),
+      ...gptMeters(codex?.error ? undefined : codex?.limits, time),
     ]);
     const rows = read.length || e.surface === "terminal" ? read : NO_FIGURES;
-    // The rings and the line leave a plan that is off out; its table keeps the figures.
-    const drawn = shownRows(rows, switches);
+    // The rings and the line leave GPT out while it is off; their table keeps the figures.
+    const drawn = shownRows(rows, gpt);
     const ringRows = drawn.length ? drawn : NO_FIGURES;
-    const flip = (plan: Switched) => {
-      void switchPlan($, plan, !switches[plan]);
+    const flip = () => {
+      void switchGpt($, !gpt);
     };
     const done = () => unfold($, null);
     // The effort as a cell that fills: its block on a dim ground, so low reads as a level.
@@ -138,7 +133,9 @@ export function kitBand(on: On) {
     const bodyOf = (m: Menu) => {
       // "usage" is the rings' figures: only where rings are drawn.
       if (m === "usage")
-        return e.surface !== "terminal" && usageTable(ui, rows, switches, flip);
+        return (
+          e.surface !== "terminal" && usageTable(ui, rows, gpt, flip, fable)
+        );
       const state = { ui: $.ui.resolve(e), done };
       if (m === "ctx") return contextMenu($, state);
       const effort = run.effort as Effort | undefined;
@@ -176,7 +173,7 @@ export function kitBand(on: On) {
     const meters = (
       <Box key="kit-meters" gap={2}>
         {e.surface === "terminal"
-          ? meterLine(ui, drawn)
+          ? meterLine(ui, drawn, fable)
           : meterRings($.ui.resolve(e), ringRows)}
       </Box>
     );

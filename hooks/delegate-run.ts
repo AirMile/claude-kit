@@ -3,7 +3,6 @@ import type { EngineInterface } from "claude-code";
 import {
   type Author,
   type Family,
-  type GeminiRoute,
   newest,
   parseModel,
   type Role,
@@ -22,7 +21,6 @@ import {
   runCodex,
   type GptStatus,
 } from "./codex-run";
-import { agyArgs, type AgyRun, retryBrief, runAgy } from "./agy-run";
 import { flowDelegated, flowGateLevel } from "./flow";
 import { REVIEW_MARK } from "./flow-evidence";
 import {
@@ -34,7 +32,6 @@ import { getPlan } from "./plan";
 
 export const threads = new Map<string, Family>();
 const namedThreads = new Set<string>(); // runs on a family the user named
-export const agyThreads = new Set<string>(); // conversation ids of Gemini runs this session
 let writing = false; // a GPT run that writes is going: one at a time in this checkout
 
 export function acquireWriter(): boolean {
@@ -201,64 +198,4 @@ export async function runDelegated(
     files,
     head: { name: r.name, sandbox: r.sandbox, effort: r.effort },
   };
-}
-
-// One Gemini run through agy: the same before/after diff of the worktree as a GPT run, and a
-// writing run counts as Gemini's change for flow.
-export async function runGemini(
-  $: EngineInterface,
-  r: GeminiRoute,
-  path: string,
-  brief: string,
-  toolUseId: string,
-  role: Role,
-  conversation?: string,
-  deadlineMs?: number,
-  dirs: readonly string[] = [],
-  allowed?: () => Promise<boolean>, // asked right before agy starts
-): Promise<{ run: AgyRun; files: string[] }> {
-  const root = await $.session.root();
-  const before = await changed($, root);
-  let last = 0;
-  const show = async (line: string) => {
-    const t = await $.clock.now();
-    if (t - last < 2000) return;
-    last = t;
-    try {
-      $.ui.notice(toolUseId, `${r.name} · ${role} · ${line}`);
-    } catch {
-      // the call's dialog is gone: nothing to show it under
-    }
-  };
-  const go = async (text: string, thread?: string): Promise<AgyRun> => {
-    if (allowed && !(await allowed()))
-      return { answer: "", error: "agy was not started" };
-    try {
-      return await runAgy(
-        $,
-        agyArgs(path, r, root, text, thread, dirs),
-        root,
-        show,
-        deadlineMs,
-      );
-    } catch (err) {
-      return { answer: "", error: `agy did not run: ${String(err)}` };
-    }
-  };
-  let run = await go(brief, conversation);
-  // A denied tool call ends a headless run with no answer within seconds. Say it once into the
-  // same conversation: the reading done so far stays, and the second attempt is cheap.
-  if (!run.answer.trim() && run.denied?.length && run.conversation) {
-    const first = run.denied;
-    const again = await go(retryBrief([root, ...dirs]), run.conversation);
-    run = again.answer.trim()
-      ? { ...again, retried: first }
-      : { ...run, error: again.error ?? run.error };
-  }
-  if (run.conversation) agyThreads.add(run.conversation);
-  const files = [...(await changed($, root))]
-    .filter(([p, hash]) => before.get(p) !== hash)
-    .map(([p]) => p);
-  if (r.writes) await flowDelegated($, files, "gemini");
-  return { run, files };
 }

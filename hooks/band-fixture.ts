@@ -1,37 +1,22 @@
 import type { On } from "claude-code";
 import type { TestBody } from "claude-code/testing";
 
-// The world beneath the band for its rings: Claude's and ChatGPT's limits, and agy answering
-// `/usage`. kit's own mod is loaded around the test.
+// The world beneath the band for its rings: Claude's and ChatGPT's limits, and the CLI
+// answering `/usage`. kit's own mod is loaded around the test.
 const NOW = Date.parse("2026-10-27T12:00:00Z");
 
-const bucket = (bucketId: string, left: number, reset_time: string) => ({
-  id: bucketId,
-  remaining_fraction: left,
-  reset_time,
-});
-
-export const AGY_USAGE = JSON.stringify({
-  status: "SUCCESS",
-  command: {
-    name: "usage",
-    data: {
-      groups: [
-        {
-          name: "Gemini Models",
-          buckets: [
-            bucket("gemini-weekly", 0.7544, "2026-11-01T12:00:00Z"),
-            bucket("gemini-5h", 0.948, "2026-10-27T15:00:00Z"),
-          ],
-        },
-        {
-          name: "Claude and GPT models",
-          buckets: [bucket("3p-weekly", 0, "2026-11-01T12:00:00Z")],
-        },
-      ],
-    },
-  },
-});
+// What `claude -p "/usage" --output-format json` prints.
+export const usageAnswer = (result: string, num_turns = 0) =>
+  JSON.stringify({ type: "result", num_turns, result });
+export const FABLE_USAGE = usageAnswer(
+  [
+    "You are currently using your subscription to power your Claude Code usage",
+    "",
+    "Current session: 20% used · resets Dec 20 at 6pm (Europe/Amsterdam)",
+    "Current week (all models): 52% used · resets Dec 22 at 1pm (Europe/Amsterdam)",
+    "Current week (Fable): 82% used · resets Dec 22 at 1pm (Europe/Amsterdam)",
+  ].join("\n"),
+);
 
 export function bandWorld(
   on: On,
@@ -39,15 +24,15 @@ export function bandWorld(
     usage?: string;
     surface?: "terminal" | "desktop";
     store?: Record<string, unknown>;
-    brokenWrite?: string; // writing this store key fails
   } = {},
 ) {
-  const store: Record<string, unknown> = { ...opts.store };
-  const asked: (readonly string[])[] = []; // every `agy /usage` run
+  const store: Record<string, unknown> = { plan: "max", ...opts.store };
+  const asked: (readonly string[])[] = []; // every `claude -p /usage` run
   const clock = { now: NOW };
-  const out = (stdout: string) => ({
+  const answer = { stdout: opts.usage ?? FABLE_USAGE, exitCode: 0 }; // what `/usage` gives
+  const out = (stdout: string, exitCode = 0) => ({
     value: {
-      exitCode: 0,
+      exitCode,
       isStdoutTruncated: false,
       isStderrTruncated: false,
       stdout,
@@ -73,7 +58,6 @@ export function bandWorld(
   on("clock.every", () => new Promise<never>(() => {}));
   on("store.get", async (_$, e) => ({ value: store[e.key] }));
   on("store.set", async (_$, e) => {
-    if (e.key === opts.brokenWrite) throw new Error("store broke");
     store[e.key] = e.value;
     return { value: undefined };
   });
@@ -83,7 +67,6 @@ export function bandWorld(
   on("fs.exists", async () => ({ value: true }));
   on("session.measure", async (_$, e) => ({ changed: e.changed }));
   on("process.run", async (_$, e) => {
-    if (String(e.argv[1]).endsWith("agy-find.js")) return out("/bin/agy\n");
     if (String(e.argv[1]).endsWith("codex-status.js"))
       return out(
         `${JSON.stringify({
@@ -95,13 +78,13 @@ export function bandWorld(
           },
         })}\n`,
       );
-    if (e.argv.includes("--print=/usage")) {
+    if (e.argv.includes("/usage")) {
       asked.push(e.argv);
-      return out(opts.usage ?? AGY_USAGE);
+      return out(answer.stdout, answer.exitCode);
     }
     return out("");
   });
-  return { asked, clock, store };
+  return { asked, answer, clock, store };
 }
 
 export const measure = ($: Parameters<TestBody>[0]) =>

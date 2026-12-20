@@ -23,7 +23,6 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   skill → map it there. `hooks/codex-hooks.test.cjs` also checks both manifests' versions
 - Skill Feedback inbox: `~/.agents/kit/feedback.md`, one Markdown line per point (format in its
   header), written by the model in any project and read by `/improve`. No script
-- `skills/agy/SKILL.md`: Gemini through the `agy` CLI, parallel to `codex`
 - `skills/obsidian/SKILL.md`: the user-facing side in the Obsidian vault (notes, a Todoist view
   note, the `docs` link from the vault to the repo, the manual test note in
   `references/manual-test.md`, the `Vault auto:` standing yes); `hooks/session-vault.cjs`
@@ -56,9 +55,9 @@ before changing what a skill reads or writes.
   plus `organizationType` from the login's `~/.claude.json` (`hooks/plan.ts`); it writes only
   `$.store` (pins among it). It starts Codex only for `mcp__kit__delegate`,
   `mcp__kit__run_task` and the window-sync ping: what a writing run changes is Codex's work, in
-  Codex's sandbox, reviewed by the chat. It starts agy only for `mcp__kit__delegate` (also in
-  place of GPT for a review or plan, read-only, while the Gemini switch is on) and read-only for
-  `/usage` (no model run) where the band draws rings or `/gemini` asks. The only other commands it runs for the chat are the
+  Codex's sandbox, reviewed by the chat. It starts Claude Code itself only as
+  `claude -p /usage --safe-mode` (no model run) for the weekly Fable limit (`hooks/fable-usage.ts`).
+  The only other commands it runs for the chat are the
   check argvs the chat passes to `run_task` (as the user, after the permission prompt). Flow reads the
   chat's own tool calls (Edit/Write, Bash), subagents' answers and read-only git state (`ls-files`,
   diff, `hash-object` without `-w`), and holds a turn's end; it writes only `$.store` (its

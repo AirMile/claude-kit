@@ -1,7 +1,5 @@
 import type { EngineInterface, Register, SessionUsage } from "claude-code";
 
-import { readGemini } from "./agy-usage";
-import { geminiCommand } from "./gemini-command";
 import { autoModel, modeCommand } from "./auto-model";
 import { codexHint, gptOn, gptStatus } from "./codex-run";
 import { delegateTool, delegation, gptCommand } from "./delegate";
@@ -36,6 +34,8 @@ import { noteStop, warmCommand } from "./keep-warm";
 import { limitCommand } from "./limit-command";
 import { leavePause, limitCommandWatch, noteLimits } from "./limit-guard";
 import { untilReset, type Usage } from "./band-meters";
+import { readFable } from "./fable-usage";
+import { getPlan } from "./plan";
 import { themeTool, themeView } from "./theme-view";
 import { readWatch } from "./read-watch";
 import { syncWindows } from "./window-sync";
@@ -44,8 +44,8 @@ import { syncWindows } from "./window-sync";
 // - Native compaction priorities and spec recovery (compaction.ts).
 // - /pin: the user's own text restored word for word after every compaction (pins).
 // - The user's latest messages, restored the same way (recent).
-// - Context and plan limits as the band's second line (kit-band.tsx); Gemini's from agy's
-//   /usage (agy-usage).
+// - Context and plan limits as the band's second line (kit-band.tsx); the weekly Fable
+//   limit from the CLI's own /usage (fable-usage).
 // - The theme pane, whose tool the theme skill calls with data (theme-view).
 // - Model and effort picked per prompt and per subagent from a profile (auto-model), chosen
 //   in the band above the prompt or with /mode.
@@ -90,16 +90,18 @@ async function refresh($: EngineInterface, figures?: Figures) {
         note: untilReset(rl.resetsAt, now),
       });
   }
-  // The other plans' windows are drawn by the band from what was last read (kit-band.tsx):
-  // here they are only read again when old. Where rings are drawn, their hover table shows a
-  // plan that is switched off too, so both are read there (a meter read runs no model); a
-  // terminal shows GPT only while it is on, and never Gemini.
+  // ChatGPT's windows and the Fable limit are drawn by the band from what was last read
+  // (kit-band.tsx): here they are only read again when old. Where rings are drawn, their hover
+  // table shows GPT switched off too, so it is read there (a meter read runs no model); a
+  // terminal shows GPT only while it is on.
   const surfaces = await $.session.surfaces().catch(() => []);
   const rings = surfaces.some((s) => s !== "terminal");
   if (rings || (await gptOn($))) void gptStatus($);
-  // In the background; a new reading is drawn as it arrives.
-  if (rings)
-    void readGemini($)
+  // In the background; a new reading is drawn as it arrives. Only Max has a Fable limit of its
+  // own, and only a subscription reports a week; without a band nobody sees it.
+  const week = usage.rateLimits.some((r) => r.kind === "seven_day");
+  if (week && surfaces.length && (await getPlan($)) === "max")
+    void readFable($)
       .then((read) => (read ? refresh($) : undefined))
       .catch(() => {});
   bandUsage(meters);
@@ -134,10 +136,6 @@ export const register: Register = (on) => {
     });
     await $.command.register(bandCommand);
     await $.command.register(gptCommand);
-    // A generic name, like /pin: another plugin holding it must not stop session start.
-    await $.command.register(geminiCommand).catch((err) => {
-      $.ui.toast(`kit: could not register /gemini (${String(err)})`);
-    });
     await $.command.register(flowCommand);
     await $.command.register(guardCommand);
     await $.command.register(commitGateCommand);

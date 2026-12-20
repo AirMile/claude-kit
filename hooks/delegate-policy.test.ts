@@ -161,9 +161,9 @@ test("a full window leaves the review open and plans here", async () => {
     reason: `${full}: plan here`,
     gptOut: full,
   });
-  // Gemini may stand in only for a review or plan GPT cannot take, not for GPT's own code or
-  // a follow-up on a GPT thread.
+  // Only a review or plan nobody took says why GPT is out, not a Claude route or a follow-up.
   for (const other of [
+    route(at({ role: "review", gpt })),
     route(at({ role: "review", gpt, author: "gpt" })),
     route(at({ role: "review", gpt, continues: "sol" })),
     route(at({ role: "research", gptOn: false })),

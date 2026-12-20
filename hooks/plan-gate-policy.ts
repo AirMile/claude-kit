@@ -9,7 +9,7 @@ import type { Level } from "./task-policy";
 // does not. plan-gate.ts holds the writers (Edit, Write, run_task, a writing delegate).
 
 // none: no other family was set up to take it; claude: a stand-in the user agreed to
-export type PlanBy = "gpt" | "gemini" | "claude" | "none";
+export type PlanBy = "gpt" | "claude" | "none";
 export type PlanWant = {
   want: number; // the prompt that asked for it
   since: number; // the last source edit known then: a plan must start after it
@@ -72,10 +72,10 @@ export function onPlanRan(
   return { ...task, plan: { ...plan, done: by } };
 }
 
-// What a delegate answer for role plan says about the plan: a whole answer from GPT or Gemini,
-// no other family to ask (counts: the gate cannot ask for what nobody can give), or nothing (a
-// run that failed or ended on an error, a Gemini attempt that failed, a bad brief, a writer
-// busy: try again). `pinned`: the call named its provider, so another one may still take it.
+// What a delegate answer for role plan says about the plan: a whole answer from GPT, no
+// other family to ask (counts: the gate cannot ask for what nobody can give), or nothing (a
+// run that failed or ended on an error, a bad brief, a writer busy: try again). `pinned`: the
+// call named its model or thread, so an unpinned one may still be taken.
 export function planOutcome(text: string, pinned = false): PlanBy | undefined {
   const lines = text.split("\n");
   const at = lines.indexOf("--- final message ---");
@@ -88,13 +88,11 @@ export function planOutcome(text: string, pinned = false): PlanBy | undefined {
       ?.trim();
     if (!answer || answer === "(empty)" || / failed: | ended with: /.test(head))
       return undefined;
-    return /^GPT /.test(head) ? "gpt" : "gemini";
+    return /^GPT /.test(head) ? "gpt" : undefined;
   }
-  if (pinned || lines.some((l) => /^Gemini could not /.test(l))) return undefined;
+  if (pinned) return undefined;
   const last = lines.filter(Boolean).at(-1) ?? "";
-  if (/^Not delegated: /.test(last) && !/agy|Antigravity/.test(last))
-    return "none";
-  if (/^Route: Claude/.test(last)) return "none";
+  if (/^(?:Not delegated: |Route: Claude)/.test(last)) return "none";
   return undefined;
 }
 

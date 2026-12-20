@@ -11,9 +11,11 @@ import {
 
 // The band's plan meters, per window (5h, week). A terminal draws text: Claude's share with
 // ChatGPT's dim beside it and Claude's time until reset (`5h 30%·2% 3h29m`). Every other
-// surface draws a ring per window (band-rings.ts: Claude, ChatGPT and Gemini in one) with
-// Claude's time until reset beside it, and on hover a table of all three with the GPT and Gemini
-// switches. A plan switched off leaves the ring and the line; the table still shows its figures.
+// surface draws a ring per window (band-rings.ts: Claude and ChatGPT in one) with
+// Claude's time until reset beside it, and on hover a table of both with the GPT switch. With GPT
+// off it leaves the ring and the line; the table still shows its figures. Claude's weekly Fable
+// limit (fable-usage.ts), part of no ring, stands on Claude's line in the table and, on a
+// terminal, after the week.
 
 // One usage figure: "ctx 266k", "session 70% · 1h18m"; pct colors it from 60% and 85%.
 export type Usage = {
@@ -29,7 +31,6 @@ export type MeterRow = {
   label: string;
   claude?: Usage;
   gpt?: Usage;
-  gemini?: Usage;
 };
 
 const WINDOWS = ["5h", "wk"] as const;
@@ -37,11 +38,6 @@ const KINDS = [
   ["five_hour", "5h"],
   ["seven_day", "wk"],
 ] as const;
-
-// The plans a switch turns on and off; Claude has none.
-export type Switched = "gpt" | "gemini";
-export type Switches = Record<Switched, boolean>;
-const BOTH: Switches = { gpt: true, gemini: true };
 
 export function untilReset(iso: string | undefined, now: number): string {
   const min = iso
@@ -55,9 +51,8 @@ export function untilReset(iso: string | undefined, now: number): string {
   return d ? `${d}d${h}h` : h ? `${h}h${m}m` : `${m}m`;
 }
 
-// Another plan's windows as band figures, labelled `gpt 5h`, `gem wk`.
-export function planMeters(
-  plan: "gpt" | "gem",
+// ChatGPT's windows as band figures, labelled `gpt 5h`, `gpt wk`.
+export function gptMeters(
   windows: Meters | undefined,
   now: number,
 ): Usage[] {
@@ -66,7 +61,7 @@ export function planMeters(
     return w
       ? [
           {
-            label: `${plan} ${label}`,
+            label: `gpt ${label}`,
             value: `${Math.round(w.pct)}%`,
             pct: w.pct,
             note: untilReset(w.resetsAt, now),
@@ -77,42 +72,39 @@ export function planMeters(
 }
 
 // Both windows before any plan reported: a drawing surface still shows its rings, whose table
-// holds the switches.
+// holds the switch.
 export const NO_FIGURES: readonly MeterRow[] = WINDOWS.map((label) => ({
   label,
 }));
 
-// The two windows, each with whichever plan reported it: the hover table's figures, a plan
+// The two windows, each with whichever plan reported it: the hover table's figures, GPT
 // switched off included.
 export function meterRows(usage: readonly Usage[]): MeterRow[] {
   return WINDOWS.map((label) => ({
     label,
     claude: usage.find((u) => u.label === label),
     gpt: usage.find((u) => u.label === `gpt ${label}`),
-    gemini: usage.find((u) => u.label === `gem ${label}`),
-  })).filter((r) => r.claude || r.gpt || r.gemini);
+  })).filter((r) => r.claude || r.gpt);
 }
 
-// What the rings and the terminal line draw: the rows without a plan that is switched off.
+// What the rings and the terminal line draw: the rows without GPT while it is off.
 export function shownRows(
   rows: readonly MeterRow[],
-  on: Switches = BOTH,
+  gptOn: boolean,
 ): MeterRow[] {
   return rows
     .map((r) => ({
       ...r,
-      gpt: on.gpt ? r.gpt : undefined,
-      gemini: on.gemini ? r.gemini : undefined,
+      gpt: gptOn ? r.gpt : undefined,
     }))
-    .filter((r) => r.claude || r.gpt || r.gemini);
+    .filter((r) => r.claude || r.gpt);
 }
 
-// The terminal's line: `5h 30%·2% 3h29m`, GPT's share dim beside Claude's, then Claude's reset.
-export function meterLine(ui: Ui, rows: readonly MeterRow[]) {
+// The terminal's line: `5h 30%·2% 3h29m`, GPT's share dim beside Claude's, then Claude's reset;
+// last the weekly Fable limit, `fable 82%`.
+export function meterLine(ui: Ui, rows: readonly MeterRow[], fable?: number) {
   const { Text } = ui;
-  return rows
-    .filter((r) => r.claude || r.gpt)
-    .map((r) => (
+  const lines = rows.map((r) => (
       <Text key={`kit-usage-${r.label}`} wrap="truncate-end">
         <Text dimColor>{`${r.label} `}</Text>
         <Text bold>{r.claude?.value ?? "–"}</Text>
@@ -120,6 +112,14 @@ export function meterLine(ui: Ui, rows: readonly MeterRow[]) {
         {r.claude?.note ? <Text dimColor>{` ${r.claude.note}`}</Text> : null}
       </Text>
     ));
+  if (fable === undefined) return lines;
+  return [
+    ...lines,
+    <Text key="kit-usage-fable" wrap="truncate-end">
+      <Text dimColor>fable </Text>
+      <Text bold>{`${Math.round(fable)}%`}</Text>
+    </Text>,
+  ];
 }
 
 // Per window its ring, with Claude's time until reset beside it: the ring shows the shares and
@@ -134,11 +134,7 @@ export function meterRings(ui: DrawnUi, rows: readonly MeterRow[]) {
       flexShrink={0}
     >
       <Svg
-        source={ringSvg({
-          claude: r.claude?.pct,
-          gpt: r.gpt?.pct,
-          gemini: r.gemini?.pct,
-        })}
+        source={ringSvg({ claude: r.claude?.pct, gpt: r.gpt?.pct })}
         alt={`${r.label} used: ${PLANS.filter((p) => r[p])
           .map((p) => `${PLAN_NAME[p]} ${r[p]!.value}`)
           .join(", ")}`}
@@ -150,15 +146,14 @@ export function meterRings(ui: DrawnUi, rows: readonly MeterRow[]) {
   ));
 }
 
-const SWITCHED: readonly Switched[] = ["gpt", "gemini"];
-
-// The rings in figures: a line per plan in its arc's colour, then GPT's and Gemini's switch
-// (shown also while off, so it can be turned on again).
+// The rings in figures: a line per plan in its arc's colour, Claude's with its weekly Fable limit,
+// then GPT's switch (shown also while off, so it can be turned on again).
 export function usageTable(
   ui: Ui,
   rows: readonly MeterRow[],
-  on: Switches,
-  flip: (plan: Switched) => void,
+  gptOn: boolean,
+  flip: () => void,
+  fable?: number,
 ) {
   const { Box, Button, Text } = ui;
   if (!rows.length) return null;
@@ -175,23 +170,21 @@ export function usageTable(
               {r[p]?.note ? <Text dimColor>{` ${r[p]!.note}`}</Text> : null}
             </Box>
           ))}
+          {p === "claude" && fable !== undefined ? (
+            <Text key="kit-plan-fable">{`Fable wk ${Math.round(fable)}%`}</Text>
+          ) : null}
         </Box>
       ))}
-      {/* The switches share one row under the table: a desktop's native button is taller
-          than a text line, so one per row overlapped the next. Two cells high, so the
-          buttons also keep clear of the line above and the border below. */}
-      <Box key="kit-switches" gap={2} minHeight={2} alignItems="center">
-        {SWITCHED.map((p) => (
-          <Box key={`kit-switch-row-${p}`} gap={1} alignItems="center">
-            <Text color={PLAN_COLOUR[p]}>{PLAN_NAME[p]}</Text>
-            <Button
-              key={`kit-switch-${p}`}
-              label={on[p] ? "on" : "off"}
-              dimColor={!on[p]}
-              onPress={() => flip(p)}
-            />
-          </Box>
-        ))}
+      {/* The switch has its own row under the table: a desktop's native button is taller than a
+          text line. Two cells high, so it keeps clear of the line above and the border below. */}
+      <Box key="kit-switches" gap={1} minHeight={2} alignItems="center">
+        <Text color={PLAN_COLOUR.gpt}>{PLAN_NAME.gpt}</Text>
+        <Button
+          key="kit-switch-gpt"
+          label={gptOn ? "on" : "off"}
+          dimColor={!gptOn}
+          onPress={flip}
+        />
       </Box>
     </Box>
   );

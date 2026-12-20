@@ -105,12 +105,6 @@ export async function flowGateLevel($: EngineInterface): Promise<number> {
   return state.task ? gateLevel(state.task) : 0;
 }
 
-// Whether Gemini wrote source in the open task: it may then not review it.
-export async function flowGeminiWrote($: EngineInterface): Promise<boolean> {
-  await load($);
-  return !!state.task?.geminiWrote;
-}
-
 // Where a shell command runs: a leading `cd <dir> &&`, else the session's folder. Any other
 // `cd` (`;` after it, a second one) is not followed: undefined, so it counts nowhere.
 async function commandDir(
@@ -387,7 +381,7 @@ export async function flowEdit(
   $: EngineInterface,
   path: string,
   fromAgent = false,
-  gpt: boolean | "gemini" = false,
+  gpt = false,
 ): Promise<string | undefined> {
   if (await scratchFile($, path)) return undefined; // a scratchpad script or test worktree
   await load($);
@@ -486,13 +480,12 @@ export async function flowEdit(
   return raised ? `${step.note}\n${raised}` : step.note;
 }
 
-// GPT or Gemini changed files through mcp__kit__delegate: they count as this chat's changes.
+// GPT changed files through mcp__kit__delegate: they count as this chat's changes.
 export async function flowDelegated(
   $: EngineInterface,
   files: string[],
-  by: true | "gemini" = true,
 ) {
-  for (const f of files) await flowEdit($, f, true, by);
+  for (const f of files) await flowEdit($, f, true, true);
 }
 
 // The turn wants to end: why it should go on, if it should.

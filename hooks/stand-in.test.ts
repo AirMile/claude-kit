@@ -13,7 +13,7 @@ import { answerOf, NO, STAND_IN_MARK, YES } from "./stand-in-policy";
 type T$ = Parameters<TestBody>[0];
 type Out = { deny?: string };
 
-// GPT's 5h window full (`fullAfter: 0`), Gemini off: no other family has room. The user's
+// GPT's 5h window full (`fullAfter: 0`): no other family has room. The user's
 // answer to kit's dialog is `answer` (undefined: dismissed); the subagent runs on `model`.
 function setup(
   on: On,
@@ -55,7 +55,6 @@ function setup(
     fullAfter: 0,
     store: {
       mode: "off",
-      gemini: false,
       ...(o.gptOff ? { gpt: false } : {}),
       ...o.store,
     },
@@ -102,7 +101,7 @@ test("no family with room: kit asks once; on yes a marked Claude plan opens the 
   expect(out).toContain("Stand-in agreed by the user");
   expect(out).toContain('model "fable"');
   expect(asked.length).toBe(1);
-  expect(asked[0]).toContain("GPT and Gemini have no room");
+  expect(asked[0]).toContain("GPT has no room");
   expect(task(w).plan?.done).toBeUndefined(); // the route alone is no plan
   expect((await write($, "/p/app/src/billing.ts")).deny).toContain(
     "kit plan gate",
@@ -251,7 +250,7 @@ test("a marked plan started before the yes does not count", async ($, on) => {
   expect(task(w).plan?.done).toBeUndefined();
 });
 
-test("GPT and Gemini switched off by the user: no question, nobody counts as asked", async ($, on) => {
+test("GPT switched off by the user: no question, nobody counts as asked", async ($, on) => {
   const { w, asked } = setup(on, { gptOff: true });
   await ask($, "Add a billing endpoint with invoices and refunds");
   expect(await plan($)).toContain("Not delegated");
@@ -322,9 +321,9 @@ test("below V3 a review with no family asks nothing", async ($, on) => {
 });
 
 for (const pin of [
-  { provider: "gpt" },
+  { family: "sol" },
   { thread: "t-1" },
-  { author: "gemini" },
+  { author: "gpt" },
 ])
   test(`a V3 review pinned or of another family's code asks nothing (${JSON.stringify(pin)})`, async ($, on) => {
     const { asked } = setup(on, {

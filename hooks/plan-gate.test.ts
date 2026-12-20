@@ -10,7 +10,7 @@ import { labelAnswer } from "./label-fixture";
 type T$ = Parameters<TestBody>[0];
 type Out = { deny?: string; context?: string[] };
 
-// The delegate world (Codex, agy) plus what a typed prompt and an edit need.
+// The delegate world (Codex) plus what a typed prompt and an edit need.
 function setup(
   on: On,
   store: Record<string, unknown> = {},
@@ -33,7 +33,7 @@ function setup(
     result: { type: "update" },
   }));
   const w = world(on, {
-    store: { mode: "off", gemini: false, ...store },
+    store: { mode: "off", ...store },
     events: [
       JSON.stringify({
         type: "item.completed",
@@ -91,7 +91,7 @@ test("the user's waiver lets the edit through; a medium request is never held", 
   expect((await write($, "/p/app/src/retry.ts")).deny).toBeUndefined();
 });
 
-test("no family to ask counts as asked: GPT and Gemini off", async ($, on) => {
+test("no family to ask counts as asked: GPT off", async ($, on) => {
   const { w } = setup(on, { gpt: false });
   await ask($, "Add a billing endpoint with invoices and refunds");
   expect(
@@ -165,14 +165,23 @@ test("every writer waits: a subagent's Write, NotebookEdit and run_task", async 
   expect(String(ran.result)).toContain("kit plan gate");
 });
 
-test("a plan call pinned to GPT while GPT is off does not count", async ($, on) => {
+test("naming provider gpt pins nothing: with GPT off it counts as nobody to ask, like no provider", async ($, on) => {
   const { w } = setup(on, { gpt: false });
   await ask($, "Add a billing endpoint with invoices and refunds");
   expect(
     await delegate($, { role: "plan", provider: "gpt", brief: "Billing endpoint." }),
   ).toContain("Not delegated");
+  expect(task(w).plan?.done).toBe("none");
+});
+
+test("a call for a provider kit no longer has is refused: no brief goes out, no plan counts", async ($, on) => {
+  const { w } = setup(on);
+  await ask($, "Add a billing endpoint with invoices and refunds");
+  expect(
+    await delegate($, { role: "plan", provider: "gemini", brief: "Billing endpoint." }),
+  ).toContain("Not run: provider gemini is not supported");
+  expect(w.spawned.length).toBe(0);
   expect(task(w).plan?.done).toBeUndefined();
-  expect((await write($, "/p/app/src/billing.ts")).deny).toContain("kit plan gate");
 });
 
 test("observe mode sends no plan note: it measures what the chat does unasked", async ($, on) => {

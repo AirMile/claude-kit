@@ -1,26 +1,23 @@
 // One usage ring as an SVG, with an arc per plan in a fixed place: Claude outside, ChatGPT
-// between, Gemini inside. Pure; band-meters.tsx draws it on the surfaces that have `Svg`.
+// inside. Pure; band-meters.tsx draws it on the surfaces that have `Svg`.
 
-export const PLANS = ["claude", "gpt", "gemini"] as const;
+export const PLANS = ["claude", "gpt"] as const;
 export type PlanName = (typeof PLANS)[number];
 export type Shares = Partial<Record<PlanName, number>>; // percent used
 
 export const PLAN_NAME: Record<PlanName, string> = {
   claude: "Claude",
   gpt: "GPT",
-  gemini: "Gemini",
 };
 export const PLAN_COLOUR: Record<PlanName, string> = {
   claude: "#D97757",
   gpt: "#10A37F",
-  gemini: "#4285F4",
 };
 export const RING_SIZE = 24; // CSS pixels
 
 const RADIUS: Record<PlanName, number> = {
   claude: 10.5,
   gpt: 7.2,
-  gemini: 3.9,
 };
 const MIN_ARC = 1.2; // a little use stays visible, on the small inner arc too
 
@@ -36,7 +33,7 @@ export function ringSvg(shares: Shares): string {
     if (pct === undefined || !(pct > 0)) return track;
     const round = 2 * Math.PI * r;
     const used = Math.min(round, Math.max(MIN_ARC, (pct / 100) * round));
-    // An arc always keeps its plan's colour, so the three stay apart when nearly full.
+    // An arc always keeps its plan's colour, so the two stay apart when nearly full.
     return (
       track +
       circle(

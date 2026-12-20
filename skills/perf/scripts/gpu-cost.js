@@ -5,7 +5,7 @@
  *   node gpu-cost.js check                     can this machine measure it?
  *   node gpu-cost.js measure <experiment.json> cost per arm, page, format and phase
  *   node gpu-cost.js compare <experiment.json> screenshots per arm, differences in pixels
- * Format of the experiment file: ../references/measurement.md. Results are written next to it.
+ * Format of the experiment file: ../references/web-drawing.md. Results are written next to it.
  * Reads the GPU time of its own headless Chrome from `ioreg`, so a Mac with Apple Silicon only.
  * Exit: 0 done, 1 an arm is proven heavier than the first, 2 bad input, 3 cannot measure here.
  */

@@ -152,7 +152,7 @@ test("a reviewer that runs after a no-reviewer excuse cancels it, so its FAIL ho
   const refused = onNoReviewer(base, "GPT has no room", "p1");
   const failed = onReview(refused, {
     outcome: "fail",
-    family: "gemini",
+    family: "gpt",
     depth: false,
     print: "p1",
     at: 6,
@@ -161,7 +161,7 @@ test("a reviewer that runs after a no-reviewer excuse cancels it, so its FAIL ho
   // a late review of older code (p0) leaves the current round's excuse in place
   const late = onReview(refused, {
     outcome: "pass",
-    family: "gemini",
+    family: "gpt",
     depth: false,
     print: "p0",
     at: 6,
@@ -323,7 +323,7 @@ for (const [name, over, wants] of [
     "an excuse lapsed by a passing review: no verifier",
     {
       noReviewer: { round: "p1", reason: "GPT has no room" },
-      review: { outcome: "pass", family: "gemini", depth: false, at: 3 },
+      review: { outcome: "pass", family: "gpt", depth: false, at: 3 },
     },
     false,
   ],
