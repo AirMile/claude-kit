@@ -34,6 +34,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/codex](#codex-1)
   - [/audit](#audit)
   - [/perf](#perf)
+  - [/verify-kit](#verify-kit)
   - [/prospects](#prospects)
   - [/outreach](#outreach)
   - [/pitch](#pitch)
@@ -708,6 +709,24 @@ For a website that is heavy to draw (animation, glass, video, WebGL) it has its 
 That needs a Mac with Apple Silicon, Google Chrome and Playwright, and proves nothing about real
 phones, Safari's cost or 120/144 Hz screens. A site's load time and Lighthouse are `/audit`.
 
+### /verify-kit
+
+Gives a project the checks it lacks, so it can prove by itself that a change works.
+
+```
+/verify-kit               which of the five steps this project can prove
+/verify-kit looks         add one step: start, rules, looks, speed or play
+```
+
+It first shows per step whether it is proven, weak (the check stays green on a broken project),
+missing or not needed. What you choose is added from a recipe as the project's own copy, and only
+counts once it was seen failing on something broken on purpose. Checks that work are left alone.
+
+The first recipe is for Godot 4: `check-godot.cjs` (import, tests, boot and pictures, judged on the
+output because Godot exits 0 after errors) and `check_visual.gd` (fixed moments as screenshots).
+Web projects need no recipe: their own tools do this. Simulated players and performance limits stay
+each game's own work. Not tested on Windows.
+
 ### /prospects
 
 Builds a short list of local businesses in one sector whose own site gives a reason to contact
@@ -1322,6 +1341,7 @@ small changes; use `/task-readiness` once it's a feature.
 | Go live / release         | `/commit feature=<slug>` (checks, a scan of what goes out, merge and push)                        |
 | Before delivering a site  | `/audit` → fix the small things → `/commit` and push                                              |
 | Slow, stutters, runs hot  | `/perf <where>` → it measures, changes one thing, proves the result is the same → `/commit`       |
+| No way to check a project | `/verify-kit` → what it can prove, then the missing checks → `/commit`                            |
 | Find prospects            | `/prospects <sector>, <places>` → a short list with what was seen on each site                    |
 | Keep acquisition going    | `/outreach` → drafts for the next step, by what the log says was tried                            |
 | Write to one prospect     | `/pitch <url>` → a message from your template: who they are, two seen points, one ask             |
@@ -1416,6 +1436,7 @@ and grades what happened: files written, tools called, the order of calls, text 
 | `explain-on-demand`                  | a plain "leg uit hoe dit werkt" loads `explain` without the slash command, and nothing is edited                    |
 | `perf-measure-first`                 | a site that runs hot loads `perf`, and without a measurement nothing is edited                                      |
 | `perf-game-measure-first`            | a game that drops frames loads `perf` too, and without a measurement nothing is edited                              |
+| `verify-kit-godot-overview`          | a Godot game without checks loads `verify-kit`, shows the five steps and changes nothing before a choice            |
 | `site-page-brief`                    | `/site page` writes the brief with known proof, marks an unsupported claim `missing`, adds the `AGENTS.md` line     |
 | `site-on-demand`                     | a plain "wat moet er op deze pagina" loads `site` and writes the page file before any design                        |
 
@@ -1454,6 +1475,7 @@ skills/commit/scripts/            staging-check.js
 skills/setup/scripts/             migrate-v1.js, detect-tools.js (+ .test.cjs)
 skills/scan/scripts/              seo-facts.js, seo-facts.test.cjs
 skills/perf/scripts/              gpu-cost.js, gpu-cost.test.cjs
+skills/verify-kit/scripts/        check-godot.cjs (+ test), check_visual.gd: copied into Godot projects
 agents/verifier.md
 hooks/hooks.json, push-guard.cjs, push-guard.test.cjs, format-on-save.cjs (+ .test.cjs)
 rules/frontend.md                 user rule, symlinked into ~/.claude/rules/

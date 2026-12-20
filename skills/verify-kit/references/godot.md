@@ -1,0 +1,111 @@
+# Godot 4 recipe
+
+Taken from three games that each built this by hand (Godot 4.7, macOS). Godot's exit code proves
+almost nothing: it exits 0 without a scene, after a script error and after zero tests. So
+`check-godot.cjs` judges every run on three things: no error line in the output, a text that proves
+it got there, and a time limit that kills an endless loop.
+
+Needs Node 18+ and `godot` on the PATH (else `GODOT=/path/to/godot`; on Windows the `.exe` itself,
+not a `.cmd` shim). Windows is untested.
+
+## Files
+
+Copy from `${CLAUDE_SKILL_DIR}/scripts/`, into the project's script folder:
+
+- `check-godot.cjs`: the runner, copied as it is. It finds `project.godot` from its own place upwards.
+- `check-godot.json`: what is this game's. Write only the parts the project has:
+
+```json
+{
+  "test": {
+    "args": ["-d", "-s", "addons/gut/gut_cmdln.gd", "-gexit"],
+    "passed": "Passing Tests +[1-9]",
+    "timeout": 300
+  },
+  "boot": [
+    { "ready": "my-game: menu ready" },
+    { "ready": "my-game: match ready", "scene": "res://scenes/match.tscn" }
+  ],
+  "visual": {
+    "script": "res://scripts/check_visual.gd",
+    "resolution": "1280x720"
+  }
+}
+```
+
+- `check_visual.gd`: only for the step `looks`.
+
+Optional, with their defaults: `boot[].frames` 30, `boot[].timeout` 60, `visual.resolution`
+"1280x720", `visual.timeout` 60 seconds per scenario (keep it above `TIME_LIMIT` in
+`check_visual.gd`, 30). An unknown key is refused.
+
+Importing makes a `.uid` file next to each new script: they belong in git.
+
+Commands: `node scripts/check-godot.cjs import | test | boot | visual [scenario...]`.
+In `AGENTS.md`: `Test:` the test command, `Build:` the boot command, visual under its own name.
+
+## start
+
+The entry scene prints one line at the **end** of its `_ready()`: `print("<game>: <scene> ready")`.
+That line is an edit in the game: name it when asking. A scene the player reaches later gets its own
+entry with `scene`, or a broken one stays hidden behind the menu. `boot` opens no window.
+
+## rules
+
+- A runner exists → keep it. `args` starts it headless, `passed` is a regex for its summary line
+  that only a run with at least one passed test matches (a runner that prints `12 passed, 0 failed`:
+  `"^[1-9]\\d* passed"`).
+- None → propose GUT (an addon in `addons/gut`; its version must match Godot's minor version: the
+  table in its README) and ask before downloading. Config in `.gutconfig.json`.
+- Tests that wait for frames: put `"--fixed-fps", "60"` first in `args`. Every frame is then 1/60 s
+  and nothing waits for the clock (118 s became under 2 s in one game). Compare the results with and
+  without: a watchdog that adds up `delta` then counts game time and fires too early.
+- The runner must exit non-zero when a test failed: `passed` alone also matches `2 passed, 1 failed`.
+  GUT does; a home-made one calls `quit(1)`. The first row for `test` below proves it.
+- A test that calls `push_error` on purpose counts as a failure: test the return value instead.
+
+## looks
+
+1. Copy `check_visual.gd`, write per scenario a `_scenario_<name>()` that sets the moment up in code
+   and an `EXPECT` sentence of what must be seen. `TODO` in it fails on purpose.
+2. Fill `_state()` with the numbers the picture shows (health, score, positions).
+3. Run it, then **look at every PNG** next to its `.txt`. Captured is not approved: the script only
+   rejects a missing picture or one of a single colour. Small things: crop and enlarge.
+4. Fix the random seed, and let the game not pause on losing focus.
+5. `.playtest/` goes in `.gitignore`.
+
+Read a scenario's failure once more before debugging: macOS slows down windows in the background.
+
+## speed and play
+
+No files: both are the game's own. Look at what it needs first.
+
+- **speed**: a window with vsync off and `Engine.max_fps = 0`, the heaviest scene the game can
+  reach, the first second dropped, then the middle and the worst 1% of frame times against a limit.
+  Finding the cause of a slow frame is `/perf`.
+- **play**: simulated players of a few levels through the same input path as a person, fixed seeds,
+  many runs in parallel processes, win or survival rates in a table. It compares versions; it says
+  nothing about fun. Wait for each process apart (`wait $pid`), or a crashed one goes unnoticed.
+
+## See it fail
+
+| Break (in a copy)                                       | Must give                          |
+| ------------------------------------------------------- | ---------------------------------- |
+| remove the ready line                                   | `boot`: missing                    |
+| a syntax error in a script the scene uses               | `boot` or its import: error line   |
+| one assertion turned around                             | `test`: exited 1                   |
+| a test with `while true: pass`, `timeout` at 25         | `test`: killed                     |
+| no test files found (point the runner at an empty folder) | `test`: missing a passed test    |
+| a scenario without its method                           | `visual`: exited 2                 |
+
+## Traps
+
+- `import` misses a syntax error in most scripts, and no check sees one in a script that no scene
+  and no test loads.
+- A new `class_name` is unknown until an import; the runner therefore always imports first.
+- `Input.parse_input_event` is buffered: `Input.flush_buffered_events()` after it. Faked input
+  outlives a scene: release it. A connected controller cannot be faked headless.
+- In a script started with `-s` an autoload has no global name ("Identifier not found"): use
+  `root.get_node("Name")`.
+- A check plays with the real `user://` folder: the player's save and settings show up in the
+  picture and can be overwritten. Give the game another save path in the scenario.

@@ -147,4 +147,4 @@ Context`, the GENERATED marker, `{{…}}` placeholders, `.project/` rules, Front
 The route; what happened to `AGENTS.md` (lines) and any `CLAUDE.md`; the `docs/` files created;
 what was migrated (v1); the git workflow and `.worktreeinclude`; denied paths and an LSP plugin;
 desktop settings to set by hand (Settings → Claude Code: branch prefix; auto-archive after PR
-merge with `Land: pr`); next: `/product` without product.md, else `/task-readiness <item>`. Do not commit; offer `/commit`.
+merge with `Land: pr`); a Godot project without checks → `/verify-kit`; next: `/product` without product.md, else `/task-readiness <item>`. Do not commit; offer `/commit`.
