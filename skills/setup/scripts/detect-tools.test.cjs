@@ -57,7 +57,7 @@ expect(
     "Lint / typecheck: `npm run lint` · `npm run typecheck`",
     "Build: `npm run build`",
     "Security: `npm audit --omit=dev --audit-level=high`",
-    "Quality: `npx fallow dead-code` · `npx knip`",
+    "Quality: `npx fallow audit` · `npx knip`",
   ],
 );
 

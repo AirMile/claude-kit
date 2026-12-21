@@ -442,7 +442,25 @@ It detects one of five situations:
   only reported;
 - creates `docs/decisions.md` with its format header (never overwrites) and fills `AGENTS.md § Backlog`;
 - makes sure `AGENTS.md` and `docs/` are not in `.gitignore`, and ignores `.claude/worktrees/`;
+- puts a check on copied code in a project in another language than JS/TS (see below);
 - asks the git mode and prepares parallel sessions (`.worktreeinclude`, `autoPort`, database line).
+
+**Copied code.** `/setup` copies `check-copies.cjs` into the project's `tools/` or `scripts/` and adds
+it to `Quality:` in `AGENTS.md § Commands`, so `task-readiness` and the verifier run it by
+themselves on larger work. It needs only Node and git and works for any language: it reports code
+(10 lines or more) that occurs more often than on the default branch, with the places. Old copies,
+moved code and renamed files stay silent. It is a hint and never blocks anything. Only literal
+copies count, not code with other names; SQL, CSS and markup are left out. A JS/TS project with
+fallow gets `fallow audit` instead, which also looks at dead code and complexity; one without
+fallow gets neither.
+
+```
+1 new copy (compared with origin/main at 1a2b3c4; 23 files)
+
+16 lines, 2 places
+  new  src/games/dubbel_sein.rs:414-435
+       src/games/echo.rs:442-463
+```
 
 **Migrate (v1 → kit)** moves the durable parts of v1's state and leaves `.project/` untouched so
 you can delete it when satisfied:
@@ -1472,7 +1490,7 @@ behind it can go. Eval runs use the CLI's own login: if they fail with `Not logg
 skills/<name>/SKILL.md            one workflow per skill
 skills/task-readiness/references/   spec-template.md (loaded on demand)
 skills/commit/scripts/            staging-check.js
-skills/setup/scripts/             migrate-v1.js, detect-tools.js (+ .test.cjs)
+skills/setup/scripts/             migrate-v1.js, detect-tools.js (+ .test.cjs); check-copies.cjs (+ test): copied into projects
 skills/scan/scripts/              seo-facts.js, seo-facts.test.cjs
 skills/perf/scripts/              gpu-cost.js, gpu-cost.test.cjs
 skills/verify-kit/scripts/        check-godot.cjs (+ test), check_visual.gd: copied into Godot projects

@@ -8,9 +8,8 @@ allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/migrate-v1.js" *), Bash(no
 
 # Setup
 
-Makes a project kit-ready: a root `AGENTS.md` and the `docs/` files the other skills read.
-Idempotent: re-running only fills gaps and reports drift. Run it from the main checkout, not
-from a worktree session (it writes files every worktree needs).
+Makes a project kit-ready: a root `AGENTS.md` and the `docs/` files the other skills read. Re-running
+only fills gaps and reports drift. Run it from the main checkout: every worktree needs its files.
 
 ## 0. Detect the situation
 
@@ -61,9 +60,8 @@ Written → continue here with **A** (don't stop at its report).
 ## B. Onboard
 
 1. Read the manifest(s), scripts, lint/format/test config, and `git log -15 --oneline`. Run
-   `node "${CLAUDE_SKILL_DIR}/scripts/detect-tools.js" .` (read-only): its `Test`, `Lint / typecheck`,
-   `Build`, `Security` and `Quality` lines are what the project evidently has; they fill
-   `## Commands` and nothing is added that the output doesn't show. Existing lines stay; only
+   `node "${CLAUDE_SKILL_DIR}/scripts/detect-tools.js" .` (read-only): its lines are what the
+   project evidently has; they fill `## Commands`, nothing it doesn't show. Existing lines stay; only
    missing keys are filled (a `Lint` or `Typecheck` line counts as `Lint / typecheck`). Several `##` blocks (a monorepo) → one line per key per folder, as `cd <folder> && <cmd>`. kit's gate wants every `Test`/`Lint`/`Build` command that stands alone on medium and heavy work: put an optional one in parentheses or after a label (`e2e: …`).
 2. Write `AGENTS.md` (aim for ≤ 100 lines) from `${CLAUDE_SKILL_DIR}/references/agents-template.md`,
    filling only what you verified. Unknown → omit the line, never a placeholder. Hand-written
@@ -82,11 +80,13 @@ Written → continue here with **A** (don't stop at its report).
    `.project/backlog.json` with open items the backlog lacks (not saved earlier) → offer **C** 3.
    `docs/specs/` is created by `/task-readiness`. **Backlog**: fill `AGENTS.md § Backlog` by
    `${CLAUDE_PLUGIN_ROOT}/skills/product/SKILL.md` § The backlog (also its `docs/roadmap.md` offer).
-5. `.gitignore`: `AGENTS.md` and `docs/` must **not** be ignored; remove such lines (show them
-   first). Add `.claude/worktrees/`.
+5. `.gitignore`: no line may hide `AGENTS.md` or `docs/` (show it, then remove). Add `.claude/worktrees/`.
 6. **Less to read**: checked-in generated or vendored code (`vendor/`, `*.generated.*`, a
    committed `dist/`) → `permissions.deny` `Read(./**/<dir>/**/*)` in `.claude/settings.json`.
    An LSP plugin for the main language in `claude-plugins-official` → suggest it, don't install.
+   **New copies**: code in another language than JS/TS (fallow's) → copy `${CLAUDE_SKILL_DIR}/scripts/check-copies.cjs`
+   to `tools/` or `scripts/` (whichever is there, else `scripts/`) and run it with `node`; exit 0 → add that command to
+   `Quality:`, after what is there (`--exclude <path>` for vendored code). There already and different → show the diff, ask.
 7. **Git** for `AGENTS.md § Git`: what `AGENTS.md` already states (e.g. "straight on main, no
    pull requests") is the answer; ask only the rest, in one AskUserQuestion. Workflow: Branches
    (Recommended for parallel sessions or a host that deploys the default branch) / Trunk (one
@@ -145,6 +145,6 @@ Context`, the GENERATED marker, `{{…}}` placeholders, `.project/` rules, Front
 ## Report
 
 The route; what happened to `AGENTS.md` (lines) and any `CLAUDE.md`; the `docs/` files created;
-what was migrated (v1); the git workflow and `.worktreeinclude`; denied paths and an LSP plugin;
+what was migrated (v1); the git workflow and `.worktreeinclude`; denied paths, an LSP plugin, the copy check;
 desktop settings to set by hand (Settings → Claude Code: branch prefix; auto-archive after PR
 merge with `Land: pr`); a Godot project without checks → `/verify-kit`; next: `/product` without product.md, else `/task-readiness <item>`. Do not commit; offer `/commit`.

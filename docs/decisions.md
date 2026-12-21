@@ -4,6 +4,14 @@ Why: <reason> · Rejected: <alternative + why not> · Superseded by: <link or �
 
 # Decisions
 
+## 2026-12-21 · New copied code is a `Quality:` hint from the project's own script
+Why: `task-readiness` and the verifier already run `Quality:` and count only what is new, so a
+small script `/setup` copies in (fallow for JS/TS) makes it automatic; replayed on 82 commits of
+three projects it spoke up on 5, each a real copy · Rejected: a `/refactor` skill (nobody would type
+it); measuring in the mod (it may start no scanner, and Stop comes after the last test round); in
+`Lint:` (a hint would hold work); our own dead-code or function-length check (fallow, clippy and ruff
+do it better) · Superseded by: —
+
 ## 2026-12-20 · Check recipes per kind of project live in kit, the checks stay in the project
 Why: three Godot games built the same wrappers by hand (most lines equal) and each
 fix stayed in one game; `/verify-kit` copies a template in, the project owns and versions its copy,

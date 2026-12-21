@@ -147,7 +147,7 @@ function javascript(pkg, has) {
         ? ["pnpm audit --prod --audit-level high"]
         : [];
   const quality = [];
-  if (dep("fallow")) quality.push(exec("fallow dead-code"));
+  if (dep("fallow")) quality.push(exec("fallow audit"));
   if (dep("knip")) quality.push(exec("knip"));
   return lines(test, lint, build, security, quality);
 }
