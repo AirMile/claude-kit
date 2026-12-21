@@ -74,7 +74,7 @@ Then for each step added:
 
 - `AGENTS.md § Commands`: `Test:` the rules, `Build:` the start check. Those two must pass before
   kit lets medium and heavy work finish, so only what is quick and headless goes there. The rest
-  under its own name with when to run it: `Looks (opens a window): …`, `Playtest (slow): …`.
+  under its own name with when to run it: `Looks: …` (say so when it opens a window), `Playtest (slow): …`.
   No `AGENTS.md` → the command lines go in the report: `/setup` first, then add them (it does not
   find them by itself).
 - `Protected:` add the runner and its config to the line that is there (only the first such line

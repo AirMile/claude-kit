@@ -10,7 +10,7 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { judge, readConfig } = require("./check-godot.cjs");
+const { judge, readConfig, screenArgs } = require("./check-godot.cjs");
 
 // --- judging
 const good = { status: 0, timedOut: 0, startError: "", output: "3 passed\n" };
@@ -68,6 +68,16 @@ for (const [broken, why] of [
 ])
   assert.throws(() => readConfig(broken), why);
 
+// --- a window only where there is no other way
+for (const [version, platform, show, first] of [
+  ["4.7.2.stable", "darwin", "", "--embedded"],
+  ["4.10.stable", "darwin", "", "--embedded"],
+  ["4.4.1.stable", "darwin", "", "--windowed"],
+  ["4.7.2.stable", "darwin", "1", "--windowed"],
+  ["4.7.2.stable", "linux", "", "--windowed"],
+])
+  assert.equal(screenArgs(version, platform, show)[0], first, `${version} ${platform} ${show}`);
+
 // --- as a project runs it
 if (process.platform === "win32") {
   console.log("check-godot: judging and config ok; stand-in run skipped on Windows");
@@ -100,9 +110,13 @@ if (args.includes("--version")) console.log(mode === "other" ? "" : "4.7.2.stabl
 else if (args.includes("--import")) { if (mode === "import") console.log("ERROR: bad asset"); }
 else if (mode === "hang") { console.log("busy"); for (;;) {} }
 else if (args.includes("--list")) console.log("Godot Engine v4\\none\\ntwo\\ngameOver");
-else if (args.includes("--windowed")) {
+else if (args.includes("--resolution")) {
+  const png = Buffer.alloc(24);
+  png.write("\\x89PNG", "latin1");
+  png.writeUInt32BE(mode === "nosize" ? 64 : 1280, 16);
+  png.writeUInt32BE(mode === "nosize" ? 40 : 720, 20);
   const name = args.at(-1);
-  if (mode !== "nopicture") fs.writeFileSync(".playtest/" + name + ".png", "x");
+  if (mode !== "nopicture") fs.writeFileSync(".playtest/" + name + ".png", png);
   fs.writeFileSync(".playtest/" + name + ".txt", "x");
 }
 else if (args.includes("--quit-after")) console.log(mode === "noboot" ? "" : "game ready (v1)");
@@ -145,6 +159,7 @@ else console.log(mode === "notests" ? "0 passed" : "2 passed");
   expect(check(["boot"], "noboot"), 1, /missing: 'game ready \(v1\)'/);
   // the picture of an earlier run must not count
   expect(check(["visual", "two"], "nopicture"), 1, /no two\.png/);
+  expect(check(["visual", "two"], "nosize"), 1, /only 64x40/);
   expect(check(["boot"], "", path.join(dir, "none")), 1, /not Godot 4/);
   expect(check(["import"], "other"), 1, /not Godot 4: no version/);
   config({ test: { ...runner, timeout: 0.3333 } });

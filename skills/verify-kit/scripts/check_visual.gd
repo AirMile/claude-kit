@@ -1,4 +1,4 @@
-## Visual scenarios: loads the main scene in a real window, plays one named scenario (state set up
+## Visual scenarios: loads the main scene with real drawing, plays one named scenario (state set up
 ## in code, input through Godot's Input singleton, never the OS), freezes the game and saves
 ## .playtest/<name>.png plus .txt with the state the picture must agree with.
 ## Started by check-godot.cjs visual. Adding a scenario: write `_scenario_<name>()` and an EXPECT
@@ -63,6 +63,7 @@ func _on_time_limit() -> void:
 
 
 func _run() -> void:
+	await _fit()
 	var path: String = ProjectSettings.get_setting("application/run/main_scene")
 	main = (load(path) as PackedScene).instantiate()
 	root.add_child(main)
@@ -80,6 +81,16 @@ func _run() -> void:
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	_capture()
+
+
+## Without a window (--embedded) OpenGL never gets a size, and every picture would be 64 pixels.
+## After the first frame, because opening resets it.
+func _fit() -> void:
+	var size := OS.get_environment("CHECK_SIZE").split("x", false)
+	if DisplayServer.get_name() != "embedded" or size.size() != 2:
+		return
+	await process_frame
+	root.size = Vector2i(int(size[0]), int(size[1]))
 
 
 # ---------- scenarios: this part is the game's ----------

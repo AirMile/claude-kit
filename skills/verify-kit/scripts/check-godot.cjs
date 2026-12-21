@@ -6,11 +6,12 @@
  *   node check-godot.cjs import                import the project, build the class cache
  *   node check-godot.cjs test [args...]        the test runner; extra args go to it as they are
  *   node check-godot.cjs boot                  start each listed scene headless, wait for its marker
- *   node check-godot.cjs visual [scenario...]  a short game window per scenario, saves pictures
+ *   node check-godot.cjs visual [scenario...]  draws each scenario, saves pictures
  *
  * Godot exits 0 after script errors, without a scene and with zero tests, so every run is judged
  * on its output: no error line, the text that proves it got there, and a time limit.
- * GODOT names another executable. Exit 0 ok, 1 a check failed, 2 wrong use or config.
+ * On macOS `visual` draws without a window (Godot 4.5+), so it never takes the screen or the
+ * keyboard; SHOW=1 opens one. GODOT names another executable. Exit 0 ok, 1 a check failed, 2 wrong use or config.
  */
 
 const { spawnSync } = require("child_process");
@@ -24,6 +25,24 @@ const OUT = ".playtest";
 const ERROR =
   /(?<!\w)(?:(?:USER )?(?:SCRIPT |SHADER )?ERROR:|Debugger Break, Reason:|Error: Can't run project)/;
 const BANNER = /^Godot Engine v.*$/gm;
+
+/**
+ * How `visual` gets real drawing: --headless draws nothing. --embedded is the mode of the editor's
+ * game tab: it draws, but has no window and no Dock icon. It is not in `godot --help` and crashes
+ * without a debugger, hence -d.
+ */
+function screenArgs(version, platform = process.platform, show = process.env.SHOW) {
+  const [, major, minor] = /^(\d+)\.(\d+)/m.exec(version) ?? [];
+  const hidden = platform === "darwin" && !show && (major > 4 || (major === "4" && minor >= 5));
+  return hidden ? ["--embedded", "-d"] : ["--windowed"];
+}
+
+/** Width and height from the head of a PNG, null when it is not one. */
+function pngSize(file) {
+  const head = fs.readFileSync(file).subarray(0, 24);
+  if (head.length < 24 || head.toString("latin1", 1, 4) !== "PNG") return null;
+  return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
+}
 
 class ConfigError extends Error {}
 
@@ -150,7 +169,7 @@ function findProject(from) {
 }
 
 /** Runs Godot with its output in a file: a killed run keeps what it printed. */
-function run(project, args, limit, logFile) {
+function run(project, args, limit, logFile, env = {}) {
   const temp = logFile ? null : fs.mkdtempSync(path.join(os.tmpdir(), "check-godot-"));
   const file = logFile || path.join(temp, "log");
   const fd = fs.openSync(file, "w");
@@ -161,6 +180,7 @@ function run(project, args, limit, logFile) {
       ["--path", project, ...args],
       {
         cwd: project,
+        env: { ...process.env, ...env },
         stdio: ["ignore", fd, fd],
         timeout: Math.ceil(limit * 1000),
         killSignal: "SIGKILL",
@@ -222,7 +242,7 @@ function boot(project, scenes) {
   return ok;
 }
 
-function visual(project, config, names) {
+function visual(project, config, names, version) {
   const { script, resolution, timeout } = config;
   const list = run(
     project,
@@ -249,17 +269,24 @@ function visual(project, config, names) {
   for (const name of chosen) {
     const files = ["png", "txt"].map((ext) => path.join(out, `${name}.${ext}`));
     for (const file of files) fs.rmSync(file, { force: true });
-    const args = ["--windowed", "--resolution", resolution, "-s", script];
+    const args = [...screenArgs(version), "--resolution", resolution, "-s", script];
     const log = path.join(out, `${name}.log`);
     let fine = report(
       `visual ${name}`,
-      run(project, [...args, "--", name], timeout, log),
+      run(project, [...args, "--", name], timeout, log, { CHECK_SIZE: resolution }),
     );
     for (const file of files)
       if (!fs.existsSync(file) || !fs.statSync(file).size) {
         console.log(`visual ${name}: FAIL, no ${path.basename(file)}`);
         fine = false;
       }
+    const size = fine && pngSize(files[0]);
+    // Without a size from the window Godot falls back to 64 pixels.
+    if (fine && (!size || size.width <= 64 || size.height <= 64)) {
+      const what = size ? `is only ${size.width}x${size.height}` : "is no PNG";
+      console.log(`visual ${name}: FAIL, the picture ${what} (CHECK_SIZE not used by ${script}?)`);
+      fine = false;
+    }
     if (fine) console.log(`visual: ${OUT}/${name}.png`);
     ok = fine && ok;
   }
@@ -297,7 +324,7 @@ function main([command, ...args]) {
     // Always import first: with an old class cache a runner can find zero tests.
     if (!importProject(project)) return false;
     const check = { test, boot, visual }[command];
-    if (!check(project, config, args)) return false;
+    if (!check(project, config, args, strip(version.output))) return false;
   } else if (!importProject(project)) return false;
   console.log(`${command}: ok`);
   return true;
@@ -313,4 +340,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { judge, readConfig, findProject, ConfigError };
+module.exports = { judge, readConfig, screenArgs, findProject, ConfigError };

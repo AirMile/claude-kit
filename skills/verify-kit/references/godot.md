@@ -41,6 +41,9 @@ Optional, with their defaults: `boot[].frames` 30, `boot[].timeout` 60, `visual.
 
 Importing makes a `.uid` file next to each new script: they belong in git.
 
+On macOS with Godot 4.5+ `visual` draws without a window: nothing pops up and the keyboard stays
+with the user. `SHOW=1` in front opens a window, to watch along. Elsewhere it does open one.
+
 Commands: `node scripts/check-godot.cjs import | test | boot | visual [scenario...]`.
 In `AGENTS.md`: `Test:` the test command, `Build:` the boot command, visual under its own name.
 
@@ -74,13 +77,16 @@ entry with `scene`, or a broken one stays hidden behind the menu. `boot` opens n
 4. Fix the random seed, and let the game not pause on losing focus.
 5. `.playtest/` goes in `.gitignore`.
 
-Read a scenario's failure once more before debugging: macOS slows down windows in the background.
+A script of the project's own that opens a window (`--windowed`, or no `--headless`) → on macOS
+offer `--embedded -d` there too, with `_fit()` from `check_visual.gd`, or an OpenGL game
+(Compatibility) gives pictures of 64 pixels. `--headless` is no way out: it draws nothing.
 
 ## speed and play
 
 No files: both are the game's own. Look at what it needs first.
 
-- **speed**: a window with vsync off and `Engine.max_fps = 0`, the heaviest scene the game can
+- **speed**: a real window (`-d` slows scripts down, so hidden numbers don't count; it takes the
+  screen: ask before running it) with vsync off and `Engine.max_fps = 0`, the heaviest scene the game can
   reach, the first second dropped, then the middle and the worst 1% of frame times against a limit.
   Finding the cause of a slow frame is `/perf`.
 - **play**: simulated players of a few levels through the same input path as a person, fixed seeds,
@@ -97,6 +103,7 @@ No files: both are the game's own. Look at what it needs first.
 | a test with `while true: pass`, `timeout` at 25         | `test`: killed                     |
 | no test files found (point the runner at an empty folder) | `test`: missing a passed test    |
 | a scenario without its method                           | `visual`: exited 2                 |
+| `await _fit()` out, in a Compatibility game on macOS    | `visual`: only 64x…                |
 
 ## Traps
 
