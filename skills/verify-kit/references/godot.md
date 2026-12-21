@@ -78,7 +78,7 @@ entry with `scene`, or a broken one stays hidden behind the menu. `boot` opens n
 5. `.playtest/` goes in `.gitignore`.
 
 A script of the project's own that opens a window (`--windowed`, or no `--headless`) → on macOS
-offer `--embedded -d` there too, with `_fit()` from `check_visual.gd`, or an OpenGL game
+offer `--embedded -d` there too, with `_fit()` from `check_visual.gd` and `CHECK_SIZE=1280x720` in its environment, or an OpenGL game
 (Compatibility) gives pictures of 64 pixels. `--headless` is no way out: it draws nothing.
 
 ## speed and play
