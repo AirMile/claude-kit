@@ -1,4 +1,12 @@
 import { bare, commits } from "./commit-gate-policy";
+import {
+  cutClean,
+  plainCall,
+  plainOption,
+  plainPath,
+  type Tok,
+  unredirected,
+} from "./commit-gate-policy-only";
 
 // What the real commits in one Bash call will take in, pure: the gate reads it with read-only
 // git before the call runs, so a `git add` earlier in the same call has not happened yet. A
@@ -8,10 +16,12 @@ import { bare, commits } from "./commit-gate-policy";
 // Where a commit's message comes from: its text (-m, a heredoc), a file (-F), or none it can read.
 export type Message = { text: string } | { file: string } | { none: true };
 // Tracked changes: the index only, every tracked change (`git diff HEAD`), or the index plus
-// these paths' worktree state. Untracked files the call adds: none, all, or under these paths.
+// these paths' worktree state (`only`: those paths without the index, as `git commit <paths>`
+// takes them). Untracked files the call adds: none, all, or under these paths.
 export type ScanPlan = {
   dir?: string;
   tracked: "index" | "all" | string[];
+  only?: true;
   untracked: "none" | "all" | string[];
   messages: Message[];
 };
@@ -32,8 +42,6 @@ const WRAPPERS = new Set(["command", "time", "exec", "sudo", "nohup"]);
 // Options of `git commit` that take the next word as their value.
 const COMMIT_VALUE =
   /^(?:-[mFCct]|--(?:message|file|reuse-message|reedit-message|template|author|date|fixup|squash|cleanup|trailer))$/;
-
-type Tok = { text: string; at: number };
 
 // The words of one command, with their place in the command; quoted words read from the original.
 function words(
@@ -88,6 +96,8 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
   const untracked = new Set<string>();
   let allTracked = false;
   let allUntracked = false;
+  let takesIndex = !plainCall(command); // some commit takes what is staged, or may
+  const own = new Set<string>(); // the paths commits name
   let wrote = false; // a command that may write the worktree has run
   let dir: string | undefined;
   let gitDir: string | undefined; // the folder of the commits (and adds)
@@ -139,7 +149,7 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
       } else i += 1;
     }
     const sub = toks[i]?.text ?? "";
-    const args = toks.slice(i + 1);
+    let args = toks.slice(i + 1);
     const isCommitSeg = real.some(
       (c) => c.at > from && c.at <= from + seg[0].length,
     );
@@ -150,6 +160,10 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
       const msg: string[] = [];
       let file: string | undefined;
       let paths = false;
+      let named = false; // it names paths
+      // and nothing in it may bring the index along
+      let sure = cutClean(seg[0], plain.slice(from + seg[0].length));
+      args = unredirected(args);
       for (let k = 0; k < args.length; k++) {
         const t = args[k]?.text ?? "";
         const next = () => args[++k]?.text ?? "";
@@ -159,7 +173,9 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
         }
         if (!paths && t.startsWith("--")) {
           const [flag, val] = t.split(/=(.*)/s);
-          const v = val ?? (COMMIT_VALUE.test(flag ?? "") ? next() : undefined);
+          const takesValue = COMMIT_VALUE.test(flag ?? "");
+          if (!takesValue && !plainOption(t)) sure = false;
+          const v = val ?? (takesValue ? next() : undefined);
           if (flag === "--message" && v !== undefined) msg.push(messageText(v));
           else if (flag === "--file" && v !== undefined) file = v;
           else if (flag === "--all") allTracked = true;
@@ -172,6 +188,8 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
           for (let j = 1; j < t.length; j++) {
             const c = t[j] ?? "";
             if (c === "a") allTracked = true;
+            if (!"mFCct".includes(c) && !plainOption(`-${c}`))
+              sure = false;
             if ("mFCct".includes(c)) {
               const v = t.slice(j + 1) || next();
               if (c === "m") msg.push(messageText(v));
@@ -184,7 +202,12 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
         // A path: the commit takes its worktree state.
         const p = unquote(t);
         if (p === undefined) allTracked = true;
-        else tracked.add(p);
+        else {
+          tracked.add(p);
+          own.add(p);
+        }
+        named = true;
+        if (p === undefined || !plainPath(t, p)) sure = false;
         if (wrote)
           return unknown(
             "a command before the commit may change the files it takes",
@@ -194,13 +217,14 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
         return unknown(
           "a command before the commit may change the files it takes",
         );
+      if (!named || !sure) takesIndex = true;
       if (file === "-") {
         // Only a heredoc this commit opens (its `<<` inside its own words), never a later command's.
         const doc = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n\s*\2\b/.exec(
           command.slice(from),
         );
-        const own = doc && (doc.index ?? 0) < seg[0].length;
-        messages.push(own ? { text: doc[3] ?? "" } : { none: true });
+        const opened = doc && (doc.index ?? 0) < seg[0].length;
+        messages.push(opened ? { text: doc[3] ?? "" } : { none: true });
       } else if (file !== undefined) {
         const f = unquote(file);
         messages.push(f === undefined ? { none: true } : { file: f });
@@ -242,6 +266,20 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
       }
     }
   }
+  // Every commit names its paths: what else is staged (another session's work, an `add` in this
+  // call) is in none of them. An added new file under a named path is.
+  if (!takesIndex && messages.length === real.length)
+    return {
+      dir: gitDir || undefined,
+      tracked: [...own],
+      only: true,
+      untracked: allUntracked
+        ? [...own]
+        : untracked.size
+          ? [...untracked]
+          : "none",
+      messages,
+    };
   return {
     dir: gitDir || undefined,
     tracked: allTracked ? "all" : tracked.size ? [...tracked] : "index",

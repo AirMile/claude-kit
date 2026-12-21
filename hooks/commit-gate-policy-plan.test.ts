@@ -143,3 +143,86 @@ test("-F - reads only a heredoc the commit opens, never a later command's", () =
     ),
   ).toMatchObject({ messages: [{ none: true }] });
 });
+
+test("a commit of named paths takes those alone, not what else is staged", () => {
+  for (const c of [
+    "git commit -m x -- src/a.ts",
+    "git commit --only src/a.ts -m x",
+    "git commit -o src/a.ts -qm x",
+    "git commit -m x src/a.ts 2>&1 | tail -3",
+    "git commit -m x src/a.ts > /dev/null",
+    "git commit -m x src/a.ts &> /dev/null; git status",
+    'git commit -m "say \\"hi\\" # 2" \\\n  -- src/a.ts',
+    "git commit -F - -- src/a.ts <<'EOF'\nfix: don't commit x\nEOF",
+  ])
+    expect(plan(c), c).toMatchObject({
+      tracked: ["src/a.ts"],
+      only: true,
+      untracked: "none",
+    });
+  // an add before it stages more than the commit takes; a new file under the path counts
+  expect(plan("git add -A && git commit -m x -- src/a.ts")).toMatchObject({
+    tracked: ["src/a.ts"],
+    untracked: ["src/a.ts"],
+    only: true,
+  });
+  // two such commits: both their paths
+  expect(
+    plan("git commit -m x -- a.ts && git commit -m y -- b.ts"),
+  ).toMatchObject({ tracked: ["a.ts", "b.ts"], only: true });
+});
+
+test("the staged files still count when any commit takes them, or it cannot be sure", () => {
+  for (const c of [
+    "git commit -m x",
+    "git commit -m x 2>/dev/null",
+    "git commit -m x > log 2>&1",
+    "git commit -m x # src/a.ts only",
+    "(git commit -m x )",
+    "git commit --mess x", // an abbreviated --message: x is no path
+    "git commit --unified 3 -m x",
+    "git commit -i src/a.ts -m x",
+    "git commit --include src/a.ts -m x",
+    "git commit -p src/a.ts -m x",
+    "git commit --interactive src/a.ts -m x",
+    "git commit -m x my\\ file.ts",
+    "git commit -m x -- a.ts && git commit -m y",
+    "git commit -am x",
+    "git commit -m x -- ':!src/b.ts'",
+    "git commit -m x -- $FILES",
+    // words the plan does not see as git gets them
+    "git commit -m x a.ts 2>&1 -- b.ts",
+    "git commit -m x a.ts >| log b.ts",
+    "git commit '-m' update",
+    "git commit -mup\\\ndate a.ts",
+    "git commit -m $'it\\'s' a.ts",
+    "git status # don't\ngit commit -m x -- a.ts",
+    // a commit it does not read
+    "git commit -m x -- a.ts; if true; then git commit -m y; fi",
+    "git commit -m x -- a.ts; { git commit -m y; }",
+    "git commit -m x -- a.ts; bash -c 'git commit -m y'",
+    "git commit -m x -- a.ts && git ci -m y",
+    "git commit -m x -- a.ts && git commit -m y -- tests/cli--dry-run.test.js",
+    "git commit -F - <<< 'fix: x'",
+    // which files a path names
+    "(cd docs && git status --short); git commit -m x -- a.ts",
+    "pushd docs; popd; git commit -m x -- a.ts",
+    "git --icase-pathspecs commit -m x -- tests/A.test.js",
+    "GIT_ICASE_PATHSPECS=1 git commit -m x -- tests/A.test.js",
+  ]) {
+    const p = plan(c);
+    expect(p, c).toHaveProperty("tracked");
+    expect("only" in p, c).toBe(false);
+  }
+});
+
+test("pathspec magic keeps the staged scan; an add outside the named paths adds no more", () => {
+  expect(
+    plan("git commit -m x -- ':(literal)docs/a.md' && git commit -m y"),
+  ).toMatchObject({ tracked: [":(literal)docs/a.md"] }); // not "all": that reads no index
+  expect(plan("git add README.md && git commit -m x -- tests/")).toMatchObject({
+    tracked: ["tests/"],
+    untracked: ["README.md"],
+    only: true,
+  });
+});

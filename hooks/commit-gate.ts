@@ -151,14 +151,18 @@ async function readPlan(
       : t === "index"
         ? [await git($, cwd, ["diff", "--cached", ...DIFF])]
         : [
-            await git($, cwd, [
-              "diff",
-              "--cached",
-              ...DIFF,
-              "--",
-              ":/",
-              ...t.map((p) => `:(exclude)${p}`),
-            ]),
+            // `git commit <paths>` leaves the rest of the index out, so another session's
+            // staged work does not hold it.
+            plan.only
+              ? ""
+              : await git($, cwd, [
+                  "diff",
+                  "--cached",
+                  ...DIFF,
+                  "--",
+                  ":/",
+                  ...t.map((p) => `:(exclude)${p}`),
+                ]),
             await git($, cwd, ["diff", "HEAD", ...DIFF, "--", ...t]),
           ];
   if (plan.untracked !== "none") {

@@ -201,3 +201,36 @@ test("only the commit's own message waives: not an echo, a thin reason or anothe
     ((await bash($ as never, "git commit -F msg.txt")) as Call).deny,
   ).toBeUndefined();
 });
+
+// Another session's skip is staged; git's own answers: a path limits the diff, the index holds it.
+const peerStaged = (argv: readonly string[]) =>
+  argv[1] === "diff"
+    ? { stdout: argv[2] === "--cached" ? SKIPPED : "" }
+    : undefined;
+
+test("a commit of named paths is not held for what another session staged", async ($, on) => {
+  world(on, {}, { index: "a", work: "a", answer: peerStaged });
+  for (const c of [
+    "git commit --only src/a.ts -m x",
+    "git commit -m x -- src/a.ts",
+  ])
+    expect(((await bash($ as never, c)) as Call).deny, c).toBeUndefined();
+  // these take the staged skip along
+  for (const c of [
+    "git commit -m x",
+    "git commit -m x 2>/dev/null",
+    "git commit -i src/a.ts -m x",
+    "git commit -m x -- src/a.ts && git commit -m y",
+  ])
+    expect(((await bash($ as never, c)) as Call).deny ?? "", c).toContain(
+      "tests/a.test.js:4",
+    );
+});
+
+test("a loosened check in the named paths themselves still holds", async ($, on) => {
+  world(on, {}, { index: "a", work: "a", answer: unstaged() });
+  const deny = (
+    (await bash($ as never, "git commit -m x -- tests/a.test.js")) as Call
+  ).deny;
+  expect(deny ?? "").toContain("tests/a.test.js:4");
+});
