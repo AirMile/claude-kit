@@ -121,11 +121,11 @@ refused → the running one read-only; see `AGENTS.md § Git`). Stop only what y
 5. The project has a `test:interactions` script → run it; else hover, keyboard focus and
    disabled state of each control. A `web-design-guidelines` skill installed → run it.
 
-Fix in order: structure → spacing and size → details. Stop when nothing significant remains or
-after round 3 (list what is left).
+Fix structure → spacing and size → details until nothing significant remains; after round 3 list the rest.
 Then one review in fresh context: a subagent that is no fork of this chat gets only the paths of
-`${CLAUDE_SKILL_DIR}/references/review.md` and `craft.md`, the page file and the 390 and 1440
-screenshots. `fix` → fix what holds in one batch, re-check what changed; no second review. No subagent → say so.
+`${CLAUDE_SKILL_DIR}/references/review.md`, `craft.md`, the page file and the 390 and 1440 screenshots, plus
+`Accepted`: per section the layout the user accepted or picked (390, ≥1024) and accepted deviations, no reasons.
+`fix` → fix what holds in one batch, re-check what changed; no second review. No subagent → say so.
 
 ## 5. Finish
 

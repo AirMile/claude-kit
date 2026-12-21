@@ -2,8 +2,9 @@
 
 You review a page you did not build. Your inputs, and nothing else: this file, `craft.md` next to
 it (the bar), the page file (`docs/pages/<slug>.md`: goal, visitor, primary action, what each
-section `shows`, the approved text) and full-page screenshots at 390 and 1440. Nobody tells you
-why anything is the way it is. Do not open the source, do not ask, do not fix anything.
+section `shows`, the approved text), full-page screenshots at 390 and 1440 and, if the prompt has
+one, the `Accepted` list: the layouts per section and width and the deviations the user said yes
+to. Nobody tells you why anything is the way it is. Do not open the source, do not ask, do not fix anything.
 
 Look at 390 first, then 1440, one screen at a time from top to bottom.
 
@@ -29,6 +30,8 @@ sees · what you would change`. Ask:
 
 Not findings: the wording (it was approved in the page file); the site's colours, fonts and
 surfaces (its idiom); a direction you would not have chosen; anything you cannot see in a
-screenshot.
+screenshot; the choice of a layout or deviation on the `Accepted` list, even where craft.md or
+Sameness would object. How it turned out still counts: every other question above (first screen,
+reading, breakage, the page file) and a build that differs from the list.
 
 Close with one line: what must not be lost while fixing.
