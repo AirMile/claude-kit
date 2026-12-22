@@ -15,7 +15,8 @@ later step reads. When they exist, it updates them instead.
 It is the only list: no copy in the repo, no `docs/roadmap.md`.
 
 - Read and write it with that tool (Todoist: the connector's tools). Every write waits for the
-  confirmation below.
+  confirmation below, except the one move a `Backlog auto: start` line allows: the item to its
+  in-progress section when work on it starts. Offer that line when you write the section.
 - No `## Backlog` yet → ask once where it lives (Todoist project (Recommended with a Todoist
   connection) / another tracker / none), create the project only on that answer, and write the
   section (format below; none → the one line `- No backlog.`, so it isn't asked again). No
@@ -133,6 +134,7 @@ gaps, constraints); an idea that crosses a Non-goal is raised only as a labelled
 - The backlog is <the Todoist project `<name>` (sections `<in progress>`, `<next>`, `<ideas>`)>.
   Do not keep a list in the repo.
 - Add items only after the user confirms; complete one only after the user confirms.
+- Backlog auto: start <only on the user's yes>
 ```
 
 Report: what happened to product.md, how many open items sit where (or that they were not

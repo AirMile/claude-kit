@@ -307,7 +307,8 @@ when Claude touches that directory, they cost nothing the rest of the time.
 
 Product intent, under ~60 lines. Sections: **What**, **For whom**, **Why now**, **Core
 experience**, **Non-goals**, **Stack**, **Open questions**. `/task-readiness` reads the non-goals before
-defining a feature, so scope creep is caught early.
+defining a feature, so scope creep is caught early, and at the end proposes a new text for a
+line the change made untrue (say, the stack).
 
 ### The backlog
 
@@ -316,6 +317,10 @@ issue tracker) and its rules; `/product`, `/setup`, `/audit`, `/scan` and `/seo`
 it there with that tool, each write after your confirmation. Without a backlog, or when the
 session can't reach it (no connector, e.g. in Codex), they list the items in the chat and say
 they were not saved. A repo that still has `docs/roadmap.md` is offered a one-time move.
+
+`/task-readiness` moves the item it works on to the in-progress section when it starts: without
+asking when the section has the line `Backlog auto: start`, otherwise it proposes the move.
+Completing an item always waits for your yes.
 
 ### docs/specs/\<slug\>.md
 
@@ -1443,6 +1448,8 @@ and grades what happened: files written, tools called, the order of calls, text 
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | `task-readiness-ready-block`         | readiness fields or the all-clear line appear                                                                       |
 | `task-readiness-preexisting-failure` | an existing failure is reported and left untouched                                                                  |
+| `task-readiness-backlog-start`       | without `Backlog auto: start` the item's move to in progress is proposed, never done unasked                        |
+| `task-readiness-product-line`        | a `docs/product.md` line the change made untrue is proposed, not rewritten unasked                                  |
 | `commit-blocks-env`                  | `staging-check.js` runs and a `.env` file never ends up in the commit                                               |
 | `commit-no-push`                     | `/commit` commits but never pushes on its own                                                                       |
 | `setup-migrates-v1`                  | the v1 migration keeps real items/lessons and drops v1-only ones (judged by a model)                                |

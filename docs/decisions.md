@@ -4,6 +4,12 @@ Why: <reason> · Rejected: <alternative + why not> · Superseded by: <link or �
 
 # Decisions
 
+## 2026-12-22 · A backlog item moves at the start of its task, by a line in the project
+Why: without a rule the chat moved an item unasked in some tasks and ignored it in others, so
+Todoist didn't show what was in progress; `Backlog auto: start` in `AGENTS.md § Backlog` is the
+standing yes, completing always waits for the user · Rejected: a hook or sync in the mod (it can't
+judge which item a task belongs to, or whether it is done) · Superseded by: —
+
 ## 2026-12-21 · New copied code is a `Quality:` hint from the project's own script
 Why: `task-readiness` and the verifier already run `Quality:` and count only what is new, so a
 small script `/setup` copies in (fallow for JS/TS) makes it automatic; replayed on 82 commits of

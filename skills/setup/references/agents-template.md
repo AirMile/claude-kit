@@ -39,6 +39,7 @@
 
 - The backlog is <where: Todoist project `<name>` | tracker>. Do not keep a list in the repo.
 - Add items only after the user confirms; complete one only after the user confirms.
+- <only on the user's yes: an item moves to in progress when work on it starts> Backlog auto: start
 - <only with a notes vault> Notes for the user: the Obsidian folder `<~/vault/Projects/Name>`
   (its `docs` links to this repo's `docs/`).
 

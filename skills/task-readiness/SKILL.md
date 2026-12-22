@@ -25,10 +25,9 @@ the route is the model's call. Look in the repo first; ask only what it cannot t
 
 ## 2. Tools
 
-List what the task needs beyond reading and editing files, search and the terminal: a browser,
-a database, a test runner, another system, a port. Probe an uncertain capability with a small,
-safe command. Per gap, propose the smallest fix: an existing CLI, a small script, an MCP server
-the setup already approves. Install or configure nothing without approval.
+List what the task needs beyond files, search and the terminal (a browser, a database, a port,
+another system). Probe an uncertain one with a small, safe command. Per gap, propose the smallest
+fix: a CLI, a small script, an approved MCP server. Install or configure nothing without approval.
 
 ## 3. Verification
 
@@ -52,7 +51,6 @@ One exact check per criterion, from `AGENTS.md § Commands` first (`Test`, `Lint
 
 ## 4. Approval points
 
-- Up front: the goal from check 1.
 - During: stop only on real doubt, a disproved assumption, or effort beyond what was agreed.
 - Always before irreversible steps: delete, push, deploy, migrate data, send messages.
 - At the end: the evidence (check output), not just "done".
@@ -77,17 +75,18 @@ Open:        <questions left, or "none">
 
 `AGENTS.md § Git` says `branches` and you are on the default branch → `git switch -c
 feat/<slug>` (or `fix/<slug>`) before the first edit; on another branch (a worktree session),
-stay. Choose the approach yourself; for a real fork name two or three options and pick one with a
-reason. Check as you go, not only at the end. Library API you are unsure of → context7.
+stay. A real fork → name two or three options, pick one with a reason. Library API you are
+unsure of → context7.
 
-- **Use GPT as the mod's notes say** (they follow the Claude plan: Pro shares research and
-  builds with GPT, Max does them here). On both, ask `mcp__kit__delegate` role `review` or
-  `plan` for a heavy task's review, a heavy request's plan (its first edit waits for one), a
-  design fork or after failed fixes; GPT otherwise only on a note or the user's ask. Read its diff.
+- **Backlog item** (found by slug or title in `AGENTS.md § Backlog`'s place) → its in-progress
+  section before the first edit: at once with `Backlog auto: start` there, else propose the move
+  in the block, without waiting. No such section → leave it; out of reach → say it wasn't moved.
+- **Use GPT as the mod's notes say.** Ask `mcp__kit__delegate` role `review` or `plan` for a
+  heavy task's review, a heavy request's plan (its first edit waits for one), a design fork or
+  after failed fixes; GPT otherwise only on a note or the user's ask. Read its diff.
 - **Bugs:** reproduce first, state the cause as a hypothesis with what you expect to see, get it
-  cheaply (targeted log tagged `[DBG:<slug>]`, one screenshot), fix the proven cause. A failed
-  fix needs new evidence before the next; never the same fix reworded. A regression with a known
-  good commit → `git bisect run`. Done = the repro is green and every `DBG` line is gone.
+  cheaply (targeted log tagged `[DBG:<slug>]`, one screenshot), fix the proven cause. After a failed
+  fix, new evidence before the next. Done = the repro is green and every `DBG` line is gone.
 - **Verify before you finish:** a heavy task gets a review (`mcp__kit__delegate` role `review`):
   P0/P1 findings are fails. Only deleting whole project folders needs no review unless a flow hold
   asks. Without GPT room a fresh Claude reviewer counts below V3; at V3 (and for the plan gate)
@@ -115,6 +114,7 @@ docs/specs/<slug>.md` prints a commit) is in progress there: say which branch, d
 ## Finish
 
 Criteria `[x]` only once you or the verifier saw the check pass, or the user said yes to a manual
-one (a filled row isn't one); `Status: done` only when all are. Backlog item (`AGENTS.md §
-Backlog`): follow that section, complete it on their yes. Surprising lesson → `lessons`. Commit
-(`commit` skill) only when asked or the flow note allows it; never push unasked.
+one (a filled row isn't one); `Status: done` only when all are. Backlog item: complete it on
+their yes. A `docs/product.md` line this change made untrue (stack, non-goal, core experience) →
+show it old and new, write it on their yes. Surprising lesson → `lessons`. Commit (`commit`
+skill) only when asked or the flow note allows it; never push unasked.

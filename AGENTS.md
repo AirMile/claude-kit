@@ -73,6 +73,7 @@ before changing what a skill reads or writes.
 - Notes for the user: the Obsidian folder `~/Documents/Vault/Projects/claude-kit` (its `docs`
   links to this repo's `docs/`).
 - Add items only after the user confirms; complete one only after the user confirms.
+- Backlog auto: start
 
 ## Git
 
