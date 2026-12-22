@@ -12,6 +12,9 @@ must get no `[fail]` at all (over-flagging). Graders are regexes on the relayed 
 `tool_used: Agent`, and a `VERIFY` match so an empty answer fails, never passes. Every bug the
 verifier let through and the user later fixed becomes a new `verifier-bug-*` case.
 
+In a desktop worktree session Bash refuses every command that holds the word `eval` (and
+compound commands): run `claude plugin eval` in the Terminal panel there and read its output.
+
 What the eval sandbox can't show (Claude Code 2.1.287), so graders must not depend on it:
 
 - No `EnterPlanMode`/`ExitPlanMode` (headless, `dontAsk`): assert "stopped before approval"
