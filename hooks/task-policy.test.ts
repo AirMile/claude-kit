@@ -170,7 +170,7 @@ test("display levels, notes and equality", () => {
   );
   expect(
     decisionNote(ask({ change: "heavy", prev: { d: 2, e: 3, v: 2, r: 0 } })),
-  ).toContain("blind second plan from another model family");
+  ).toContain("blind second plan (mcp__kit__delegate role plan)");
 });
 
 test("with GPT sharing the work the note hands research and building to it", () => {

@@ -81,15 +81,15 @@ unsure of → context7.
 - **Backlog item** (found by slug or title in `AGENTS.md § Backlog`'s place) → its in-progress
   section before the first edit: at once with `Backlog auto: start` there, else propose the move
   in the block, without waiting. No such section → leave it; out of reach → say it wasn't moved.
-- **Use GPT as the mod's notes say.** Ask `mcp__kit__delegate` role `review` or `plan` for a
+- **Second pair of eyes.** Ask `mcp__kit__delegate` role `review` or `plan` for a
   heavy task's review, a heavy request's plan (its first edit waits for one), a design fork or
-  after failed fixes; GPT otherwise only on a note or the user's ask. Read its diff.
+  after failed fixes; it picks a fresh Claude or GPT. GPT otherwise only on a note or the user's ask. Read its diff.
 - **Bugs:** reproduce first, state the cause as a hypothesis with what you expect to see, get it
   cheaply (targeted log tagged `[DBG:<slug>]`, one screenshot), fix the proven cause. After a failed
   fix, new evidence before the next. Done = the repro is green and every `DBG` line is gone.
 - **Verify before you finish:** a heavy task gets a review (`mcp__kit__delegate` role `review`):
   P0/P1 findings are fails. Only deleting whole project folders needs no review unless a flow hold
-  asks. Without GPT room a fresh Claude reviewer counts below V3; at V3 (and for the plan gate)
+  asks. A fresh Claude reviewer counts below V3; at V3 without GPT room
   kit asks the user whether Claude stands in: follow its answer; no → wait, or "skip verify". `kit:verifier` (fresh context; criteria, changed files,
   baseline) is needed only at V3, without a test run passed on the final code, or without a
   reviewer; at V3 start it with the first review and fix both in one go. After a fix re-run the

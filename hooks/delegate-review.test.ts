@@ -20,7 +20,7 @@ for (const error of [undefined, "stream broke"]) {
     on("session.id", async () => ({ value: "s1" }));
     on("ui.log", async () => ({ value: undefined }));
     const w = world(on, {
-      store: { flowTasks: { s1: task() } },
+      store: { plan: "pro", flowTasks: { s1: task() } },
       events: [
         JSON.stringify({
           type: "item.completed",
@@ -48,7 +48,7 @@ test("a fail remains evidence when the review run errors", async ($, on) => {
   on("session.id", async () => ({ value: "s1" }));
   on("ui.log", async () => ({ value: undefined }));
   const w = world(on, {
-    store: { flowTasks: { s1: task() } },
+    store: { plan: "pro", flowTasks: { s1: task() } },
     events: [
       JSON.stringify({
         type: "item.completed",
@@ -65,7 +65,7 @@ test("an error without an answer is review error evidence", async ($, on) => {
   on("session.id", async () => ({ value: "s1" }));
   on("ui.log", async () => ({ value: undefined }));
   const w = world(on, {
-    store: { flowTasks: { s1: task() } },
+    store: { plan: "pro", flowTasks: { s1: task() } },
     events: [
       JSON.stringify({ type: "turn.failed", error: { message: "offline" } }),
     ],
@@ -123,7 +123,7 @@ test("V2 is held on review after a passing check, then GPT's pass closes verifie
   on("ui.log", async () => ({ value: undefined }));
   on("classic.Stop", async () => ({ value: {} }));
   const w = world(on, {
-    store: { flowTasks: { s1: task() } },
+    store: { plan: "pro", flowTasks: { s1: task() } },
     events: [
       JSON.stringify({
         type: "item.completed",
@@ -151,7 +151,7 @@ for (const refused of ["error", "answer"] as const)
     on("session.id", async () => ({ value: "s1" }));
     on("ui.log", async () => ({ value: undefined }));
     world(on, {
-      store: { flowTasks: { s1: task() } },
+      store: { plan: "pro", flowTasks: { s1: task() } },
       events: [
         refused === "error"
           ? JSON.stringify({ type: "turn.failed", error: { message: "cyber policy" } })

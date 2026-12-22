@@ -2,6 +2,7 @@ import { expect, test } from "claude-code/testing";
 
 import { newTask, type Task } from "./flow-policy";
 import { world, delegate } from "./delegate-fixture";
+import { STAND_IN_MARK } from "./stand-in-policy";
 
 const EVENTS = [
   JSON.stringify({ type: "thread.started", thread_id: "t-123" }),
@@ -53,7 +54,7 @@ test("a search and a build stay on Claude: no GPT run", async ($, on) => {
 });
 
 test("a follow-up of an automatic run is checked against the limits", async ($, on) => {
-  const w = world(on, { events: EVENTS, fullAfter: 1 });
+  const w = world(on, { events: EVENTS, fullAfter: 1, store: { plan: "pro" } });
   await delegate($, { role: "review", brief: "Review it.", author: "claude" });
   const out = await delegate($, {
     role: "research",
@@ -127,7 +128,7 @@ test("a family asked for by name runs on it; a thread continues the earlier run"
 });
 
 test("a review runs read-only with the brief and asks for ranked findings", async ($, on) => {
-  const w = world(on, { events: EVENTS });
+  const w = world(on, { events: EVENTS, store: { plan: "pro" } });
   await delegate($, {
     role: "review",
     brief: "Review the form change.",
@@ -148,7 +149,7 @@ test("a review runs read-only with the brief and asks for ranked findings", asyn
   );
 });
 
-test("without Codex a plan is made here and research stays on Claude", async ($, on) => {
+test("without Codex a plan and research go to Claude subagents", async ($, on) => {
   const w = world(on, {
     status: {
       argv: null,
@@ -160,7 +161,9 @@ test("without Codex a plan is made here and research stays on Claude", async ($,
   });
   const out = await delegate($, { role: "plan", brief: "Plan the retries." });
   expect(w.spawned.length).toBe(0);
-  expect(out).toBe("Not delegated: Codex is not available here: plan here.");
+  expect(out).toContain("Route: Claude (a fresh Claude plans blind)");
+  expect(out).toContain('subagent_type "Plan", model "fable"');
+  expect(out).toContain(STAND_IN_MARK);
   const read = await delegate($, {
     role: "research",
     brief: "Weigh the retry options.",
@@ -171,7 +174,7 @@ test("without Codex a plan is made here and research stays on Claude", async ($,
     'Add to the subagent prompt: "Read only: change no files. Aim for 4000 characters or less. Conclusion first; evidence as file:line; uncertainties. No command logs, file contents beyond short quotes, or diffs."',
   );
   expect(w.store.flowLog).toMatchObject([
-    { event: "delegate", text: "plan", provider: "none", outcome: "failed" },
+    { event: "delegate", text: "plan", provider: "claude", outcome: "ok" },
     { event: "delegate", text: "research", provider: "claude", outcome: "ok" },
   ]);
 });
@@ -183,7 +186,7 @@ test("/gpt shows the newest model per family and pins one", async ($, on) => {
     "terra: Terra 6.1 (gpt-6.1-terra)",
   );
   expect(String((shown as { text?: string }).text)).toContain(
-    "GPT does: review and second plan",
+    "GPT does: the review of a V3 task",
   );
   const pinned = await $.command.run({
     command: "gpt",

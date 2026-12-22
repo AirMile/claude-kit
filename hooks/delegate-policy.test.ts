@@ -30,6 +30,7 @@ const at = (over: Partial<RouteInput>): RouteInput => ({
   now: NOW,
   ...over,
 });
+const pro = (over: Partial<RouteInput>) => at({ plan: "pro", ...over });
 
 test("the newest version per family wins, a pin holds, a family never stands in for another", async () => {
   const m = newest(CATALOG);
@@ -69,7 +70,7 @@ test("a large build and Astra need more room than a Sol review", async () => {
   expect(runCost("build", "astra")).toBe(25);
 });
 
-test("Claude searches, researches and builds; GPT gives the review and the second plan", async () => {
+test("on Max Claude does all but a V3 review; on Pro GPT gives every review and plan", async () => {
   expect(route(at({ role: "search" }))).toMatchObject({
     provider: "claude",
     model: "sonnet",
@@ -83,9 +84,33 @@ test("Claude searches, researches and builds; GPT gives the review and the secon
     expect(route(at({ role }))).toEqual({
       provider: "none",
       reason:
-        "Claude does this itself; GPT is for a review, a second plan or a model you name: do it here",
+        "Claude does this itself; GPT is for a V3 review or a model you name: do it here",
     });
-  expect(route(at({ role: "review" }))).toEqual({
+  // With room or without, GPT on or off: the same fresh Claude.
+  for (const over of [{}, { gptOn: false }, { gpt: undefined }]) {
+    expect(route(at({ role: "review", ...over }))).toEqual({
+      provider: "claude",
+      model: "fable",
+      effort: "high",
+      subagentType: "general-purpose",
+      writes: false,
+      why: "below V3 a fresh Claude reviewer is enough",
+    });
+    expect(route(at({ role: "plan", ...over }))).toEqual({
+      provider: "claude",
+      model: "fable",
+      effort: "high",
+      subagentType: "Plan",
+      writes: false,
+      why: "a fresh Claude plans blind",
+    });
+  }
+  expect(route(at({ role: "review", risky: true })).provider).toBe("gpt");
+  for (const role of ["review", "plan"] as const) {
+    expect(route(at({ role, family: "sol" })).provider).toBe("gpt");
+    expect(route(at({ role, continues: "sol" })).provider).toBe("gpt");
+  }
+  expect(route(pro({ role: "review" }))).toEqual({
     provider: "gpt",
     model: "gpt-6.1-sol",
     name: "Sol 6.1",
@@ -93,7 +118,7 @@ test("Claude searches, researches and builds; GPT gives the review and the secon
     sandbox: "read-only",
     review: true,
   });
-  expect(route(at({ role: "plan" }))).toMatchObject({
+  expect(route(pro({ role: "plan" }))).toMatchObject({
     model: "gpt-6.1-sol",
     sandbox: "read-only",
   });
@@ -142,38 +167,35 @@ test("a full window leaves the review open and plans here", async () => {
   const gpt = { five_hour: { pct: 93, resetsAt: in_(2) } };
   const full = "ChatGPT's 5h window is at 93% (resets in 2h 0m)";
   // Below V3 a fresh Claude reviewer stands in, on the plan's strongest model.
-  expect(route(at({ role: "review", gpt }))).toMatchObject({
+  expect(route(pro({ role: "review", gpt }))).toMatchObject({
     provider: "claude",
-    model: "fable",
+    model: "opus",
     effort: "high",
     why: `${full}: a fresh Claude reviewer stands in`,
-  });
-  expect(route(at({ role: "review", gpt, plan: "pro" }))).toMatchObject({
-    model: "opus",
   });
   expect(route(at({ role: "review", gpt, risky: true }))).toEqual({
     provider: "none",
     reason: `${full}; a V3 task needs another family: it stays open until it has a review, the user lets a Claude reviewer stand in (kit asks) or waives it`,
     gptOut: full,
   });
-  expect(route(at({ role: "plan", gpt }))).toEqual({
+  expect(route(pro({ role: "plan", gpt }))).toEqual({
     provider: "none",
     reason: `${full}: plan here`,
     gptOut: full,
   });
   // Only a review or plan nobody took says why GPT is out, not a Claude route or a follow-up.
   for (const other of [
-    route(at({ role: "review", gpt })),
+    route(pro({ role: "review", gpt })),
     route(at({ role: "review", gpt, author: "gpt" })),
     route(at({ role: "review", gpt, continues: "sol" })),
     route(at({ role: "research", gptOn: false })),
   ])
     expect("gptOut" in other).toBe(false);
-  expect(route(at({ role: "plan", gpt: undefined }))).toMatchObject({
+  expect(route(pro({ role: "plan", gpt: undefined }))).toMatchObject({
     reason: "Codex is not available here: plan here",
   });
   expect(
-    route(at({ role: "plan", models: newest([{ id: "gpt-6-luna" }]) })),
+    route(pro({ role: "plan", models: newest([{ id: "gpt-6-luna" }]) })),
   ).toMatchObject({ reason: "no sol model in Codex's catalog: plan here" });
 });
 
@@ -205,11 +227,11 @@ test("the riskiest review takes Astra when it fits, otherwise Sol", async () => 
 });
 
 test("a review goes to the family that did not write it", async () => {
-  expect(route(at({ role: "review" }))).toMatchObject({
+  expect(route(pro({ role: "review" }))).toMatchObject({
     provider: "gpt",
     review: true,
   });
-  expect(route(at({ role: "review", author: "claude" }))).toMatchObject({
+  expect(route(pro({ role: "review", author: "claude" }))).toMatchObject({
     provider: "gpt",
   });
   expect(route(at({ role: "review", author: "gpt" }))).toMatchObject({
@@ -244,7 +266,7 @@ test("with GPT off nothing goes to GPT unless a family is named; no Claude revie
   expect(route(at({ role: "research", gptOn: false }))).toMatchObject({
     provider: "claude",
   });
-  expect(route(at({ role: "review", gptOn: false }))).toMatchObject({
+  expect(route(pro({ role: "review", gptOn: false }))).toMatchObject({
     provider: "claude",
     why: "GPT is off in the band: a fresh Claude reviewer stands in",
   });
@@ -257,8 +279,6 @@ test("with GPT off nothing goes to GPT unless a family is named; no Claude revie
     provider: "claude",
   });
 });
-
-const pro = (over: Partial<RouteInput>) => at({ plan: "pro", ...over });
 
 test("on Claude Pro GPT also searches, researches and builds while its share has room", async () => {
   for (const [role, model] of [
@@ -323,9 +343,9 @@ test("no run kit picks starts without any ChatGPT meter", async () => {
   expect(route(at({ role: "review", gpt: {}, risky: true }))).toMatchObject({
     provider: "none",
   });
-  expect(route(at({ role: "review", gpt: {} }))).toMatchObject({
+  expect(route(pro({ role: "review", gpt: {} }))).toMatchObject({
     provider: "claude",
     why: "ChatGPT's limits could not be read: a fresh Claude reviewer stands in",
   });
-  expect(route(at({ role: "plan", gpt: {} })).provider).toBe("none");
+  expect(route(pro({ role: "plan", gpt: {} })).provider).toBe("none");
 });

@@ -13,7 +13,7 @@ import { answerOf, NO, STAND_IN_MARK, YES } from "./stand-in-policy";
 type T$ = Parameters<TestBody>[0];
 type Out = { deny?: string };
 
-// GPT's 5h window full (`fullAfter: 0`): no other family has room. The user's
+// Claude Pro with GPT's 5h window full (`fullAfter: 0`): no other family has room. The user's
 // answer to kit's dialog is `answer` (undefined: dismissed); the subagent runs on `model`.
 function setup(
   on: On,
@@ -55,6 +55,7 @@ function setup(
     fullAfter: 0,
     store: {
       mode: "off",
+      plan: "pro",
       ...(o.gptOff ? { gpt: false } : {}),
       ...o.store,
     },
@@ -99,7 +100,7 @@ test("no family with room: kit asks once; on yes a marked Claude plan opens the 
   const out = await plan($);
   expect(out).toContain("Not delegated");
   expect(out).toContain("Stand-in agreed by the user");
-  expect(out).toContain('model "fable"');
+  expect(out).toContain('model "opus"');
   expect(asked.length).toBe(1);
   expect(asked[0]).toContain("GPT has no room");
   expect(task(w).plan?.done).toBeUndefined(); // the route alone is no plan

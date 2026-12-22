@@ -33,7 +33,7 @@ function setup(
     result: { type: "update" },
   }));
   const w = world(on, {
-    store: { mode: "off", ...store },
+    store: { mode: "off", plan: "pro", ...store }, // on Pro GPT plans; Max: own-plan.test.ts
     events: [
       JSON.stringify({
         type: "item.completed",

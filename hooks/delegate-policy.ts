@@ -1,11 +1,12 @@
 import { gptRefusal, runCost, shareRefusal } from "./gpt-limits";
 import type { Effort, Plan } from "./model-policy";
 
-// Where a delegated piece of work runs: Claude, or GPT through Codex. GPT takes what only
-// another model family can give: a review of this chat's work and a blind second plan (Sol; Astra
-// for the riskiest review), and any role on a model the user names. On Claude Pro it also takes
-// searching (Luna), research (Sol) and building (Terra, Sol) while ChatGPT has its share of room,
-// to spare Claude's limits; on Max those stay on Claude. Pure: delegate.ts feeds it ChatGPT's meters and Codex's catalog. GPT models are
+// Where a delegated piece of work runs: Claude, or GPT through Codex. On Claude Max
+// ChatGPT is the small plan, so GPT takes only what needs another model family: the review of a V3
+// task (Astra, else Sol) and any role on a model the user names (a council too); a fresh Claude
+// subagent gives the other reviews and the blind second plan. On Claude Pro GPT takes every review
+// and plan, and searching (Luna), research (Sol) and building (Terra, Sol) while ChatGPT has its
+// share of room, to spare Claude's limits. Pure: delegate.ts feeds it ChatGPT's meters and Codex's catalog. GPT models are
 // named by family and the newest version wins, so a new release is used without a code change; a
 // family never stands in for another by version. With the band's GPT switch off, only a family
 // asked for by name runs on GPT.
@@ -48,7 +49,7 @@ export type Route =
       provider: "claude";
       model: "sonnet" | "opus" | "fable";
       effort: Effort;
-      subagentType: "Explore" | "general-purpose";
+      subagentType: "Explore" | "general-purpose" | "Plan";
       writes: boolean;
       why: string;
     }
@@ -107,7 +108,7 @@ const GPT: Record<Role, GptPick> = {
 };
 
 // A change is made here: a Claude subagent would start cold on what this chat already knows. A
-// blind plan from the same family adds little next to this chat's own.
+// plan is Claude's on Max only (planner() below).
 const CLAUDE: Record<Role, ClaudePick | undefined> = {
   search: {
     model: "sonnet",
@@ -179,6 +180,16 @@ function reviewer(i: RouteInput, why: string): Route {
     : picked;
 }
 
+// A fresh Claude planner: blind, since it knows the brief alone.
+const planner = (i: RouteInput, why: string): Route => ({
+  provider: "claude",
+  model: standInModel(i.plan),
+  effort: "high",
+  subagentType: "Plan",
+  writes: false,
+  why,
+});
+
 // Why GPT could not take it (a route's gptOut), as the user set things up: GPT off in the band,
 // Codex missing, no such model. Anything else (its limits, unread meters) passes with time.
 const STANDING =
@@ -233,6 +244,12 @@ export function route(i: RouteInput): Route {
   }
   if (i.role === "review" && i.author === "gpt")
     return reviewer(i, "a review needs another family");
+  // Fresh context is what a second plan or a review below V3 needs; a follow-up keeps its thread.
+  if (i.plan !== "pro" && i.continues === undefined) {
+    if (i.role === "plan") return planner(i, "a fresh Claude plans blind");
+    if (i.role === "review" && !i.risky)
+      return reviewer(i, "below V3 a fresh Claude reviewer is enough");
+  }
   // A follow-up that writes is a build: GPT's only where it shares the work.
   const writes = WRITE_ROLES.includes(i.role);
   // On Pro a follow-up of shared work stays within the share (shared() below).
@@ -245,7 +262,7 @@ export function route(i: RouteInput): Route {
       ? shared(i, here)
       : onClaude(
           i.role,
-          `Claude does this itself; GPT is for a review, a second plan or a model you name: ${here}`,
+          `Claude does this itself; GPT is for a V3 review or a model you name: ${here}`,
         );
   const fits = (f: Family) => i.models[f] !== undefined && !full(f);
   const family = i.continues ?? (i.risky && fits("astra") ? "astra" : "sol");

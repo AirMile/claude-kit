@@ -116,7 +116,7 @@ export async function planPrompt(
     (await modeHere($)) === "on"
     ? plan.done
       ? `kit plan gate: the second plan from earlier in this chat (${plan.done}) counts for this request.`
-      : "kit plan gate: this request's first source edit waits for a blind second plan from another model family (mcp__kit__delegate role plan; the brief states goal, facts and constraints, never your own solution)."
+      : "kit plan gate: this request's first source edit waits for a blind second plan (mcp__kit__delegate role plan; the brief states goal, facts and constraints, never your own solution)."
     : undefined;
 }
 
@@ -163,7 +163,11 @@ export async function planRan(
   pinned = false,
 ) {
   const by = planOutcome(text, pinned);
-  if (!by) return;
+  if (by) await planDone($, at, by);
+}
+
+// A plan that counts and started at `at` ended (planRan, or a Claude planner: flow-agents.ts).
+export async function planDone($: EngineInterface, at: number, by: PlanBy) {
   await load($);
   const m = mine();
   if (m.planAt === undefined || at > m.planAt) [m.planAt, m.planBy] = [at, by];

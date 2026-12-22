@@ -19,6 +19,7 @@ import { gptOn } from "./codex-run";
 import { parseReview } from "./flow-evidence";
 import { planHold, planRan, planWaits } from "./plan-gate";
 import { noteNoFamily, standInAsk, takeNoFamily } from "./stand-in";
+import { STAND_IN_MARK } from "./stand-in-policy";
 import { gptCommandRun } from "./gpt-command";
 import {
   acquireWriter,
@@ -30,8 +31,8 @@ import {
 
 export { gptCommand } from "./gpt-command";
 
-// mcp__kit__delegate: this chat hands a self-contained piece of work to GPT (a review, a second
-// plan, a model the user names, and on Claude Pro the rest too) or to a Claude subagent
+// mcp__kit__delegate: this chat hands a self-contained piece of work to GPT (a V3 review, a
+// model the user names, and on Claude Pro the rest too) or to a Claude subagent
 // (delegate-policy.ts picks). A GPT route runs here through the Codex CLI and returns
 // only Codex's final message and the files that changed: its whole run (every command and its
 // output) stays in Codex's own session file. A Claude route returns how to run it with the Agent
@@ -45,14 +46,14 @@ const WRITES: readonly Role[] = ["build", "build+"];
 export const delegateTool: ToolSpec = {
   name: "delegate",
   description:
-    "kit: hand a self-contained piece of work to another model family or a Claude subagent. GPT " +
-    "(Codex) takes a review (the uncommitted changes; author: who wrote them) and a plan (a blind " +
-    "second plan: never include your own), when ChatGPT's limits have room. search (find code), " +
-    "research (read and weigh) and build go to GPT only on Claude Pro, to spare Claude's limits; " +
-    "on Max they stay on Claude (for build: make the change here). The brief stands alone: goal, " +
+    "kit: hand a self-contained piece of work to another model family or a Claude subagent. Roles: " +
+    "review (the uncommitted changes; author: who wrote them), plan (a blind second plan: never " +
+    "include your own), search (find code), research (read and weigh) and build. On Claude Max GPT " +
+    "(Codex) takes only the review of a V3 task, the rest stays on Claude (for build: make the " +
+    "change here); on Pro GPT takes them all while ChatGPT's limits have room. The brief stands alone: goal, " +
     "constraints, files, checks to run. family: a GPT model the user asked for by name (sol, " +
-    "terra, luna, astra), which then runs any role. GPT has no room for a plan the gate waits on " +
-    "or a V3 review: kit asks the user whether a Claude model stands in, and says what to run on " +
+    "terra, luna, astra), which then runs any role. GPT has no room for a V3 review, or on Pro " +
+    "for a plan the gate waits on: kit asks the user whether a Claude model stands in, and says what to run on " +
     "their yes. " +
     "A brief states the decision you need, facts already known, files in scope and when to stop. " +
     "thread: continue an earlier GPT run with a follow-up brief. A run returns its final " +
@@ -113,10 +114,17 @@ function claudeAnswer(
   role: Role,
 ): string {
   const ro = r.writes ? "" : ", read-only: it edits nothing";
+  const plan = role === "plan"; // its mark is how flow-agents.ts knows the answer as a plan
+  const blind = plan
+    ? ` Not a fork, not resumed, and never your own solution in the brief: it plans blind.${r.model === "fable" ? ' Fable cannot run → model "opus"; no other model counts.' : ""}`
+    : role === "review"
+      ? " Not a fork: that does not count."
+      : "";
+  const footer = plan ? `${STAND_IN_MARK}. ${FOOTER.plan}` : FOOTER[role];
   return (
     `Route: Claude (${why}). Run the brief with the Agent tool: subagent_type ` +
-    `"${r.subagentType}", model "${r.model}", effort "${r.effort}"${ro}. Then check its ` +
-    `result here before you rely on it. Add to the subagent prompt: "${FOOTER[role]}"`
+    `"${r.subagentType}", model "${r.model}", effort "${r.effort}"${ro}.${blind} Then check its ` +
+    `result here before you rely on it. Add to the subagent prompt${plan ? ", word for word" : ""}: "${footer}"`
   );
 }
 
