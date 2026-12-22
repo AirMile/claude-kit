@@ -63,16 +63,25 @@ It is the only list: no copy in the repo, no `docs/roadmap.md`.
 ### Item rules
 
 - Items are user-visible capabilities, each buildable on its own in one `/task-readiness` run.
-  Too big for ~6 acceptance criteria → split. Infra-only items only when a feature needs them.
+  Too big for ~6 acceptance criteria → split. Infra-only items only when a feature needs them;
+  the health steps below are the one other kind.
 - Order: dependencies first, then value. Greenfield → first item `scaffold` (handled by `/setup`).
 - A short title (kebab-case slug, 1-3 words, unique) and one line of description.
-- 5-15 items for an MVP. More ideas → the backlog's ideas or later section, outside the order.
+- **Health steps**: put them in the order yourself, in the same draft, marked `(health)`:
+  - After every 5th feature in the order, unless it is the last, one `tidy-<area>`, named for the part those features share. Done when:
+    that part is simplified (`/simplify`) with the same behaviour and passing tests, `Quality:` hits are
+    fixed or explained, and `AGENTS.md` still matches the code.
+  - Right before the feature that needs it, when the code shows a reason (name the file or the
+    missing check in the item): a check that is missing (`/verify-kit`), a file it would make too tangled.
+    It fits inside that feature → a line in that item instead.
+  - An open one that covers it → move that one, never a second. No general "refactor" or "write tests".
+- 5-15 features for an MVP. More ideas → the backlog's ideas or later section, outside the order.
 
 ## Update
 
 1. Read product.md + the open items.
 2. Apply the request: add (find the right place by dependency/value; say why), reorder, remove,
-   or reword. Check the change against **Non-goals**: a conflict → say so and ask whether the
+   or reword; then place health steps where the new order lacks them. Check the change against **Non-goals**: a conflict → say so and ask whether the
    non-goal changes (then update product.md too) or the item is dropped.
 3. Never touch done items or items in progress: in the backlog's in-progress section, or with a
    spec on another branch (`git log --all --oneline -1 -- docs/specs/<slug>.md`).
