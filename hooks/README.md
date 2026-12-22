@@ -85,6 +85,15 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
 - **Run task**: `mcp__kit__run_task` (`hooks/task-runner.ts` on the pure
   `hooks/task-runner-policy.ts`: one GPT change, the chat's checks run by the mod, fixes on the same
   thread)
+- **Check queue**: one heavy check at a time on this machine, over all chats and projects
+  (`hooks/check-queue.ts` on the pure `hooks/check-queue-policy.ts`: heavy is measured, one of a
+  check's last three runs took 20 s; a Bash check or a `run_task` one waits at most 5 minutes, a
+  background one keeps the slot until nothing writes its output, 30 minutes at most, so a watcher
+  nobody ends does not cost every chat its longest wait; any failure lets the check run).
+  The slot is a local port held by the child process `hooks/check-queue.cjs` (+ test, real
+  processes), so a dead chat frees it. Registered above flow: evidence starts after the wait.
+  Not covered: a check nobody timed yet, Codex sessions, PowerShell, a terminal of the user's own;
+  on Windows a background check gives the slot back at once. `/checkqueue on | off | status`
 - **Window sync**: ChatGPT's 5h window started with a new Claude one (`hooks/window-sync.ts` on the
   pure `hooks/window-sync-policy.ts`)
 - **Meters**: GPT readiness and both plans' meters (`hooks/balance.ts`, `hooks/delegate-balance.ts`)

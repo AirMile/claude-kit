@@ -13,7 +13,7 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   `hooks/push-guard.test.cjs` and `hooks/format-on-save.test.cjs` are their regression tests. Its `modules` names `hooks/register.tsx`,
   the kit mod (Claude Code 2.1.287+): compaction, pins, the band, model and effort per prompt,
   flow with its verify, commit and plan gates, the checker guard, `mcp__kit__delegate` and
-  `mcp__kit__run_task`, the limit pause. Which file does what, and the accepted limits of the
+  `mcp__kit__run_task`, the limit pause, the check queue. Which file does what, and the accepted limits of the
   loosened-check scan (not bugs to chase): `hooks/README.md`; a new or renamed file → update
   its line there. Pitfalls: `hooks/AGENTS.md`
 - `hooks/codex-hooks.json` (declared in `.codex-plugin/plugin.json`) → `hooks/codex-hooks.cjs`: push
@@ -62,7 +62,9 @@ before changing what a skill reads or writes.
   Codex's sandbox, reviewed by the chat. It starts Claude Code itself only as
   `claude -p /usage --safe-mode` (no model run) for the weekly Fable limit (`hooks/fable-usage.ts`).
   The only other commands it runs for the chat are the
-  check argvs the chat passes to `run_task` (as the user, after the permission prompt). Flow reads the
+  check argvs the chat passes to `run_task` (as the user, after the permission prompt) and its own
+  `hooks/check-queue.cjs`, which holds the slot for a heavy check (`KIT_CHECK_QUEUE` in the
+  chat's environment meanwhile). Flow reads the
   chat's own tool calls (Edit/Write, Bash), subagents' answers and read-only git state (`ls-files`,
   diff, `hash-object` without `-w`), and holds a turn's end; it writes only `$.store` (its
   open task per session, a 14-day log).
@@ -90,7 +92,8 @@ before changing what a skill reads or writes.
   AGENTS.md loading) instead of rebuilding them.
 - Never push without the user's OK (`hooks/push-guard.cjs`), except a plain push in auto mode (a force push still asks).
 - Validate after edits: `claude plugin validate .`, `node hooks/push-guard.test.cjs`,
-  `node hooks/format-on-save.test.cjs` and `node hooks/codex-hooks.test.cjs`. At the root that validate only checks `marketplace.json`,
+  `node hooks/format-on-save.test.cjs`, `node hooks/check-queue.test.cjs` and
+  `node hooks/codex-hooks.test.cjs`. At the root that validate only checks `marketplace.json`,
   never the mod: for hooks, copy `.claude-plugin/{plugin.json,types}`, `hooks`, `skills`,
   `agents` to a scratch dir and validate there. `node hooks/fixtures-shellcheck.test.cjs`
   (shellcheck on `evals/*/fixture.sh`; skips when `shellcheck` isn't installed). The local CLI

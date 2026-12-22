@@ -1,7 +1,8 @@
 import type { EngineInterface } from "claude-code";
 
 // What the mod keeps per chat in $.store, under `<prefix><session id>` as { at, ... }: the
-// pins (pins.ts) and the latest messages (recent.ts).
+// pins (pins.ts) and the latest messages (recent.ts). check-queue.ts prunes its entries, one per
+// check, the same way.
 
 export const KEEP_MS = 30 * 24 * 60 * 60 * 1000; // since the entry was last written
 

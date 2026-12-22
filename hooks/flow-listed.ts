@@ -26,7 +26,7 @@ export function cdTarget(segment: string): string | undefined {
   return to?.replace(/^["']|["']$/g, "").replace(/^\.\/|(?<=.)\/+$/g, "");
 }
 
-const norm = (path: string): string => {
+export const norm = (path: string): string => {
   const parts: string[] = [];
   for (const part of path.replace(/\\/g, "/").split("/"))
     if (part === "..") parts.pop();

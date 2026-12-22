@@ -5,7 +5,10 @@ import type { TestBody } from "claude-code/testing";
 // `git`: src/a.ts's blob in git's index and in the worktree; absent, no git and flow goes by
 // tool calls. A commit makes the index the worktree's. Its prints are the session root's only;
 // a folder under /p/app/.claude/worktrees/<name> is a repo of its own (rev-parse).
-function result(value: unknown, failed: boolean): ToolCallResult {
+function result(
+  value: unknown,
+  failed: boolean,
+): Exclude<ToolCallResult, { deny: string }> {
   return failed ? { result: value, isError: true } : { result: value };
 }
 
@@ -34,11 +37,24 @@ export function world(
   repo = { root: "/p/app", top: "/p/app" }, // the session root and its repo's top
 ) {
   let now = Date.parse("2026-10-27T12:00:00Z");
+  // `slowStop`: another plugin's Stop hook that takes its time, once.
+  // `run`, `bash`: a test's own answer to a command the mod runs, or to a Bash call; `now`
+  // may throw for a clock that fails, `fires` picks the timers that go off.
+  const other: {
+    slowStop?: () => Promise<void>;
+    run?: (argv: readonly string[]) => Promise<number> | undefined;
+    bash?: () => ToolCallResult;
+    now?: () => void;
+    fires?: (ms: number) => boolean;
+  } = {};
   on("session.id", async () => ({ value: "s1" }));
-  on("clock.now", async () => ({ value: now }));
+  on("clock.now", async () => {
+    other.now?.();
+    return { value: now };
+  });
   // A timer of an hour or more (the plan-limit pause's reset) stays pending.
   on("clock.after", (_$, e) =>
-    e.ms >= 60 * 60_000
+    e.ms >= 60 * 60_000 || other.fires?.(e.ms) === false
       ? new Promise<never>(() => {})
       : Promise.resolve({ value: undefined }),
   );
@@ -51,8 +67,6 @@ export function world(
     },
   }));
   on("ui.log", async () => ({ value: undefined }));
-  // `slowStop`: another plugin's Stop hook that takes its time, once.
-  const other: { slowStop?: () => Promise<void> } = {};
   on("classic.Stop", async () => {
     const wait = other.slowStop;
     other.slowStop = undefined;
@@ -62,6 +76,17 @@ export function world(
   on("ui.invalidate", async () => ({ value: undefined }));
   on("process.run", async (_$, e) => {
     const [cmd, sub, flag] = e.argv;
+    const code = await other.run?.(e.argv);
+    if (code !== undefined)
+      return {
+        value: {
+          exitCode: code,
+          stdout: "",
+          stderr: "",
+          isStdoutTruncated: false,
+          isStderrTruncated: false,
+        },
+      };
     if (!git || cmd !== "git")
       return {
         value: {
@@ -127,16 +152,25 @@ export function world(
     store[e.key] = e.value;
     return { value: undefined };
   });
+  on("store.delete", async (_$, e) => {
+    delete store[e.key];
+    return { value: undefined };
+  });
+  on("store.keys", async () => ({ value: Object.keys(store) }));
   on("tool.call", { tool: ["Edit", "Write"] }, async (_$, e) =>
     result(
       { type: "update" },
       (e as { file_path: string }).file_path.includes("broken"),
     ),
   );
-  on("tool.call", { tool: "Bash" }, async (_$, e) => ({
-    ...result({ stdout: "", stderr: "" }, /\bfail\b/.test(e.command)),
-    text: out(e.command),
-  }));
+  on("tool.call", { tool: "Bash" }, async (_$, e) =>
+    other.bash
+      ? other.bash()
+      : {
+          ...result({ stdout: "", stderr: "" }, /\bfail\b/.test(e.command)),
+          text: out(e.command),
+        },
+  );
   return { store, other, later: (ms: number) => (now += ms) };
 }
 

@@ -5,6 +5,16 @@ Why: <reason> · Rejected: <alternative + why not> · Superseded by: <link or �
 
 # Decisions
 
+## 2026-12-22 · Heavy checks take turns on one machine-wide slot: a local port
+Why: chats in several projects ran their suites at the same moment (31% of check time overlapped,
+each check then about 1.6x as long), so the mod lets one heavy check run at a time; a port held by
+a child process is freed by the system when a chat dies, with nothing to clean up · Heavy is
+measured per check (a run of 20 s or more), each check in a store entry of its own: in one shared
+entry two chats lost each other's timing · Rejected: a SQLite queue with leases, or lock files
+(state and cleanup after a crash); a fixed list of heavy commands (differs per project); no longest
+wait (one stuck check would hold up every chat, so after 5 minutes a check runs anyway) ·
+Superseded by: —
+
 ## 2026-12-22 · A script watches the agent environment; the backlog plans the tidying
 Why: `/setup` could repair drift but nobody re-ran it, so `check-env.cjs` says so at session start
 (only sure findings, silent otherwise, off per repo with `git config kit.envCheck off`), and

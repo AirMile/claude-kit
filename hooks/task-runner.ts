@@ -7,6 +7,8 @@ import {
   routeDelegation,
   runDelegated,
 } from "./delegate-run";
+import { checkTurn, type Turn } from "./check-queue";
+import { queueKey } from "./check-queue-policy";
 import { flowCheckEnd, flowCheckStart, flowLevels } from "./flow";
 import { checkOfArgv } from "./flow-check";
 import { shellAfter, shellHome } from "./flow-place";
@@ -105,6 +107,7 @@ async function runTask($: EngineInterface, input: RunInput, toolUseId: string) {
   let brief = input.brief;
   const files = new Set<string>();
   const notes: string[] = [];
+  let turn: Turn | undefined;
   try {
     const root = await $.session.root();
     for (;;) {
@@ -143,6 +146,13 @@ async function runTask($: EngineInterface, input: RunInput, toolUseId: string) {
       notice($, toolUseId, `checks · round ${rounds}`);
       for (const check of input.checks) {
         if ((await $.clock.now()) - began >= TOTAL_MS) break;
+        // Its turn first (check-queue.ts); half of the run's time left stays for the check itself.
+        turn = await checkTurn(
+          $,
+          queueKey(check.join(" "), root, true),
+          (TOTAL_MS - ((await $.clock.now()) - began)) / 2,
+        ).catch(() => undefined);
+        if (turn?.note) notes.push(turn.note);
         // Flow counts only what a Bash check would count: `["true"]` verifies nothing.
         const found = checkOfArgv(check, await listedCommands($, root));
         // It runs in the session root: no evidence for a task whose code is in another repo.
@@ -167,6 +177,7 @@ async function runTask($: EngineInterface, input: RunInput, toolUseId: string) {
             ? `timed out after ${timeoutMs} ms`
             : `could not start: ${String(err)}`;
         }
+        await turn?.done();
         if (home) await shellAfter($, home, root);
         checks.push(result);
         if (start) {
@@ -198,6 +209,7 @@ async function runTask($: EngineInterface, input: RunInput, toolUseId: string) {
   } catch (err) {
     error = `round ${rounds + 1}: ${String(err)}`;
   } finally {
+    await turn?.drop(); // a throw between its turn and its run: never keep the slot
     releaseWriter();
   }
   const text = resultText({

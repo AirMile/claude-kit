@@ -5,6 +5,7 @@ import { codexHint, gptOn, gptStatus } from "./codex-run";
 import { delegateTool, delegation, gptCommand } from "./delegate";
 import { runTaskTool, taskRunner } from "./task-runner";
 import { noteClaudeLimits } from "./delegate-balance";
+import { checkQueue, checkQueueCommand } from "./check-queue";
 import { commitGate, commitGateCommand } from "./commit-gate";
 import { planGate, planGateCommand } from "./plan-gate";
 import { guard, guardCommand } from "./guard";
@@ -65,6 +66,7 @@ import { syncWindows } from "./window-sync";
 //   ChatGPT's meters in the band while GPT is on, /gpt (delegate).
 // - run_task: a GPT change, host checks and repairs on the same thread (task-runner).
 // - flow: each change task's track, its notes and the check before a turn ends, /flow (flow).
+// - check queue: one heavy check at a time on this machine, /checkqueue (check-queue).
 // - window sync: ChatGPT's 5h window started with a new Claude one (window-sync).
 
 type Figures = Pick<SessionUsage, "context" | "rateLimits">;
@@ -125,6 +127,7 @@ export const register: Register = (on) => {
   guard(on);
   commitGate(on);
   planGate(on);
+  checkQueue(on); // above flow: a check's evidence starts after its wait
   flow(on);
   autoModel(on);
   kitBand(on);
@@ -149,6 +152,7 @@ export const register: Register = (on) => {
     await $.command.register(guardCommand);
     await $.command.register(commitGateCommand);
     await $.command.register(planGateCommand);
+    await $.command.register(checkQueueCommand);
     await $.command.register(autoCompactCommand);
     // A generic name: another plugin holding /pin must not stop the rest of session start.
     await $.command.register(pinCommand).catch((err) => {

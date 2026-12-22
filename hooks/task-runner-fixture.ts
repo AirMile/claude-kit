@@ -21,6 +21,7 @@ export function world(
     flow?: boolean;
     basePrint?: string; // the flow task's, so it is judged by git's print
     hold?: "root" | "check";
+    slot?: string; // the check queue helper's line (check-queue.cjs)
   } = {},
 ) {
   let now = Date.parse("2026-10-27T12:00:00Z");
@@ -28,6 +29,7 @@ export function world(
   const spawned: { argv: readonly string[]; input?: string }[] = [];
   const checks: { argv: readonly string[]; init?: ProcessRunInit }[] = [];
   const notices: string[] = [];
+  const queue = { asked: [] as string[], open: 0 };
   const task = {
     ...newTask(now, "medium", opts.basePrint),
     levels: { d: 1, e: 1, v: 1, r: 0 },
@@ -140,6 +142,17 @@ export function world(
     );
   });
   on("process.spawn", async function* (_$, e) {
+    if (e.argv[1]?.endsWith("check-queue.cjs")) {
+      queue.asked.push(e.argv.at(-1) ?? "");
+      queue.open++;
+      try {
+        yield { stream: "stdout" as const, text: `${opts.slot}\n` };
+        yield { stream: "stderr" as const, text: "" };
+        return { value: { code: 0, signal: null } };
+      } finally {
+        queue.open--;
+      }
+    }
     spawned.push({ argv: e.argv, input: e.input });
     now += opts.buildMs ?? 0;
     const events = [
@@ -157,5 +170,5 @@ export function world(
       yield { stream: "stdout" as const, text: JSON.stringify(ev) + "\n" };
     return { value: { code: 0, signal: null } };
   });
-  return { spawned, checks, store, notices, entered, releaseRoot };
+  return { spawned, checks, store, notices, entered, releaseRoot, queue };
 }

@@ -1294,6 +1294,13 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   Each decision is logged with both 5h meters; `/flow` shows the counts per level and how many
   E1+ decisions saw a GPT run before the next one.
 
+- **Check queue**: one heavy check (a test suite, a build, a playtest) at a time on this machine,
+  over all chats and projects, so they stop slowing each other down. A check counts as heavy once
+  one of its last three runs took 20 seconds or more; quick ones always start at once. A check waits
+  at most 5 minutes and then runs anyway, a chat that crashes frees its place by itself, and a
+  background command keeps its place for 30 minutes at most. The chat hears how long it waited. `/checkqueue off` switches it off for every chat, `/checkqueue on`
+  back on, `/checkqueue status` lists the heavy checks. Checks you start in your own terminal or
+  that a Codex session runs do not queue.
 - **Delegation**: where `mcp__kit__delegate` runs a piece of work follows the Claude plan
   (`/mode plan`). Max has room, so GPT only adds what Claude can't give itself; on Pro both
   subscriptions share the work:
