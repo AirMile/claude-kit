@@ -51,7 +51,14 @@ export function world(
     },
   }));
   on("ui.log", async () => ({ value: undefined }));
-  on("classic.Stop", async () => ({}));
+  // `slowStop`: another plugin's Stop hook that takes its time, once.
+  const other: { slowStop?: () => Promise<void> } = {};
+  on("classic.Stop", async () => {
+    const wait = other.slowStop;
+    other.slowStop = undefined;
+    await wait?.();
+    return {};
+  });
   on("ui.invalidate", async () => ({ value: undefined }));
   on("process.run", async (_$, e) => {
     const [cmd, sub, flag] = e.argv;
@@ -130,7 +137,7 @@ export function world(
     ...result({ stdout: "", stderr: "" }, /\bfail\b/.test(e.command)),
     text: out(e.command),
   }));
-  return { store, later: (ms: number) => (now += ms) };
+  return { store, other, later: (ms: number) => (now += ms) };
 }
 
 type T$ = Parameters<TestBody>[0];

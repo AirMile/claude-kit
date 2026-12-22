@@ -8,6 +8,7 @@ import type {
   TurnStepResult,
 } from "claude-code";
 
+import { type TurnBase, turnBase } from "./flow";
 import { getPlan } from "./plan";
 import { endPauseWarm, noteActive, warmForPause } from "./keep-warm";
 import { changeHold, getHold } from "./limit-hold";
@@ -51,11 +52,13 @@ let paused: Pause | null = null;
 let near: { until: number; percent: number } | null = null; // over the pause point, by then
 let waived = 0; // resumed by hand: Auto leaves the chat alone until that reset
 let drawn = false; // a screen was seen on this session
-let turnCut = false; // the pause cut the main-chat turn that runs or just ended
+// The pause cut the main-chat turn that runs or just ended: what its changes count from, read at
+// the cut, as a prompt typed after it resets that.
+let turnCut: TurnBase | null = null;
 // While paused near the plan limit nothing should spend tokens (auto-compact.ts).
 export const limitPaused = (): boolean => paused !== null;
 // The turn that ends was cut: it is not done, so nothing judges it (register.tsx).
-export const limitCutTurn = (): boolean => turnCut;
+export const limitCutTurn = (): TurnBase | null => turnCut;
 type Timer = ReturnType<EngineInterface["clock"]["after"]>;
 
 let resumeTimer: Timer | null = null;
@@ -137,7 +140,7 @@ function endPause($: EngineInterface) {
 export function leavePause($: EngineInterface) {
   forgetOwn();
   waived = 0;
-  turnCut = false;
+  turnCut = null;
   if (!paused && !hasKept()) return;
   const wasPaused = !!paused;
   const n = dropKept();
@@ -166,7 +169,7 @@ export async function resumeNow($: EngineInterface, byHand = true) {
 
 // A main-chat turn starts (auto-compact.ts).
 export async function limitTurnStart($: EngineInterface, e: TurnStartInput) {
-  turnCut = false;
+  turnCut = null;
   turnStarts(e, await nearUntil($));
 }
 
@@ -194,7 +197,7 @@ export async function limitStep(
     noteCutStep(e.agentId);
   } else {
     paused.cut = true;
-    turnCut = true;
+    turnCut = turnBase();
   }
   const when = clockTime(paused.until, now);
   const more = auto && !e.agentId ? " What you type now still goes through." : "";

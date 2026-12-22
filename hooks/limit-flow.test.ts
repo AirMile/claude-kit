@@ -1,6 +1,7 @@
 import { expect, test } from "claude-code/testing";
 
-import { stop, world, write } from "./flow-fixture";
+import { bash, stop, world, write } from "./flow-fixture";
+import { LABELS } from "./model-policy";
 
 // The plan-limit pause (limit-guard.ts) meets flow: a turn it cut is not done, so its end is no
 // moment to judge, and flow's hold is still there when the work really ends.
@@ -164,3 +165,89 @@ test("on On, a turn that ends as the pause starts is held, cut and resumed at th
   for (let i = 0; i < 20 && !sent.length; i += 1) await Promise.resolve();
   expect(sent.length).toBe(1);
 });
+
+// The prompts here go through flow (prompt.submit), which counts changes from the last one.
+for (const [name, checked, open, race] of [
+  ["is judged once the work goes on", false, [], ""],
+  ["and leaves subagents running is judged too", false, [{ id: "a1" }], ""],
+  ["and was checked before the cut needs no more", true, [], ""],
+  ["is judged when the question comes before the turn ends", false, [], "cut"],
+  ["is judged when the question comes while git is read", false, [], "git"],
+  ["is judged when the question comes while another Stop hook runs", false, [], "hook"],
+] as const)
+  test(`a shell change with no task open that the pause cut ${name}`, async ($, on) => {
+    const git: NonNullable<Parameters<typeof world>[2]> = { index: "aaa", work: "aaa" };
+    const w = world(on, { mode: "off" }, git);
+    on("session.surfaces", async () => ({ value: ["desktop"] }) as never);
+    on("session.measure", async (_$, e) => ({ changed: e.changed }));
+    on("session.model", async () => ({ value: "claude-haiku-5-5" }));
+    on("session.turns", async () => ({ value: 5 }));
+    on("model.classify", async () => ({ value: LABELS.question }));
+    on("ui.toast", async () => ({ value: undefined }));
+    on("clock.every", () => new Promise<never>(() => {}));
+    on("turn.start", async (_$, e) => ({ turnId: e.turnId }));
+    on("turn.complete", async () => ({ text: "" }));
+    on("prompt.submit", async (_$, e) => ({ text: e.text }) as never);
+    const submit = async (text: string) => {
+      w.later(1000);
+      await $.prompt.submit({ text, origin: { kind: "composer" } } as never);
+    };
+    const typed = async (text: string, turnId: string) => {
+      await submit(text);
+      await $.turn.start({ text, turnId } as never);
+    };
+    const end = (turnId: string) =>
+      $.turn.complete({ turnId, reason: "answer", answer: "" } as never);
+
+    await typed("what is in the generated file?", "t1");
+    await end("t1");
+    await $.turn.start({ text: "a background task ended", turnId: "t2" } as never);
+    git.work = "bbb";
+    w.later(1000);
+    if (checked) await bash($, "npm test");
+    await $.session.measure(measure(97));
+    const run = $.turn.step({
+      turnId: "t2", index: 1, model: "claude-haiku-5-5",
+    } as never);
+    let at = await run.next();
+    while (!at.done) at = await run.next();
+    let release = () => {};
+    const until = race ? new Promise<void>((go) => (release = go)) : undefined;
+    const reading = new Promise<void>((entered) => {
+      if (race === "git" && until)
+        git.hold = { entered, until, at: (sub) => sub === "ls-files" };
+      else if (race === "hook")
+        w.other.slowStop = async () => {
+          entered();
+          await until;
+        };
+      else entered();
+    });
+    if (race === "cut") await submit("how far is it?");
+    const ending = $.classic.Stop({
+      stop_hook_active: false,
+      last_assistant_message: (at.value as { answer: string }).answer,
+      background_tasks: open,
+    } as never) as Promise<{ block?: string }>;
+    await reading;
+    if (race === "git" || race === "hook") await typed("how far is it?", "t3");
+    release();
+    expect((await ending).block).toBe(undefined);
+    const seen = (w.store.flowLog as { reason?: string }[]).filter(
+      (l) => l.reason === "changes git saw",
+    );
+    expect(seen.length).toBe(1);
+    if (!race) {
+      await end("t2");
+      await typed("how far is it?", "t3");
+    } else if (race === "cut")
+      await $.turn.start({ text: "how far is it?", turnId: "t3" } as never);
+    expect((await stop($, "Halfway.")).block).toBe(undefined);
+    await end("t3");
+
+    await $.command.run({ command: "limit", args: "resume" } as never);
+    await $.turn.start({ text: "continue", turnId: "t4" } as never);
+    const { block } = await stop($);
+    if (checked) expect(block).toBe(undefined);
+    else expect(block ?? "").toContain("kit flow");
+  });

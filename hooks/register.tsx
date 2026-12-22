@@ -192,17 +192,17 @@ export const register: Register = (on) => {
   // A main-chat turn ended: background work, a wake-up or a question to the user keeps the
   // cache warm.
   on("classic.Stop", async ($, e, next) => {
+    const cut = limitCutTurn(); // before any wait: the next turn's start resets it
     const ran = await next(e);
     if (e.agent_id) return ran;
     const open = !!e.background_tasks?.length || !!e.session_crons?.length;
     // Flow holds a turn that ends with changes but no check; background work wakes it later, and
-    // the reset one the plan-limit pause cut.
-    const cut = limitCutTurn();
+    // the reset one the plan-limit pause cut (`cut`).
     // A question typed during the pause is no moment to judge the work that waits either.
-    const waits = cut || (await onlyAsked($));
+    const waits = !!cut || (await onlyAsked($));
     const hold =
       open || waits || ran.block
-        ? await flowTurnEnd($).then(() => undefined) // its readiness block still counts
+        ? await flowTurnEnd($, cut).then(() => undefined) // its readiness block still counts
         : await flowStop($, e.last_assistant_message);
     const question = endsOnQuestion(e.last_assistant_message);
     noteBoundary(

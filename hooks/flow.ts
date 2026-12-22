@@ -494,6 +494,33 @@ export async function flowDelegated(
   for (const f of files) await flowEdit($, f, true, true);
 }
 
+// What a turn's changes count from, and its checks run with no task open.
+export const turnBase = () => ({ print: promptPrint, loose, rootShell: state.rootShell });
+export type TurnBase = ReturnType<typeof turnBase>;
+
+// Code changed this turn with no task open (a shell edit, a subagent): git saw it.
+async function openSeen(
+  $: EngineInterface,
+  raw: string | undefined,
+  base = turnBase(),
+) {
+  if (raw === undefined || base.print === undefined || raw === base.print)
+    return;
+  const now = await $.clock.now();
+  if (state.task) return; // asked after the wait: an edit meanwhile may have opened one
+  // This turn's checks before git saw the change count for it, in the order they ran.
+  state.task = creditLoose(policy.newTask(now, "light", base.print), base.loose);
+  if (base.rootShell) state.task = { ...state.task, rootShell: true };
+  loose = [];
+  await log($, {
+    task: state.task.id,
+    event: "start",
+    text: "",
+    track: "light",
+    reason: "changes git saw",
+  });
+}
+
 // The turn wants to end: why it should go on, if it should.
 export async function flowStop(
   $: EngineInterface,
@@ -502,26 +529,7 @@ export async function flowStop(
   await state.lookup; // a task found to be away goes by tool calls, not by this print
   await load($);
   const raw = await worktreePrint($);
-  // Code changed this turn with no task open (a shell edit, a subagent): git saw it.
-  if (
-    !state.task &&
-    raw !== undefined &&
-    promptPrint !== undefined &&
-    raw !== promptPrint
-  ) {
-    const now = await $.clock.now();
-    // This turn's checks before git saw the change count for it, in the order they ran.
-    state.task = creditLoose(policy.newTask(now, "light", promptPrint), loose);
-    if (state.rootShell) state.task = { ...state.task, rootShell: true };
-    loose = [];
-    await log($, {
-      task: state.task.id,
-      event: "start",
-      text: "",
-      track: "light",
-      reason: "changes git saw",
-    });
-  }
+  await openSeen($, raw);
   await noteBlock($);
   state.task = await present($, state.task); // a deleted file is no longer named
   const p = state.task?.away ? undefined : raw; // what the open task is judged by
@@ -618,13 +626,25 @@ async function noteBlock($: EngineInterface) {
 }
 
 // A main-chat turn ended that flow does not judge (background work, another hook's hold): its
-// readiness block still counts.
-export async function flowTurnEnd($: EngineInterface) {
+// readiness block still counts. One the plan-limit pause cut is judged when its work goes on: what
+// git saw change is noted now, since the next prompt counts from the code it finds. `cut`: that
+// turn's base, read at the cut (limit-guard.ts).
+export async function flowTurnEnd(
+  $: EngineInterface,
+  cut?: TurnBase | null,
+) {
+  if (cut) await state.lookup; // as in flowStop
   // Unreadable store: the block still goes on the task in memory, which joins the stored one.
   const loaded = await load($);
-  const before = state.task?.readiness;
+  const before = state.task;
+  if (cut) await openSeen($, await worktreePrint($), cut);
   await noteBlock($);
-  if (loaded && state.task?.readiness !== before) await save($);
+  if (
+    loaded &&
+    (state.task?.id !== before?.id ||
+      state.task?.readiness !== before?.readiness)
+  )
+    await save($);
 }
 
 // The open task's readiness block for the note after a compaction (compaction.ts), taking any
