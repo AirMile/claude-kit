@@ -3,13 +3,13 @@ name: setup
 description: Set up or migrate a project for kit (AGENTS.md, docs/, scaffold). Use with /setup.
 disable-model-invocation: true
 argument-hint: "[nothing | idea for a new project]"
-allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/migrate-v1.js" *), Bash(node "${CLAUDE_SKILL_DIR}/scripts/detect-tools.js" *)
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/migrate-v1.js" *), Bash(node "${CLAUDE_SKILL_DIR}/scripts/detect-tools.js" *), Bash(node "${CLAUDE_SKILL_DIR}/scripts/check-env.cjs" *)
 ---
 
 # Setup
 
-Makes a project kit-ready: a root `AGENTS.md` and the `docs/` files the other skills read. Re-running
-only fills gaps and reports drift. Run it from the main checkout: every worktree needs its files.
+Makes a project kit-ready: a root `AGENTS.md` and the `docs/` files the other skills read. Re-running fills
+gaps and repairs drift. Run it from the main checkout: every worktree needs its files.
 
 ## 0. Detect the situation
 
@@ -59,32 +59,32 @@ Written → continue here with **A** (don't stop at its report).
 
 ## B. Onboard
 
-1. Read the manifest(s), scripts, lint/format/test config, and `git log -15 --oneline`. Run
+1. `node "${CLAUDE_SKILL_DIR}/scripts/check-env.cjs" .` (read-only) lists the drift (`guess` lines: read them first). An `AGENTS.md` there →
+   also read its rules against the code. Show per line before → after: a false or derivable one goes, one for a single folder moves to its
+   `AGENTS.md`, a dead command or path is corrected; then one AskUserQuestion: Apply (Recommended) / Pick / Leave (also on no answer). In **C** it joins the preview instead; a symlinked `AGENTS.md` first gets 3's yes.
+   Read the manifest(s), scripts, lint/format/test config, and `git log -15 --oneline`. Run
    `node "${CLAUDE_SKILL_DIR}/scripts/detect-tools.js" .` (read-only): its lines are what the
    project evidently has; they fill `## Commands`, nothing it doesn't show. Existing lines stay; only
    missing keys are filled (a `Lint` or `Typecheck` line counts as `Lint / typecheck`). Several `##` blocks (a monorepo) → one line per key per folder, as `cd <folder> && <cmd>`. kit's gate wants every `Test`/`Lint`/`Build` command that stands alone on medium and heavy work: put an optional one in parentheses or after a label (`e2e: …`).
 2. Write `AGENTS.md` (aim for ≤ 100 lines) from `${CLAUDE_SKILL_DIR}/references/agents-template.md`,
-   filling only what you verified. Unknown → omit the line, never a placeholder. Hand-written
-   content there stays as written: add only the sections it lacks. A symlinked `AGENTS.md` →
-   never write through it: get 3's yes first.
+   filling only what you verified. Unknown → omit the line, never a placeholder. Hand-written content stays
+   (but for 1's yes): add only the sections it lacks. A symlinked `AGENTS.md` → never write through it: get 3's yes first.
 3. **No `CLAUDE.md`**: Claude Code reads `AGENTS.md` (root and nested) natively only when no
-   `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists here or in a parent directory.
+   `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists here or in a parent directory (`claude-md-and-agents-md` in `~/.claude/settings.json` loads both: then recommend Keep).
    In the project: show what moves into `AGENTS.md`, what is dropped and any uncommitted change
    in a file that goes, then one AskUserQuestion: Move and delete (Recommended) / Keep. Delete
    only on that yes (C's preview counts for the files it names); `CLAUDE.local.md` is usually
    untracked, so gone for good. Kept, or no answer → the files stay and the report says
-   `AGENTS.md` won't load. In a parent directory → report its path, never edit it. A symlink
+   `AGENTS.md` won't load (not with that setting). In a parent directory → report its path, never edit it. A symlink
    between the two → one real `AGENTS.md` with the content as it is now; other links to a file
    that goes (`CODEX.md`, `GEMINI.md`, `.cursorrules`) → point them at `AGENTS.md` first.
-4. `docs/decisions.md` missing → create it with its format header (below); never overwrite.
+4. `docs/decisions.md` missing → create it with its format header (below); never overwrite. No `docs/specs/`: `/task-readiness` makes it.
    `.project/backlog.json` with open items the backlog lacks (not saved earlier) → offer **C** 3.
-   `docs/specs/` is created by `/task-readiness`. **Backlog**: fill `AGENTS.md § Backlog` by
-   `${CLAUDE_PLUGIN_ROOT}/skills/product/SKILL.md` § The backlog (also its `docs/roadmap.md` offer).
+   **Backlog**: fill `AGENTS.md § Backlog` by `${CLAUDE_PLUGIN_ROOT}/skills/product/SKILL.md` § The backlog (also its `docs/roadmap.md` offer).
 5. `.gitignore`: no line may hide `AGENTS.md` or `docs/` (show it, then remove). Add `.claude/worktrees/`.
 6. **Less to read**: checked-in generated or vendored code (`vendor/`, `*.generated.*`, a
    committed `dist/`) → `permissions.deny` `Read(./**/<dir>/**/*)` in `.claude/settings.json`.
-   An LSP plugin for the main language in `claude-plugins-official` → suggest it, don't install.
-   **New copies**: code in another language than JS/TS (fallow's) → copy `${CLAUDE_SKILL_DIR}/scripts/check-copies.cjs`
+   An LSP plugin for the main language in `claude-plugins-official` → suggest it, don't install. **New copies**: code in another language than JS/TS (fallow's) → copy `${CLAUDE_SKILL_DIR}/scripts/check-copies.cjs`
    to `tools/` or `scripts/` (whichever is there, else `scripts/`) and run it with `node`; exit 0 → add that command to
    `Quality:`, after what is there (`--exclude <path>` for vendored code). There already and different → show the diff, ask.
 7. **Git** for `AGENTS.md § Git`: what `AGENTS.md` already states (e.g. "straight on main, no
@@ -144,7 +144,7 @@ Context`, the GENERATED marker, `{{…}}` placeholders, `.project/` rules, Front
 
 ## Report
 
-The route; what happened to `AGENTS.md` (lines) and any `CLAUDE.md`; the `docs/` files created;
+The route; what happened to `AGENTS.md` (lines) and any `CLAUDE.md`; drift fixed and left; the `docs/` files created;
 what was migrated (v1); the git workflow and `.worktreeinclude`; denied paths, an LSP plugin, the copy check;
 desktop settings to set by hand (Settings → Claude Code: branch prefix; auto-archive after PR
 merge with `Land: pr`); a Godot project without checks → `/verify-kit`; next: `/product` without product.md, else `/task-readiness <item>`. Do not commit; offer `/commit`.
