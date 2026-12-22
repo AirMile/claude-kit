@@ -12,13 +12,14 @@ const twice = async ($: $) => {
   await wait();
 };
 
-test("the desktop band draws a 5h and a week ring, with only the time until reset beside each", async ($, on) => {
+test("the desktop band shows both plans' percentages per window, with Claude's time until reset", async ($, on) => {
   bandWorld(on);
   await twice($);
   const ui = await mountBand($, "desktop");
-  expect(await ui.findAll({ type: "Svg" })).toHaveLength(2);
-  // the ring is the share: no percentage beside it, only the time
-  expect((await ui.find({ key: "kit-meters" }))?.text).toBe("4h25m4d13h");
+  expect(await ui.find({ type: "Svg" })).toBeUndefined();
+  expect((await ui.find({ key: "kit-meters" }))?.text).toBe(
+    "5h ● 6% ● 10% 4h25mwk ● 35% ● 22% 4d13h",
+  );
   // the hover table names both with their own figures
   for (const name of ["● Claude", "● GPT"])
     expect(await ui.find({ type: "Text", text: name })).toBeDefined();
@@ -27,39 +28,75 @@ test("the desktop band draws a 5h and a week ring, with only the time until rese
   await ui.unmount();
 });
 
-test("on the right: the model and profile, then Limit and Warm, the context rightmost", async ($, on) => {
+test("on the right: the model and profile, then Limit, Warm rightmost, no context figure", async ($, on) => {
   bandWorld(on);
   await twice($);
   const ui = await mountBand($, "desktop");
   expect((await ui.find({ key: "kit-actions" }))?.text).toMatch(
-    /^.*Sonnet 5\.5[○◔◑●]⏸ Off♨ Off\d+k$/,
+    /^.*Sonnet 5\.6[○◔◑●]⏸ Auto♨ Auto$/,
   );
   await ui.unmount();
 });
 
-test("Limit on with Warm off: the Warm button reads Auto, since Limit warms while work is open", async ($, on) => {
-  const w = bandWorld(on, { store: { limitHold: { s1: { limit: true, warm: "off" } } } });
+test("the Warm button opens a menu: a pick is kept for this chat, with the context under it", async ($, on) => {
+  const w = bandWorld(on);
   await twice($);
   const ui = await mountBand($, "desktop");
-  expect((await ui.find({ key: "kit-actions" }))?.text).toMatch(/⏸ Limit♨ Auto/);
-  await ui.press({ key: "kit-warm" }); // a press goes to Warm, as from Off
-  await wait();
-  expect((w.store.limitHold as Record<string, unknown>).s1).toEqual({ limit: true, warm: "warm" });
-  expect((await ui.find({ key: "kit-actions" }))?.text).toMatch(/⏸ Limit♨ Warm/);
-  await ui.press({ key: "kit-limit" }); // Limit off: the plain Off is back after the cycle
-  await wait();
-  await ui.press({ key: "kit-warm" });
-  await ui.press({ key: "kit-warm" });
-  await wait();
-  expect((await ui.find({ key: "kit-actions" }))?.text).toMatch(/⏸ Off♨ Off/);
+  expect((await ui.find({ key: "kit-menu-warm" }))?.text).toBe(
+    "Cache♨ Auto♨ Warm♨ Compact♨ OffContext⇲ Compact now⌫ Clear20k",
+  );
+  for (const warm of ["warm", "compact", "off", "auto"]) {
+    await ui.press({ key: "kit-warm" });
+    await ui.press({ key: `kit-warm-${warm}` });
+    await wait();
+    expect((w.store.limitHold as Record<string, unknown>).s1).toEqual({ limit: "auto", warm });
+  }
+  expect((await ui.find({ key: "kit-actions" }))?.text).toMatch(/⏸ Auto♨ Auto$/);
   await ui.unmount();
 });
 
-test("the terminal band keeps its text meters, draws no ring and ends on the Fable week", async ($, on) => {
+test("the Limit button opens a menu: a pick is kept for this chat, with what it does", async ($, on) => {
+  const w = bandWorld(on);
+  await twice($);
+  const ui = await mountBand($, "desktop");
+  const menu = async () => (await ui.find({ key: "kit-menu-limit" }))?.text;
+  const states = "Limit⏸ Auto⏸ On⏸ Off";
+  expect(await menu()).toBe(`${states}running work waits, your prompts go through`);
+  for (const [limit, label, says] of [
+    ["on", "⏸ On", "everything waits, your prompts are kept"],
+    ["off", "⏸ Off", "nothing waits"],
+    ["auto", "⏸ Auto", "running work waits, your prompts go through"],
+  ]) {
+    await ui.press({ key: "kit-limit" });
+    await ui.press({ key: `kit-limit-${limit}` });
+    await wait();
+    expect((w.store.limitHold as Record<string, unknown>).s1).toEqual({ limit, warm: "auto" });
+    expect((await ui.find({ key: "kit-limit" }))?.text).toBe(label);
+    expect(await menu()).toBe(`${states}${says}`);
+  }
+  await ui.unmount();
+});
+
+for (const kind of ["compact", "clear"])
+  test(`the Warm menu's ${kind} button runs /${kind}`, async ($, on) => {
+    bandWorld(on);
+    const ran: string[] = [];
+    on("command.run", { command: kind }, async (_$, e) => {
+      ran.push(e.command);
+      return { text: "" };
+    });
+    await twice($);
+    const ui = await mountBand($, "desktop");
+    await ui.press({ key: `kit-${kind}` });
+    await wait();
+    expect(ran).toEqual([kind]);
+    await ui.unmount();
+  });
+
+test("the terminal band keeps its text meters, and ends on the Fable week", async ($, on) => {
   bandWorld(on, { surface: "terminal" });
   await twice($);
   const ui = await mountBand($, "terminal");
-  expect(await ui.find({ type: "Svg" })).toBeUndefined();
   expect(await ui.find({ type: "Text", text: "·10%" })).toBeDefined();
   expect(await ui.find({ type: "Text", text: "82%" })).toBeDefined();
   expect((await ui.find({ key: "kit-meters" }))?.text).toMatch(/fable 82%$/);
@@ -86,7 +123,7 @@ test("a /usage that took a model turn is not asked again and shows no Fable figu
   await twice($);
   expect(w.asked).toHaveLength(1);
   const ui = await mountBand($, "desktop");
-  expect(await ui.findAll({ type: "Svg" })).toHaveLength(2);
+  expect((await ui.find({ key: "kit-meters" }))?.text).toContain("● 35%");
   expect(await ui.find({ type: "Text", text: "Fable wk 82%" })).toBeUndefined();
   await ui.unmount();
 });

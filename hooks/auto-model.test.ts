@@ -17,7 +17,7 @@ const settle = () => new Promise((r) => setTimeout(r, 20));
 
 test("the first prompt asks to switch when the picked model differs", async ($, on) => {
   const w = world(on, {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     label: QUESTION,
     answer: "Switch to Haiku 5.5",
   });
@@ -30,9 +30,9 @@ test("the first prompt asks to switch when the picked model differs", async ($, 
 // prompt the user types later is no session start and gets no model question.
 test("no model question on a typed prompt after the chat began untyped", async ($, on) => {
   const w = world(on, {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     label: QUESTION,
-    answer: "Switch to Sonnet 5.5",
+    answer: "Switch to Sonnet 5.6",
   });
   await $.prompt.submit({
     text: "Task: add observe mode to the commit gate",
@@ -44,9 +44,9 @@ test("no model question on a typed prompt after the chat began untyped", async (
 
 test("a hidden untyped notice before the first typed prompt keeps the model question", async ($, on) => {
   const w = world(on, {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     label: QUESTION,
-    answer: "Stay on Opus 5.5",
+    answer: "Stay on Opus 5.6",
   });
   await $.prompt.submit({
     text: "idle notice",
@@ -58,13 +58,13 @@ test("a hidden untyped notice before the first typed prompt keeps the model ques
 });
 
 test("no question when the session already runs the picked model", async ($, on) => {
-  const w = world(on, { model: "claude-sonnet-5-5", label: ROUTINE });
+  const w = world(on, { model: "claude-sonnet-5-6", label: ROUTINE });
   await $.prompt.submit({ text: "add a submit button", origin: TYPED });
   expect(w.asked).toEqual([]);
 });
 
 test("/mode off stores the choice and leaves prompts alone", async ($, on) => {
-  const w = world(on, { model: "claude-opus-5-5", label: QUESTION });
+  const w = world(on, { model: "claude-opus-5-6", label: QUESTION });
   const ran = await $.command.run({ command: "mode", args: "off" });
   expect(ran.text).toBe("kit profile: Off.");
   expect(w.store.mode).toBe("off");
@@ -74,9 +74,9 @@ test("/mode off stores the choice and leaves prompts alone", async ($, on) => {
 
 test("a new chat after /clear asks again; a resume does not", async ($, on) => {
   const w = world(on, {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     label: QUESTION,
-    answer: "Stay on Opus 5.5",
+    answer: "Stay on Opus 5.6",
   });
   await $.prompt.submit({ text: "what is this?", origin: TYPED });
   await $.classic.SessionStart({ source: "resume" });
@@ -119,7 +119,7 @@ test("a stored switch survives a reload: no question on the stronger model", asy
     turns: 5,
     percent: 60,
     store: {
-      switches: { s1: { chosen: "claude-opus-5-5", base: "claude-haiku-5-5" } },
+      switches: { s1: { chosen: "claude-opus-5-6", base: "claude-haiku-5-5" } },
     },
   });
   await $.prompt.submit({ text: "refactor the auth layer", origin: TYPED });
@@ -194,7 +194,7 @@ test("the effort row shows only with the profile off, and a picked effort is kep
 
 test("a thin reply keeps the effort of the work it continues", async ($, on) => {
   world(on, {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     label: HEAVY,
     labels: [HEAVY, QUESTION, QUESTION],
     turns: 5,
@@ -214,28 +214,28 @@ test("a thin reply keeps the effort of the work it continues", async ($, on) => 
 });
 
 test("/task-readiness runs at high, a plain heavy prompt at xhigh", async ($, on) => {
-  world(on, { model: "claude-opus-5-5", label: HEAVY, turns: 5, drawn: true });
+  world(on, { model: "claude-opus-5-6", label: HEAVY, turns: 5, drawn: true });
   const ui = await band($, on);
   await $.prompt.submit({ text: "/task-readiness login-form", origin: TYPED });
-  expect(await runText(ui)).toBe("▆ Opus 5.5");
+  expect(await runText(ui)).toBe("▆ Opus 5.6");
   await $.prompt.submit({ text: "refactor the auth layer", origin: TYPED });
-  expect(await runText(ui)).toBe("▇ Opus 5.5");
+  expect(await runText(ui)).toBe("▇ Opus 5.6");
 });
 
-test("clear behind the band's context figure clears just after the press", async ($, on) => {
+test("clear in the band's Warm menu clears just after the press", async ($, on) => {
   const w = world(on, {
     model: "claude-haiku-5-5",
     label: QUESTION,
     drawn: true,
   });
   const ui = await band($, on);
-  await ui.press({ key: "kit-ctx" });
+  await ui.press({ key: "kit-warm" });
   await ui.press({ key: "kit-clear" });
   await settle();
   expect(w.cleared).toEqual(["clear"]);
 });
 
-test("the context menu names itself left of Compact and Clear", async ($, on) => {
+test("the menu's context row names itself left of Compact and Clear", async ($, on) => {
   world(on, { model: "claude-haiku-5-5", label: QUESTION, drawn: true });
   const ui = await band($, on);
   const text = (await ui.find({ key: "kit-row-Context" }))?.text ?? "";
@@ -247,7 +247,7 @@ test("the context menu names itself left of Compact and Clear", async ($, on) =>
 test("the band offers no Git button, skills menu or dashboard", async ($, on) => {
   world(on, { model: "claude-haiku-5-5", label: QUESTION, drawn: true });
   const ui = await band($, on);
-  expect(await ui.find({ key: "kit-ctx" })).toBeDefined();
+  expect(await ui.find({ key: "kit-warm" })).toBeDefined();
   for (const key of ["kit-git", "kit-git-Commit", "kit-skills", "kit-dashboard"])
     expect(await ui.find({ key })).toBeFalsy();
 });
@@ -255,7 +255,7 @@ test("the band offers no Git button, skills menu or dashboard", async ($, on) =>
 for (const route of ["off", "fork", "custom", "picked"]) {
   test(`agent.spawn forwards the review prompt on the ${route} path`, async ($, on) => {
     const w = world(on, {
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       label: ROUTINE,
       store: {
         mode: route === "off" ? "off" : "balanced",
@@ -291,7 +291,7 @@ for (const route of ["off", "fork", "custom", "picked"]) {
 
 test("a Max login offers Fable for heavy work", async ($, on) => {
   const w = world(on, {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     label: HEAVY,
     login: "claude_max",
   });
@@ -301,7 +301,7 @@ test("a Max login offers Fable for heavy work", async ($, on) => {
 
 test("/mode plan pro overrides a Max login; auto reads it again", async ($, on) => {
   const w = world(on, {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     label: HEAVY,
     login: "claude_max",
   });
@@ -309,22 +309,22 @@ test("/mode plan pro overrides a Max login; auto reads it again", async ($, on) 
   expect(set.text).toBe("kit plan: Pro.");
   expect(w.store.plan).toBe("pro");
   await $.prompt.submit({ text: "refactor the auth layer", origin: TYPED });
-  expect(w.asked[0]).toContain("Opus 5.5");
+  expect(w.asked[0]).toContain("Opus 5.6");
   expect(w.offered[0]).not.toContain("Fable");
   const auto = await $.command.run({ command: "mode", args: "plan auto" });
   expect(auto.text).toBe("kit plan: Max (auto).");
 });
 
 const FABLE_SWITCH = {
-  switches: { s1: { chosen: "claude-fable-5-2", base: "claude-sonnet-5-5" } },
+  switches: { s1: { chosen: "claude-fable-5-2", base: "claude-sonnet-5-6" } },
 };
 for (const [login, shown] of [
-  ["claude_pro", "Sonnet 5.5"],
+  ["claude_pro", "Sonnet 5.6"],
   ["claude_max", "Fable 5.2"],
 ] as const)
   test(`a stored Fable switch applies on Max only (${login})`, async ($, on) => {
     world(on, {
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       label: QUESTION,
       drawn: true,
       login,
@@ -336,7 +336,7 @@ for (const [login, shown] of [
 
 test("the login is read again in a new chat, not within one", async ($, on) => {
   const opts = {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     label: QUESTION,
     login: "claude_pro",
   };
@@ -352,7 +352,7 @@ test("the login is read again in a new chat, not within one", async ($, on) => {
 
 test("CLAUDE_CONFIG_DIR holds the login's config when set", async ($, on) => {
   const w = world(on, {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     label: QUESTION,
     login: "claude_max",
     configDir: "/cfg",
@@ -364,7 +364,7 @@ test("CLAUDE_CONFIG_DIR holds the login's config when set", async ($, on) => {
 
 test("a plan set by hand holds over the login in a later session", async ($, on) => {
   world(on, {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     label: QUESTION,
     login: "claude_pro",
     store: { plan: "max" },
@@ -374,17 +374,17 @@ test("a plan set by hand holds over the login in a later session", async ($, on)
 });
 
 test("an unreadable login counts as Pro and says so", async ($, on) => {
-  world(on, { model: "claude-sonnet-5-5", label: QUESTION });
+  world(on, { model: "claude-sonnet-5-6", label: QUESTION });
   const ran = await $.command.run({ command: "mode", args: "plan" });
   expect(ran.text).toContain("kit plan: Pro (auto, login config not read).");
 });
 
 for (const [login, model] of [
-  ["claude_pro", "claude-opus-5-5"],
+  ["claude_pro", "claude-opus-5-6"],
   ["claude_max", "claude-fable-5-2"],
 ] as const)
   test(`a heavy subagent gets the plan's strongest pick (${login})`, async ($, on) => {
-    world(on, { model: "claude-sonnet-5-5", label: HEAVY, login });
+    world(on, { model: "claude-sonnet-5-6", label: HEAVY, login });
     const spawned: (string | undefined)[] = [];
     on("agent.spawn", async (_$, e) => {
       spawned.push(e.model);
@@ -415,7 +415,7 @@ const spawns = (store: Record<string, unknown>) =>
 for (const route of ["off", "fork", "custom", "picked"]) {
   test(`agent.spawn logs type and resolved model on the ${route} path`, async ($, on) => {
     const w = world(on, {
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5-6",
       label: ROUTINE,
       store: { mode: route === "off" ? "off" : "balanced" },
     });
@@ -429,7 +429,7 @@ for (const route of ["off", "fork", "custom", "picked"]) {
     await $.agent.spawn({
       subagentType: type,
       prompt: "find the config loader",
-      parentModel: "claude-opus-5-5",
+      parentModel: "claude-opus-5-6",
       fork: route === "fork",
       provider: { plugin: route === "custom" ? "user" : "engine" },
     } as never);
@@ -437,7 +437,7 @@ for (const route of ["off", "fork", "custom", "picked"]) {
       {
         text: type,
         model: "claude-haiku-5-5-20260901",
-        parent: "claude-opus-5-5",
+        parent: "claude-opus-5-6",
       },
     ]);
     // Logging only: a model is still picked on the profile's path alone.
@@ -446,7 +446,7 @@ for (const route of ["off", "fork", "custom", "picked"]) {
 }
 
 test("subagents spawned at once are each logged, and /flow counts them", async ($, on) => {
-  const w = world(on, { model: "claude-sonnet-5-5", label: ROUTINE });
+  const w = world(on, { model: "claude-sonnet-5-6", label: ROUTINE });
   let n = 0;
   on("agent.spawn", async () => ({
     model: "claude-haiku-5-5",
@@ -468,7 +468,7 @@ test("subagents spawned at once are each logged, and /flow counts them", async (
 });
 
 test("a resumed run is marked, so it never counts as a new spawn", async ($, on) => {
-  const w = world(on, { model: "claude-sonnet-5-5", label: ROUTINE });
+  const w = world(on, { model: "claude-sonnet-5-6", label: ROUTINE });
   on("agent.spawn", async () => ({ model: "claude-haiku-5-5", agentId: "a1" }));
   await $.agent.spawn({
     subagentType: "Explore",
@@ -484,7 +484,7 @@ test("a stalled log write holds only the hook that made it", async ($, on) => {
   const held = new Promise<void>((done) => (release = done));
   let stalled = false;
   const w = world(on, {
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     label: ROUTINE,
     beforeSet: async (key) => {
       if (key !== "flowLog" || stalled) return;
@@ -513,7 +513,7 @@ test("a stalled log write holds only the hook that made it", async ($, on) => {
 });
 
 test("a refused spawn is not logged", async ($, on) => {
-  const w = world(on, { model: "claude-sonnet-5-5", label: ROUTINE });
+  const w = world(on, { model: "claude-sonnet-5-6", label: ROUTINE });
   on("agent.spawn", async () => ({ deny: "no more agents" }));
   await $.agent.spawn({
     subagentType: "general-purpose",

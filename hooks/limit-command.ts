@@ -1,20 +1,40 @@
 import type { CommandSpec, EngineInterface } from "claude-code";
 
-import {
-  getHold, limitInfo, limitPaused, resumeNow, setLimit, setWarm,
-} from "./limit-guard";
-import { type Warm, warmShown } from "./limit-policy";
+import { limitInfo, limitPaused, resumeNow, setLimit } from "./limit-guard";
+import { getHold, setWarm } from "./limit-hold";
+import { type Limit, LIMITS, type Warm, WARMS } from "./limit-policy";
 import { planCompact } from "./auto-compact";
 import { hasKept, keptCount, sendingNow } from "./limit-queue";
 
 export const limitCommand: CommandSpec = {
   name: "limit",
   description: "Control kit's plan-limit pause",
-  argumentHint: "[status|on|off|resume]",
+  argumentHint: "[status|auto|on|off|resume]",
   immediate: true,
 };
 
-const WARM = { off: "Off", auto: "Auto", warm: "Warm", compact: "Warm + compact" } as const;
+const LIMIT_SAYS: Partial<Record<Limit, string>> = {
+  auto:
+    " Near the 5-hour limit running work pauses and goes on after the reset; what you type " +
+    "goes through.",
+  on:
+    " Limit pauses near the 5-hour limit, not at once; what you type then is kept and sent " +
+    "after the reset.",
+};
+const WARM: Record<Warm, string> = {
+  auto: "Auto",
+  warm: "Warm",
+  compact: "Warm + compact",
+  off: "Off",
+};
+const WARM_SAYS: Record<Warm, string> = {
+  auto: "Keep warm auto: while a turn runs, work is open or a question waits on you",
+  warm: "Keep warm on: whenever this chat is idle",
+  compact:
+    "Keep warm on: whenever this chat is idle; a context over the threshold is compacted " +
+    "first, unless a question waits on you",
+  off: "Keep warm off.",
+};
 
 const prompts = (n: number) => `${n} kept prompt${n === 1 ? "" : "s"}`;
 
@@ -29,50 +49,46 @@ export async function limitCommandRun($: EngineInterface, args: string) {
     if (await resumeNow($)) return "resuming; what was kept is sent now.";
     return wasPaused ? "the pause ended; nothing was kept." : "nothing to resume.";
   }
-  const on = arg === "on" || arg === "pause"; // "pause" is the earlier word for on
-  if (on || arg === "off") {
-    await setLimit($, on);
+  // "pause" is the earlier word for on.
+  const set = arg === "pause" ? "on" : LIMITS.find((l) => l === arg);
+  if (set) {
+    await setLimit($, set);
     // Off ends a pause and retries what a failed send left behind.
-    if (!on && hasKept()) {
+    if (set === "off" && hasKept()) {
       const what = keptCount() ? prompts(keptCount()) : "the continue prompt";
       return `limit button: Off; sending ${what}.`;
     }
   } else if (arg && arg !== "status") {
-    return "Usage: /limit [status|on|off|resume]; keep warm is /warm [on|off|compact]";
+    return "Usage: /limit [status|auto|on|off|resume]; keep warm is /warm [auto|on|compact|off]";
   }
   const hold = await getHold($);
   const info = await limitInfo($);
   const n = keptCount();
   const parts = [
-    hold.limit ? "Limit on" : "Limit off",
+    `Limit ${hold.limit}`,
     info,
     /queued|kept/.test(info) ? "" : `${n} kept`,
-    `warm button: ${WARM[warmShown(hold)]}`,
+    `warm button: ${WARM[hold.warm]}`,
   ];
-  return (
-    `limit button: ${parts.filter(Boolean).join(" · ")}.` +
-    (on ? " Limit pauses near the 5-hour limit, not at once." : "")
-  );
+  const says = (set && LIMIT_SAYS[set]) ?? "";
+  return `limit button: ${parts.filter(Boolean).join(" · ")}.${says}`;
 }
 
-// /warm: on keeps the cache warm, compact also compacts a large context first, off stops both;
-// bare, it toggles between off and warm.
+// /warm: a state of the Warm menu by name, `on` for warm (Compact stays Compact); bare, it
+// toggles between auto and warm.
 export async function warmCommandRun($: EngineInterface, args: string) {
   const arg = args.trim().toLowerCase();
   const now = (await getHold($)).warm;
-  const next: Warm =
-    arg === "compact"
-      ? "compact"
-      : arg === "on"
-        ? now === "compact" ? "compact" : "warm"
-        : arg === "off" || now !== "off"
-          ? "off"
-          : "warm";
+  const warming = now === "warm" || now === "compact";
+  const next: Warm | undefined =
+    arg === "on"
+      ? now === "compact" ? "compact" : "warm"
+      : arg
+        ? WARMS.find((w) => w === arg)
+        : warming ? "auto" : "warm";
+  if (!next) return "Usage: /warm [auto|on|compact|off]";
   await setWarm($, next);
   if (next === "compact") await planCompact($); // the turn that just ended counts
-  if (next === "off") return "Keep warm off.";
-  return (
-    "Keep warm on: after 50 idle minutes a tiny request renews the prompt cache" +
-    (next === "compact" ? "; a context over the threshold is compacted first." : ".")
-  );
+  if (next === "off") return WARM_SAYS.off;
+  return `${WARM_SAYS[next]}. After 50 idle minutes a tiny request renews the prompt cache.`;
 }

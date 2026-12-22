@@ -11,9 +11,10 @@ export const typed = (text = "next step") => ({
 }) as const;
 export const resume = { command: "limit", args: "resume" } as never;
 
-// Only zero-length timers fire: replay runs, but the plan reset stays in the future.
-export function world(on: On) {
-  const store: Record<string, unknown> = { limitHold: { s1: "pause" }, mode: "off", gpt: false };
+// Only zero-length timers fire: replay runs, but the plan reset stays in the future until a test
+// calls `state.reset`. `hold` is what the store has for the chat; by default Limit is on.
+export function world(on: On, hold: unknown = "pause") {
+  const store: Record<string, unknown> = { limitHold: { s1: hold }, mode: "off", gpt: false };
   const entered: PromptSubmitInput[] = [];
   const commands: { command: string; args: string }[] = [];
   const toasts: string[] = [];
@@ -26,10 +27,22 @@ export function world(on: On) {
     // What a command does while it runs (a fork's subagent steps), and a held command lookup.
     during: undefined as undefined | (() => Promise<void>),
     lookup: undefined as undefined | Promise<void>, looking: () => {},
+    now: NOW, reset: () => {}, surfaces: ["desktop"] as string[],
   };
-  on("clock.now", async () => ({ value: NOW }));
+  const asks: string[] = []; // model requests that went out: the turn's id, or the subagent's
+  on("clock.now", async () => ({ value: state.now }));
   on("clock.after", (_$, e) => e.ms === 0
-    ? Promise.resolve({ value: undefined }) : new Promise<never>(() => {}));
+    ? Promise.resolve({ value: undefined })
+    : new Promise<{ value: undefined }>((done) => {
+        state.reset = () => done({ value: undefined });
+      }));
+  on("session.surfaces", async () => ({ value: state.surfaces }) as never);
+  on("turn.start", async (_$, e) => ({ turnId: e.turnId }));
+  on("turn.step", async function* (_$, e) {
+    asks.push(e.agentId ?? e.turnId);
+    return { turnId: e.turnId, index: e.index, answer: "ok", toolUses: [],
+      stopReason: "end_turn", usage: null };
+  });
   on("clock.every", () => new Promise<never>(() => {}));
   on("session.id", async () => ({ value: state.session }));
   on("turn.complete", async () => ({ text: "" }));
@@ -40,7 +53,7 @@ export function world(on: On) {
     asked.push("asked"); return { deny: "unattended" };
   });
   on("session.root", async () => ({ value: "/p/app" }));
-  on("agent.spawn", async () => ({ model: "claude-haiku-5-5", agentId: "bg" }));
+  on("agent.spawn", async (_$, e) => ({ model: "claude-haiku-5-5", agentId: e.name ?? "bg" }));
   on("session.end", async () => ({ sessionId: "s1" }));
   on("session.measure", async (_$, e) => ({ changed: e.changed }));
   on("session.usage", async () => ({ value: {
@@ -100,5 +113,5 @@ export function world(on: On) {
     const check = () => { if (entered.length >= n) done(); };
     state.sent = check; check();
   });
-  return { store, entered, commands, toasts, asked, state, arrives, runs, says, sentCount };
+  return { asks, store, entered, commands, toasts, asked, state, arrives, runs, says, sentCount };
 }

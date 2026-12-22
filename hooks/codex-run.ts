@@ -35,7 +35,7 @@ let status: GptStatus | undefined;
 let gpt: boolean | undefined; // the GPT switch as last read from $.store
 let loading: Promise<GptStatus> | undefined;
 
-// The GPT switch (on unless turned off, kept across chats; the rings' table and /gpt): off, no
+// The GPT switch (on unless turned off, kept across chats; the usage table and /gpt): off, no
 // GPT model is used unless the user names one, Codex is not read and the band shows no ChatGPT
 // meters. Read from the store each time, so a switch flipped in another chat holds here too.
 export async function gptOn($: EngineInterface): Promise<boolean> {

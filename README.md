@@ -413,7 +413,12 @@ Turn an idea into `docs/product.md` + a backlog, or update them later.
 
 Item rules: every item is a user-visible capability buildable in one `/task-readiness` run (≤ ~6
 acceptance criteria, otherwise split); dependencies first, then value; greenfield projects start
-with a `scaffold` item; 5–15 items for an MVP, the rest in the backlog's ideas section.
+with a `scaffold` item; 5–15 features for an MVP, the rest in the backlog's ideas section.
+
+**Health steps** go in the order by themselves, marked `(health)`, so the code stays good while
+features pile up: after every 5th feature a `tidy-<area>` (simplify what those features share, same
+behaviour, no drift in `AGENTS.md`), and right before a feature a missing check or an untangled
+file when the code shows the need. You see them in the draft and can drop them there.
 
 **Update** finds the right position for a new item, checks it against the product's non-goals
 (conflict → asks whether the non-goal changes or the item is dropped), never touches done or
@@ -427,7 +432,7 @@ with a pick list of new items; both apply through Update, so nothing changes wit
 
 ### /setup
 
-Make a project kit-ready. Idempotent: running it again only fills gaps.
+Make a project kit-ready. Idempotent: running it again fills gaps and proposes repairs for drift.
 
 It detects one of five situations:
 
@@ -449,6 +454,15 @@ It detects one of five situations:
 - makes sure `AGENTS.md` and `docs/` are not in `.gitignore`, and ignores `.claude/worktrees/`;
 - puts a check on copied code in a project in another language than JS/TS (see below);
 - asks the git mode and prepares parallel sessions (`.worktreeinclude`, `autoPort`, database line).
+
+**Drift.** At the start of a chat `check-env.cjs` looks at the repo's agent setup and stays silent
+when it is fine. Else Claude tells you in one line: a listed script that is gone, a `CLAUDE.md` that
+blocks `AGENTS.md`, an `AGENTS.md` that is missing (in a
+repo with ten or more commits of yours) or not in git, or one far over its length (root
+150 lines, nested 60). It changes nothing: `/setup` shows each repair and waits for your yes. Its
+full report also has smaller overruns (100 and 40), paths that seem gone and a parent `AGENTS.md`
+that repeats your own `CLAUDE.md`. No more of these lines in a repo:
+`git config kit.envCheck off`. Claude Code only, not in Codex.
 
 **Copied code.** `/setup` copies `check-copies.cjs` into the project's `tools/` or `scripts/` and adds
 it to `Quality:` in `AGENTS.md § Commands`, so `task-readiness` and the verifier run it by
@@ -1025,7 +1039,7 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   These figures measure the integration, not summary quality or guaranteed dollar savings.
 - **Auto-compact when the chat sits idle**: only while the band's Warm button reads
   `♨ Compact` for this chat (off by default). When a turn ends (not held by flow, no background
-  work, no prompt queued behind it) and the context is at or above half the window (capped at
+  work, no prompt queued behind it, no question to you: that context is kept warm whole) and the context is at or above half the window (capped at
   160k tokens), kit runs `/compact` after the chat sat idle for 50 minutes, with a toast saying
   why: where keep warm would send its first ping, so the details last as long as the prompt
   cache does (an hour) and the summary still reads that cache. Past the hour (a laptop that slept) it does not run: the
@@ -1054,26 +1068,29 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   started it, what was restored). `/kitcompact status` shows the state, the threshold and the latest rows;
   `/kitcompact on|off` sets the Warm button to Compact or back to Warm (`/autocompact` is Claude Code's own command). A compact that fails puts the button back on `♨ Warm`.
 - **The band** above the prompt, one line: usage at the left (see **Usage** below); at the
-  right the model with its effort and the profile mark, then the Limit and Warm buttons, and
-  rightmost the context figure. The profile mark and the context figure each open a menu in
+  right the model with its effort and the profile mark, then the Limit and Warm
+  buttons. The profile mark and the Limit and Warm buttons each open a menu in
   its own block above the band (hover to peek, press to keep it open):
   - **Profile menu**, on the model or the mark (`◔` `◑` `●` Lean, Balanced, Quality, `○`
     dim off): a row of profiles, the active one marked. Beside the mark the model and, as a
     filling block, the effort kit set for the last prompt, which can differ from the session
     setting in the app's model picker.
+  - **Model** in that menu, shown while a profile is on: `Auto` (kit suggests a model at the
+    first prompt), or a model of your plan to lock. Details under **Model and effort**.
   - **Effort** in that menu, shown only with the profile off: `Default` (the session's own),
     then low to max, the active one marked. A fixed effort only holds there (you then pick
     the model in the app's picker); it is kept for the next time the profile is off, over new
     chats and restarts. The engine lowers a level the model lacks.
-  - **Context menu**: **Compact** and **Clear**, run at once or when the running turn ends.
-  - **Limit**, a switch: `⏸ Off` (no pause; the default) or `⏸ Limit` (pause at the plan
-    limit, the cache warm while work is open).
-  - **Warm**, a switch a press cycles: `♨ Off` (no pings; the default; it reads `♨ Auto` while
-    Limit is on, since Limit still warms the cache while work is open) → `♨ Warm` (keep the
-    cache warm while idle; `♨×3` after it counts the pings) → `♨ Compact` (the same, and a
-    large context is compacted first); see Keep warm. Both are set apart, so Limit and Warm
-    can be on together, and kept per chat, over a reload or restart; a new chat starts with
-    both off.
+  - **Limit menu**, on `⏸`: `⏸ Auto` (the default: near the plan limit running work waits for
+    the reset, what you type goes through), `⏸ On` (everything waits, your prompts are kept)
+    or `⏸ Off` (nothing waits), with a line that says what the active one does; see Plan
+    limit pause.
+  - **Warm menu**, on `♨` (`♨×3` counts the pings). Its row **Cache**: `♨ Auto` (the default: the
+    cache kept warm while something is still to come), `♨ Warm` (whenever the chat is idle),
+    `♨ Compact` (the same, and a large context is compacted first) or `♨ Off` (never); see Keep
+    warm. Its row **Context**: **Compact now** and **Clear**, run at once or when the running
+    turn ends, and the context's size. Limit and Warm are kept per chat, over a reload or
+    restart.
 - **Model and effort**: the profile is **Lean**, **Balanced** or **Quality** (picked in the band's profile menu,
   or `/mode lean|balanced|quality|off`). The choice is kept across sessions. Each prompt is sorted (kit's own skills by name, the rest by a Haiku
   classifier) into question, routine, planning or heavy work, and the profile maps that to a
@@ -1104,28 +1121,52 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
 
   The first prompt of a chat (a new session or after `/clear`, not a resume) picks the model
   before it is sent: when it differs from the session's, you are asked to switch or stay (a switch sends every request to that model; the model picker keeps
-  showing the old one, the band shows the real one with the effort, e.g. `Opus 5.5 · medium`; picking another
+  showing the old one, the band shows the real one with the effort, e.g. `Opus 5.6 · medium`; picking another
   model with `/model` ends the switch; a switch is kept per session over a restart). Every
-  prompt sets the effort, unless one is locked. Mid-session the model is never switched and
+  prompt sets the effort. Mid-session the model is never switched and
   never asked about: a later prompt that needs a stronger one runs on the current model at
   xhigh (Haiku: high, since Haiku's xhigh can end a turn with no answer; never max, which costs
   up to 3 times xhigh for no better coding). Subagents get their own: `Explore` as question work, `kit:verifier` as planning work
   (a review: effort high, its model is its own), other built-in agents classified on their
   task. An explicit `model` or `effort` on the Agent call is kept.
 
-- **Plan limit pause**: only while the limit button reads `⏸ Limit` for this chat (`/limit on|off`).
-  When the 5-hour limit nears 100%, the chat pauses before
-  its next model request. The pause point is 95% on Pro and 98% on Max (a point is a far
+  **Lock the model, keep the effort automatic**: pick a model in the profile menu's Model row, or
+  `/mode model sonnet|opus|fable` (Fable on Max only). This chat switches at once; every new chat
+  takes it at its first prompt, without the model question. The lock is kept across sessions;
+  chats already running elsewhere keep their model. The effort still follows each prompt, and goes
+  to xhigh when the work asks for a stronger model than the locked one. Picking another model with
+  `/model` later in a chat wins there. `Auto` (or `/mode model auto`) lets go: this chat keeps its
+  model, the next one asks again. Subagents are not locked: they keep the profile's model for
+  their task. With the profile off the lock rests until a profile is on again.
+
+- **Plan limit pause**: near the end of the 5-hour limit a chat stops before its next model
+  request and goes on after the reset, so long work does not break off halfway. The band's Limit
+  menu (or `/limit`) sets per chat what waits:
+  - `⏸ Auto` (default for every new chat, `/limit auto`): work that runs on, so a turn you
+    started earlier, its subagents, and a turn that a background task or another chat wakes.
+    What you type near the limit or during the pause goes through, with the subagents and the
+    `/code-review` it starts; it can still run into the limit itself. That holds until the reset:
+    near the next limit it is running work like any other. A background task it leaves
+    behind waits again when it reports back. The cut work goes on after the reset; when you wrote
+    in between, Claude is told that your latest word goes first. An answer you pick on a question
+    card belongs to the turn that asked, so that turn still waits; your answer stays in the chat.
+    A verifier or reviewer that was cut counts as no answer yet. An idle chat shows no pause, and
+    nothing is kept or sent later in your name. **Resume now** holds until that reset. A run
+    without a screen (`claude -p`, the Agent SDK) is never paused by Auto.
+  - `⏸ On` (`/limit on`): everything, what you type too; that is kept and sent at the reset.
+  - `⏸ Off` (`/limit off`): nothing. It ends a pause and sends what was kept.
+
+  The pause point is 95% on Pro and 98% on Max (a point is a far
   bigger share of a Max window; `/mode plan` shows which plan kit reads), lower when the
   percentage climbs fast between two readings (other chats and agents count too: the figure
-  is account-wide), and 2 points (Pro) or 1 (Max) stay free. While paused, prompts and skill or prompt commands are kept and
+  is account-wide), and 2 points (Pro) or 1 (Max) stay free. While paused on `⏸ On`, prompts and skill or prompt commands are kept and
   replayed in order at the reset; commands run as commands. Local commands keep working.
   A built-in that already ran is not replayed; kit says its existing effects stand.
   Attachments are not kept, and the hold message says so. A person's prompt is replayed as
   their words; notifications and peer messages keep a plugin frame. A kept prompt that starts
   with `/` without being a command (a path) gets a `Kept prompt:` line before it, since a
   plugin may not send it as it stands.
-  The band shows `paused until 14:05`, and **Resume now** ends the pause by hand.
+  The band shows `paused until 14:05` (on Auto `work paused until 14:05`), and **Resume now** ends the pause by hand.
   A dropped or rejected replay stays kept with the items behind it; kit reports the reason
   and count. **Resume now** or `/limit resume` retries them without waiting on the replay.
   `/clear` or `/resume` drops the old chat's kept prompts and says how many were dropped; a
@@ -1133,10 +1174,10 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   still enter. A forked command (`/code-review`) that the pause cuts is kept and run again.
   A built-in prompt command kit does not know is not kept, and the hold message says so.
   A cut command kit cannot identify is not kept, and a toast says so.
-  `/limit [status|on|off|resume]` replies in text, also during a running turn and on
-  clients without the band. Empty or `status` shows Limit on or off, the pause time, the
-  kept count and the Warm button. `on` and `off` set the Limit button (`pause` still works
-  for on; it pauses near the 5-hour limit, not immediately); `/warm [on|off|compact]` sets Warm. `resume` ends a pause or retries kept prompts.
+  `/limit [status|auto|on|off|resume]` replies in text, also during a running turn and on
+  clients without the band. Empty or `status` shows Limit auto, on or off, the pause time, the
+  kept count and the Warm button. `auto`, `on` and `off` set the Limit button (`pause` still works
+  for on; it pauses near the 5-hour limit, not immediately); `/warm [auto|on|compact|off]` sets Warm. `resume` ends a pause or retries kept prompts.
   The prompt cache is kept warm meanwhile (see Keep warm), only when the reset is under
   5 hours away: further out, a cold start is cheaper. At the reset a cut-off turn continues
   by itself, ahead of the kept prompts.
@@ -1249,7 +1290,7 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   counts as empty; the meters are read from Codex at most every 10 minutes and again after each
   run). No room, no Codex or GPT off: a second plan is made here, a review goes to the Claude reviewer and
   a V3 review stays open until another family can run or you waive it. A model you name runs
-  anyway. **GPT off** (in the rings' table or `/gpt off`) reads nothing from Codex and hides its
+  anyway. **GPT off** (in the usage table or `/gpt off`) reads nothing from Codex and hides its
   meters; a GPT model you name still runs. While GPT is on, a GPT run may write without asking
   (that switch is the standing request); with it off, a write asks first. A GPT run returns its final message, the files it changed
   and a `thread` for a follow-up without a new brief (checked against the limits too, unless
@@ -1278,22 +1319,24 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   holds a family on a version (a new release that disappoints); `/gpt unpin terra` lets go.
 - **Keep warm**: keeps a chat's prompt cache alive while it waits. After 50 idle minutes (the
   cache lives an hour) a tiny request, a fork of the chat that replies "ok", reads the cached
-  context again and so renews it. The band's Limit and Warm buttons decide when:
-  - `⏸ Limit`: only while work is open: a plan-limit pause (when the reset is under
-    5 hours away), or a turn that ended with background work still running (subagents,
-    shells, workflows) or a wake-up or `/loop` still to come. A turn that ends with nothing
-    open stops it.
-  - `♨ Warm` (or `/warm`, `/warm on|off`): whenever the chat is idle, for a chat whose
-    context you want to keep; it stops after 24 hours without a turn.
-  - `♨ Compact` (or `/warm compact`): as Warm, and a context over the threshold is compacted
+  context again and so renews it. The band's Warm menu (or `/warm`) decides when:
+  - `♨ Auto` (default for every new chat, `/warm auto`): while something is still to come. That is
+    an answer that ends on a question to you, a turn that still runs (also one that waits on a
+    question card or a permission prompt), background work, a wake-up or `/loop`, or a
+    plan-limit pause whose reset is under 5 hours away. A finished answer lets the cache cool.
+    An answer that asks you something without ending on a question mark counts as finished.
+  - `♨ Warm` (`/warm on`): whenever the chat is idle, for a chat whose context you want to keep.
+  - `♨ Compact` (`/warm compact`): as Warm, and a context over the threshold is compacted
     once where the first ping would go, so the pings keep a small context warm (see
     Auto-compact).
-  - Both off (default for every new chat): never.
+  - `♨ Off` (`/warm off`): never, also not during a plan-limit pause.
 
-  Each ping costs a cache read of the whole context (0.05× the input price on Opus 5.5)
+  All of it stops after 24 hours without a turn; only with Limit on `⏸ On` does open work go on past that.
+
+  Each ping costs a cache read of the whole context (0.05× the input price on Opus 5.6)
   where a rebuild costs a cache write (2× for the 1-hour cache), so warm is cheaper when you
   return within about 33 hours; pings count toward your limits. A failed ping stops it
-  (the Warm button drops back to `♨ Off`; Limit stays as it is). A ping only goes out in the cache's last 10 minutes:
+  (Warm and Compact drop back to `♨ Auto`, which rests until the next turn). A ping only goes out in the cache's last 10 minutes:
   after a sleep (or any gap past the hour) the cache is already cold and a ping would pay the
   full rebuild, so none is sent until the chat runs again. The 24 hours count from your last
   turn, sleep included; a ping's own turn does not reset them.
@@ -1301,10 +1344,9 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
 - **`/band`** draws the band above the prompt again; folded (`[+]`)? `ctrl+x ctrl+a` unfolds it.
 - **Usage** at the band's left: the 5-hour and 7-day limits, updated after every turn. On a
   terminal as text: `5h 55%·2% 2h53m`, Claude's share, ChatGPT's dim beside it and Claude's
-  time until reset. In the desktop app (and wherever the app draws pictures) as one ring per
-  window, 5-hour then week, each with two arcs in the plan's colour: Claude outside, ChatGPT
-  inside. Beside a ring stands only Claude's time until reset (`5h –` or
-  `wk –` while there is none); pointing at the rings shows both plans in figures, with
+  time until reset. In the desktop app (and wherever the app draws pictures) as
+  `5h ● 55% ● 2% 2h53m`, each share behind a dot in its plan's colour (Claude orange, ChatGPT
+  green), then Claude's time until reset; pointing at it shows both plans by name, with
   the **GPT** switch (`on` / `off`, kept across chats; in a terminal `/gpt`). On Claude Max that
   table also has Claude's separate weekly Fable limit (`Fable wk 82%`; on a terminal `fable 82%` at
   the end of the line). Claude Code does not hand that figure to a mod, so kit asks its own
@@ -1454,6 +1496,8 @@ and grades what happened: files written, tools called, the order of calls, text 
 | `commit-no-push`                     | `/commit` commits but never pushes on its own                                                                       |
 | `setup-migrates-v1`                  | the v1 migration keeps real items/lessons and drops v1-only ones (judged by a model)                                |
 | `setup-empty-folder`                 | an empty folder runs the `/product` interview instead of stopping; nothing is written or scaffolded before approval |
+| `setup-reports-drift`                | a gone command and a blocking `CLAUDE.md` are named, and nothing is repaired without a yes                          |
+| `product-health-steps`               | a drafted backlog gets a health step between the features, and nothing is written before approval                   |
 | `setup-new-folder`                   | in a folder of projects, setup makes a new project folder and hands off, writes no docs there                       |
 | `lessons-nested`                     | a module-specific lesson lands in that module's `AGENTS.md`                                                         |
 | `seo-no-invented-volumes`            | without a tool or CSV every volume stays `unknown`; no number is made up                                            |
@@ -1497,7 +1541,7 @@ behind it can go. Eval runs use the CLI's own login: if they fail with `Not logg
 skills/<name>/SKILL.md            one workflow per skill
 skills/task-readiness/references/   spec-template.md (loaded on demand)
 skills/commit/scripts/            staging-check.js
-skills/setup/scripts/             migrate-v1.js, detect-tools.js (+ .test.cjs); check-copies.cjs (+ test): copied into projects
+skills/setup/scripts/             migrate-v1.js, detect-tools.js, check-env.cjs (+ .test.cjs); check-copies.cjs (+ test): copied into projects
 skills/scan/scripts/              seo-facts.js, seo-facts.test.cjs
 skills/perf/scripts/              gpu-cost.js, gpu-cost.test.cjs
 skills/verify-kit/scripts/        check-godot.cjs (+ test), check_visual.gd: copied into Godot projects

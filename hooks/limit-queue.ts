@@ -9,6 +9,10 @@ type Item = (
 
 const RESUME_PROMPT =
   "kit: the plan limit has reset. Continue where you stopped before the pause.";
+// Limit on Auto lets the person write on during a pause: the cut work may be done or dropped.
+const WRITTEN_SINCE =
+  " The user has written since: their latest word goes first, and if that work is done or " +
+  "dropped by now, say so in one line.";
 let kept: Item[] = [];
 // The item is both the worker lock and its identity across a chat being left.
 let sending: Item | null = null;
@@ -50,9 +54,10 @@ export function keepPrompt(e: PromptSubmitInput) {
   kept.push({ text, asUser });
 }
 
-export function keepResume() {
+export function keepResume(written: boolean) {
+  const text = written ? RESUME_PROMPT + WRITTEN_SINCE : RESUME_PROMPT;
   if (!kept.some((item) => item.resume))
-    kept.unshift({ text: RESUME_PROMPT, asUser: false, resume: true });
+    kept.unshift({ text, asUser: false, resume: true });
 }
 
 // A command kit runs reaches kit's own prompt.submit hook; a text prompt kit sends does not
@@ -83,19 +88,32 @@ const spawned = new Set<string>(); // subagents, which agent.spawn announced (au
 export function noteSpawned(agentId: string | undefined) {
   if (agentId) spawned.add(agentId);
 }
-let forkCuts = 0;
-export function noteCutStep(agentId: string) {
-  if (!spawned.has(agentId)) forkCuts += 1;
+const forks = new Map<string, number>(); // agents nobody spawned, by the order they were seen in
+let forkCuts: number[] = []; // each cut step's fork, by that order
+const cutAgents = new Set<string>(); // whose run the pause ended
+// Every request of an agent, cut or not.
+export function noteFork(agentId: string) {
+  if (!spawned.has(agentId) && !forks.has(agentId)) forks.set(agentId, forks.size);
 }
+export function noteCutStep(agentId: string) {
+  cutAgents.add(agentId);
+  const fork = forks.get(agentId);
+  if (fork !== undefined) forkCuts = [...forkCuts, fork];
+}
+// Its run ended: was that the pause's doing? Then its answer is kit's own line (register.tsx).
+export const wasCut = (agentId: string): boolean => cutAgents.delete(agentId);
 const prompted = new Set<string>(); // commands whose prompt reached the hook
 export function notePrompted(name: string) {
   prompted.add(name);
 }
-// Call before the command runs; the result, after it, counts the fork steps cut meanwhile.
+// Call before the command runs; the result, after it, counts the steps cut meanwhile of forks
+// first seen while it ran: an older one is not this command's.
 export function watchFork(name: string) {
   prompted.delete(name);
-  const before = forkCuts;
-  return () => (prompted.has(name) ? 0 : forkCuts - before);
+  const before = forkCuts.length;
+  const first = forks.size;
+  return () =>
+    prompted.has(name) ? 0 : forkCuts.slice(before).filter((f) => f >= first).length;
 }
 
 export function keepCommand(command: string, args: string) {

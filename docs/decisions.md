@@ -1,14 +1,42 @@
 <!-- format: newest first. Only decisions where an alternative was really rejected.
+
 ## YYYY-MM-DD · <decision>
 Why: <reason> · Rejected: <alternative + why not> · Superseded by: <link or —> -->
 
 # Decisions
+
+## 2026-12-22 · A script watches the agent environment; the backlog plans the tidying
+Why: `/setup` could repair drift but nobody re-ran it, so `check-env.cjs` says so at session start
+(only sure findings, silent otherwise, off per repo with `git config kit.envCheck off`), and
+`/product` puts a `tidy-<area>` step after every 5th feature · Rejected: a skill of its own (relies
+on remembering it); guessed paths in the session line (12 repos gave mostly false alarms); repairs
+without a yes; tidy steps only on a proven risk (a new project has no code to prove one in) ·
+Superseded by: —
 
 ## 2026-12-22 · A backlog item moves at the start of its task, by a line in the project
 Why: without a rule the chat moved an item unasked in some tasks and ignored it in others, so
 Todoist didn't show what was in progress; `Backlog auto: start` in `AGENTS.md § Backlog` is the
 standing yes, completing always waits for the user · Rejected: a hook or sync in the mod (it can't
 judge which item a task belongs to, or whether it is done) · Superseded by: —
+
+## 2026-12-22 · Limit starts on Auto: running work waits, what the person types goes through
+Why: Limit was off by default, so long work broke off at the 5-hour limit in every chat nobody had
+prepared; Auto pauses at the first request over the pause point that the person did not start there,
+and resumes it at the reset · A chat stored with Limit off reads as Auto (off was only the default),
+one with it on stays On · Rejected: On for every chat (it holds back what the person types, who may
+want the last points for it); one typed prompt ending the pause for the whole chat ("how far is it?"
+would set its subagents loose on the last points); keeping other prompts back on Auto (cut inside
+the chat they lose nothing); pausing `claude -p` too (the process ends at the cut, its work lost) ·
+Superseded by: —
+
+## 2026-12-22 · Warm starts on Auto and the band shows percentages
+Why: a chat that waits on the user is the one they come back to, so Auto (the default) keeps its
+cache warm while a turn runs, work is open or the answer ends on a question, and lets a finished
+chat cool; Compact leaves a context with an open question whole · Off now means never, a
+plan-limit pause included · The desktop app shows the context size itself, so the band dropped
+that figure and Compact now and Clear moved to the Warm menu · Rejected: Warm for every idle chat
+(pings count toward the limits); reading the app's orange dot (no mod API for it) ·
+Superseded by: —
 
 ## 2026-12-22 · A failing check raises Execute, no longer Verify
 Why: the first red run put V3 in the note while the gate kept its own level, so the chat ran a

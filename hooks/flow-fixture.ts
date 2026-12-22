@@ -36,7 +36,12 @@ export function world(
   let now = Date.parse("2026-10-27T12:00:00Z");
   on("session.id", async () => ({ value: "s1" }));
   on("clock.now", async () => ({ value: now }));
-  on("clock.after", async () => ({ value: undefined }));
+  // A timer of an hour or more (the plan-limit pause's reset) stays pending.
+  on("clock.after", (_$, e) =>
+    e.ms >= 60 * 60_000
+      ? new Promise<never>(() => {})
+      : Promise.resolve({ value: undefined }),
+  );
   on("session.root", async () => ({ value: repo.root }));
   on("session.usage", async () => ({
     value: {

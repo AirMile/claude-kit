@@ -10,7 +10,7 @@ const ROUTINE = LABELS.routine;
 
 test("flow sends a track note with a change task; a question gets none", async ($, on) => {
   const w = world(on, {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     label: QUESTION,
     labels: [HEAVY],
     change: CHANGE_LABELS.heavy,
@@ -26,7 +26,7 @@ test("flow sends a track note with a change task; a question gets none", async (
 
 test("flow works with the profile off and stays off the band", async ($, on) => {
   const w = world(on, {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     label: ROUTINE,
     change: CHANGE_LABELS.light,
     turns: 5,
@@ -40,18 +40,18 @@ test("flow works with the profile off and stays off the band", async ($, on) => 
 });
 
 test("a /task-readiness kit started on the user's click gets the profile's model and effort", async ($, on) => {
-  world(on, { model: "claude-opus-5-5", label: HEAVY, turns: 5, drawn: true });
+  world(on, { model: "claude-opus-5-6", label: HEAVY, turns: 5, drawn: true });
   const ui = await band($, on);
   await $.prompt.submit({
     text: "/kit:task-readiness login-form",
     origin: { kind: "plugin", name: "kit" } as never,
   });
-  expect(await runText(ui)).toContain("▆ Opus 5.5");
+  expect(await runText(ui)).toContain("▆ Opus 5.6");
 });
 
 test("/task-readiness <slug> is heavy again, whatever the classifier says", async ($, on) => {
   const w = world(on, {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     label: QUESTION,
     labels: [ROUTINE],
     change: CHANGE_LABELS.light,

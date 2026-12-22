@@ -2,6 +2,7 @@ import type { CommandSpec, EngineInterface, On } from "claude-code";
 
 import { agentCalls, askedEffort } from "./agent-effort";
 import { limitPrompt, limitStep } from "./limit-guard";
+import { promptGone } from "./limit-own";
 import { replayDropped, replayOf } from "./limit-queue";
 import {
   agentKind,
@@ -10,11 +11,15 @@ import {
   DEFAULT_MODE,
   type Effort,
   escalation,
+  family,
+  familyName,
   isMode,
   type Kind,
   kindOfLabel,
   LABELS,
   type Mode,
+  modelOf,
+  modelsFor,
   pick,
   type Profile,
   profileName,
@@ -23,12 +28,15 @@ import {
   subagentEffort,
 } from "./model-policy";
 import {
+  applyModelLock,
   askFirstModel,
   dropSwitch,
   effortLock,
+  modelLock,
   override,
   restoreSwitch,
   running,
+  setModelLock,
 } from "./model-switch";
 import { forgetPlan, getPlan, planCommand, planName } from "./plan";
 import { notePrompt } from "./auto-compact";
@@ -38,7 +46,8 @@ import { spawnRecorded } from "./spawn-record";
 // Picks model and effort before the model runs (it cannot change its own turn's effort):
 // - the first prompt of a chat (a new session or after /clear) picks a model from the profile,
 //   before the prompt is sent; when it differs from the session's, the user is asked to
-//   switch or stay, and a switch rewrites every main request;
+//   switch or stay, and a switch rewrites every main request; a locked model (the band's menu,
+//   /mode model) is taken instead, without asking;
 // - every prompt picks the effort (a short reply like "ja" keeps the kind of work it continues);
 //   a later prompt that needs a stronger model than the one running gets the stretch effort
 //   (model-policy.ts `escalation`), never a model question mid-session;
@@ -50,8 +59,8 @@ import { spawnRecorded } from "./spawn-record";
 export const modeCommand: CommandSpec = {
   name: "mode",
   description:
-    "Pick kit's model/effort profile (lean, balanced, quality, off) or Claude plan",
-  argumentHint: "[lean|balanced|quality|off | plan auto|pro|max]",
+    "Pick kit's model/effort profile (lean, balanced, quality, off), lock the model or set the Claude plan",
+  argumentHint: "[lean|balanced|quality|off | model auto|sonnet|opus|fable | plan auto|pro|max]",
   immediate: true,
 };
 
@@ -73,14 +82,48 @@ export async function getMode($: EngineInterface): Promise<Mode> {
 }
 
 export async function setMode($: EngineInterface, next: Mode) {
+  const was = await getMode($);
   mode = next;
   await $.store.set(STORE_KEY, next).catch(() => {});
   if (next === "off") {
     dropSwitch(false);
     effort = undefined;
+  } else if (was === "off") {
+    if (await applyModelLock($)) decided = true;
   }
   await showStatus($);
   $.ui.invalidate("ui.render");
+}
+
+// Locks every chat's model to a family from now on, this chat at once; undefined lets go, and
+// this chat keeps the model it runs. The profile still picks the effort.
+export async function lockModel($: EngineInterface, name: string | undefined) {
+  await setModelLock($, name);
+  if ((await getMode($)) !== "off" && (await applyModelLock($))) decided = true;
+  await showStatus($);
+}
+
+async function lockCommand($: EngineInterface, value: string) {
+  const plan = await getPlan($);
+  if (value === "auto") {
+    await lockModel($, undefined);
+    return "kit model: Auto. The profile picks it again from the next chat; this chat keeps its model.";
+  }
+  if (modelOf(plan, value)) {
+    await lockModel($, value);
+    const how =
+      (await getMode($)) === "off"
+        ? "The lock holds once a profile is on"
+        : "The effort stays automatic";
+    return `kit model: ${familyName(value)}, locked. ${how}.`;
+  }
+  const names = modelsFor(plan).map((m) => family(m));
+  return `kit model: ${await lockName($)}. Pick one: /mode model ${["auto", ...names].join("|")}`;
+}
+
+async function lockName($: EngineInterface) {
+  const lock = await modelLock($);
+  return lock ? `${familyName(lock)} (locked)` : "Auto";
 }
 
 async function kindOf(
@@ -128,7 +171,11 @@ async function profilePick(
   lastKind = ran;
   const p = pick(await getPlan($), profile, ran);
   if (await restoreSwitch($)) decided = true; // a reload kept the switch
-  if (!decided && !replay) {
+  if (!decided && (await modelLock($))) {
+    decided = true;
+    // A chat that already ran (a resume, a mod reload) keeps its model, as without a lock.
+    if ((await $.session.turns()) <= 1) await applyModelLock($);
+  } else if (!decided && !replay) {
     decided = true;
     await askFirstModel($, p.model);
   }
@@ -177,6 +224,7 @@ export function autoModel(on: On) {
       // A dropped prompt or a hidden notice (isMeta) starts no turn.
       if (ran.drop === undefined && !e.isMeta) decided = true;
       replayDropped(replay, ran.drop);
+      if (ran.drop !== undefined) promptGone(e);
       return ran;
     }
     const kind = (await kindOf($, e.text)) ?? "routine";
@@ -190,6 +238,7 @@ export function autoModel(on: On) {
       notes.length ? { ...e, context: [...(e.context ?? []), ...notes] } : e,
     );
     replayDropped(replay, ran.drop);
+    if (ran.drop !== undefined) promptGone(e);
     return ran;
   });
 
@@ -235,13 +284,14 @@ export function autoModel(on: On) {
     const arg = e.args.trim().toLowerCase();
     const [head, value = ""] = arg.split(/\s+/);
     if (head === "plan") return { text: await planCommand($, value) };
+    if (head === "model") return { text: await lockCommand($, value) };
     if (isMode(arg)) {
       await setMode($, arg);
       return { text: `kit profile: ${profileName(arg)}.` };
     }
     const now = await getMode($);
     return {
-      text: `kit profile: ${profileName(now)}, plan ${await planName($)}. Pick one: /mode ${[...PROFILES, "off"].join("|")}, or /mode plan auto|pro|max`,
+      text: `kit profile: ${profileName(now)}, model ${await lockName($)}, plan ${await planName($)}. Pick one: /mode ${[...PROFILES, "off"].join("|")}, /mode model auto|<model>, or /mode plan auto|pro|max`,
     };
   });
 }

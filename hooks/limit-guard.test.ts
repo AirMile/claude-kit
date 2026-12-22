@@ -31,7 +31,7 @@ function world(on: On, holds?: Record<string, unknown>, more: Record<string, unk
   );
   on("ui.toast", async (_$, e) => {
     toasts.push(String(e.text));
-    if (String(e.text).includes("keep warm stopped")) seen.pingStopped();
+    if (String(e.text).includes("keep warm is back on Auto")) seen.pingStopped();
     seen.toast(String(e.text));
     return { value: undefined };
   });
@@ -96,7 +96,7 @@ test("near the limit the chat pauses and keeps new prompts for the reset", async
 });
 
 test("on Max a chat keeps going at 97% and pauses at 98%; Pro paused at 97% already", async ($, on) => {
-  const w = world(on, { s1: { limit: true, warm: "off" } }, { plan: "max" });
+  const w = world(on, { s1: { limit: "on", warm: "off" } }, { plan: "max" });
   await $.session.measure(measure(97));
   expect(w.toasts.some((t) => t.includes("paused until"))).toBe(false);
   expect((await $.prompt.submit(TYPED)).drop).toBe(undefined);
@@ -104,10 +104,10 @@ test("on Max a chat keeps going at 97% and pauses at 98%; Pro paused at 97% alre
   expect(w.toasts.some((t) => t.includes("paused until"))).toBe(true);
 });
 
-// Only the Limit switch pauses: off (the default), also with Warm on, keeps the chat going.
+// Off, also with Warm on, keeps the chat going.
 for (const warm of ["off", "warm", "compact"])
   test(`a chat with Limit off and Warm on ${warm} never pauses`, async ($, on) => {
-    const w = world(on, { s1: { limit: false, warm } });
+    const w = world(on, { s1: { limit: "off", warm } });
     await $.session.measure(measure(97));
     expect(w.toasts.some((t) => t.includes("paused until"))).toBe(false);
     const r = await $.prompt.submit(TYPED);
@@ -117,28 +117,28 @@ for (const warm of ["off", "warm", "compact"])
 test("/warm keeps the hold with keep warm for this chat", async ($, on) => {
   const w = world(on);
   await $.command.run({ command: "warm", args: "on" } as never);
-  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "warm" } });
+  expect(w.store.limitHold).toEqual({ s1: { limit: "auto", warm: "warm" } });
   await $.command.run({ command: "warm", args: "compact" } as never);
-  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "compact" } });
+  expect(w.store.limitHold).toEqual({ s1: { limit: "auto", warm: "compact" } });
   await $.command.run({ command: "warm", args: "off" } as never);
-  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "off" } });
+  expect(w.store.limitHold).toEqual({ s1: { limit: "auto", warm: "off" } });
 });
 
 test("Limit and Warm are set apart: both on pauses, and /warm leaves Limit alone", async ($, on) => {
   const w = world(on);
   await $.command.run({ command: "limit", args: "on" } as never);
   await $.command.run({ command: "warm", args: "on" } as never);
-  expect(w.store.limitHold).toEqual({ s1: { limit: true, warm: "warm" } });
+  expect(w.store.limitHold).toEqual({ s1: { limit: "on", warm: "warm" } });
   await $.session.measure(measure(97));
   expect(w.toasts.some((t) => t.includes("paused until"))).toBe(true);
   await $.command.run({ command: "warm", args: "off" } as never);
-  expect(w.store.limitHold).toEqual({ s1: { limit: true, warm: "off" } });
+  expect(w.store.limitHold).toEqual({ s1: { limit: "on", warm: "off" } });
   expect((await $.prompt.submit(TYPED)).drop ?? "").toContain("this prompt is sent at"); // still paused
   await $.command.run({ command: "limit", args: "off" } as never);
-  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "off" } });
+  expect(w.store.limitHold).toEqual({ s1: { limit: "off", warm: "off" } });
 });
 
-test("a failed keep-warm ping drops Warm to off and leaves Limit off", async ($, on) => {
+test("a failed keep-warm ping drops Warm to Auto and leaves Limit alone", async ($, on) => {
   const w = world(on);
   on("model.fork", async () => ({
     value: { isAnswered: false, reason: "api-error" },
@@ -150,11 +150,11 @@ test("a failed keep-warm ping drops Warm to off and leaves Limit off", async ($,
   w.clock.tick();
   await stopped;
   await $.session.measure(measure(50)); // reads the chat's hold again
-  expect(w.store.limitHold).toEqual({ s1: { limit: false, warm: "off" } });
+  expect(w.store.limitHold).toEqual({ s1: { limit: "auto", warm: "auto" } });
 });
 
 test("a failed ping with Limit and Warm both on drops Warm and keeps Limit", async ($, on) => {
-  const w = world(on, { s1: { limit: true, warm: "warm" } });
+  const w = world(on, { s1: { limit: "on", warm: "warm" } });
   on("model.fork", async () => ({
     value: { isAnswered: false, reason: "api-error" },
   }) as never);
@@ -164,7 +164,7 @@ test("a failed ping with Limit and Warm both on drops Warm and keeps Limit", asy
   w.clock.tick();
   await stopped;
   await $.session.measure(measure(50));
-  expect(w.store.limitHold).toEqual({ s1: { limit: true, warm: "off" } });
+  expect(w.store.limitHold).toEqual({ s1: { limit: "on", warm: "auto" } });
 });
 
 for (const reason of ["clear", "resume"])
@@ -247,7 +247,7 @@ test("a failed ping sends nothing that was kept", async ($, on) => {
   const stopped = new Promise<void>((done) => (w.seen.pingStopped = done));
   w.clock.tick();
   await stopped;
-  await $.session.measure(measure(50)); // reads the hold again: Off now
+  await $.session.measure(measure(50)); // reads the hold again: Auto now
   const r = await $.command.run({ command: "limit", args: "" } as never);
   expect(r.text ?? "").toContain("2 kept, not sent");
   expect(w.entered).toEqual([]);

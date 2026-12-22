@@ -22,16 +22,15 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
 - **Usage**: usage figures
 - **Theme pane**: the tool `mcp__kit__theme_view` (`hooks/theme-view.tsx`) that `/theme` calls to
   open its pane
-- **Band**: the band above the prompt (`hooks/kit-band.tsx`: one line of usage, the Limit button
-  (off (default) or on: pause + warm while work is open) and the Warm button a press cycles (Off
-  (default; reads Auto while Limit is on), Warm, Compact), both per chat; the profile
-  menu (profile and effort) and the context menu in `hooks/band-menus.tsx`, the plan meters in
-  `hooks/band-meters.tsx`: text on a terminal, elsewhere a 5h and a week ring of Claude and
-  ChatGPT (the pure `hooks/band-rings.ts`; a plan switched off leaves the ring, its figures stay in
-  the table) with the GPT switch in their hover table, and Claude's weekly Fable limit, read from
+- **Band**: the band above the prompt (`hooks/kit-band.tsx`: one line of usage, the Limit
+  and Warm buttons, both per chat; the profile
+  menu (profile and effort), the Limit menu (Auto (default), On, Off) and the Warm menu (Auto (default), Warm, Compact, Off; Compact now and
+  Clear) in `hooks/band-menus.tsx`, the plan meters in
+  `hooks/band-meters.tsx`: per window the shares of Claude and ChatGPT (GPT switched off leaves the line, its figures stay
+  in the table) with the GPT switch in their hover table, and Claude's weekly Fable limit, read from
   `claude -p /usage --safe-mode` in `hooks/fable-usage.ts`)
 - **Model and effort**: model/effort per prompt and subagent (`hooks/auto-model.ts` on the pure
-  `hooks/model-policy.ts`, switches kept by `hooks/model-switch.ts`, the Claude plan in
+  `hooks/model-policy.ts`, switches and the model lock kept by `hooks/model-switch.ts`, the Claude plan in
   `hooks/plan.ts`, `/mode`; every started subagent noted and logged by `hooks/spawn-record.ts`)
 - **Flow**: flow (`hooks/flow.ts` on the pure `hooks/flow-policy.ts`, `hooks/flow-check.ts`,
   `hooks/flow-runners.ts`, `hooks/flow-required.ts`, `hooks/flow-listed.ts` and `hooks/flow-log.ts`,
@@ -95,7 +94,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   classifiers in `hooks/flow-prompt.ts`, the explore label in `hooks/explore-first.ts`)
 - **Read budgets**: read budgets (`hooks/read-budget.ts`, observed by `hooks/read-watch.ts`)
 - **Limit pause**: a pause before the plan limit with cache keep-alive (`hooks/limit-guard.ts` on
-  the pure `hooks/limit-policy.ts`, kept prompts and command replay in `hooks/limit-queue.ts`, text
+  the pure `hooks/limit-policy.ts`, on Auto only for work the person did not start there:
+  `hooks/limit-own.ts`; which turn flow judges during a pause in `hooks/limit-flow.ts`; both settings per chat in `hooks/limit-hold.ts`, kept prompts and command replay in `hooks/limit-queue.ts`, text
   control with `/limit` and `/warm` in `hooks/limit-command.ts`)
 - **Keep warm**: keep-alive forks by hand or for the pause (`hooks/keep-warm.ts`)
 - **Band command**: `/band`.

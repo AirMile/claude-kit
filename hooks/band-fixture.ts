@@ -1,7 +1,7 @@
 import type { On } from "claude-code";
 import type { TestBody } from "claude-code/testing";
 
-// The world beneath the band for its rings: Claude's and ChatGPT's limits, and the CLI
+// The world beneath the band for its meters: Claude's and ChatGPT's limits, and the CLI
 // answering `/usage`. kit's own mod is loaded around the test.
 const NOW = Date.parse("2026-10-27T12:00:00Z");
 
@@ -41,7 +41,7 @@ export function bandWorld(
   });
   on("session.root", async () => ({ value: "/p/app" }));
   on("session.id", async () => ({ value: "s1" }));
-  on("session.model", async () => ({ value: "claude-sonnet-5-5" }));
+  on("session.model", async () => ({ value: "claude-sonnet-5-6" }));
   on("session.turns", async () => ({ value: 0 }));
   on("session.usage", async () => ({
     value: {

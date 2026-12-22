@@ -6,6 +6,7 @@ import type {
 
 import { flowSpawned } from "./flow";
 import { log } from "./flow-store";
+import { agentStarts } from "./limit-own";
 import { noteSpawned } from "./limit-queue";
 
 // What every started subagent leaves behind, whichever way auto-model.ts's agent.spawn hook
@@ -19,6 +20,7 @@ export async function spawnRecorded(
 ): Promise<AgentSpawnResult> {
   if (started.deny !== undefined) return started; // refused: nothing started
   noteSpawned(started.agentId);
+  agentStarts(started.agentId, e.parentAgentId, e.workflow?.runId);
   await flowSpawned($, started.agentId, e.subagentType, e.prompt, {
     model: started.model,
     fork: e.fork,

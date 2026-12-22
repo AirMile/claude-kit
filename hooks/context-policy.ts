@@ -1,6 +1,6 @@
 // When the main chat compacts itself, pure: only while the chat's Warm switch reads Compact
 // (limit-policy.ts), once the chat has sat idle after a turn that ended (not held, no background
-// work), with the context at or above half the window capped at an absolute limit, and not
+// work) and asked the user nothing, with the context at or above half the window capped at an absolute limit, and not
 // within a few turns of the last compaction. It waits as long as keep warm does before its
 // first ping: the details stay as long as the prompt cache lives, the compact reads that cache
 // just before its hour is over, and keep warm then renews a small context instead of a large
@@ -38,12 +38,13 @@ export const threshold = (window: number): number =>
 
 export type Decision = {
   compact: boolean;
-  reason: "off" | "no boundary" | "no reading" | "cooldown" | "below" | "over";
+  reason: "off" | "no boundary" | "question" | "no reading" | "cooldown" | "below" | "over";
 };
 
 export function shouldCompact(i: {
   on: boolean;
   boundary: boolean;
+  asks?: boolean; // a question waits on the user: its details must stay
   used: number;
   window: number;
   turn: number;
@@ -51,6 +52,7 @@ export function shouldCompact(i: {
 }): Decision {
   if (!i.on) return { compact: false, reason: "off" };
   if (!i.boundary) return { compact: false, reason: "no boundary" };
+  if (i.asks) return { compact: false, reason: "question" };
   if (!(i.used > 0)) return { compact: false, reason: "no reading" };
   if (
     i.lastCompactTurn !== undefined &&

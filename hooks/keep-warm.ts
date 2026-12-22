@@ -8,17 +8,16 @@ import {
 
 // Keeps this chat's prompt cache warm: after 50 idle minutes (the cache lives an hour) a
 // tiny fork of the chat ("reply with only ok") reads the whole cached prefix again, which
-// renews it. Each ping costs a cache read of the context, never zero. When, the band's two
-// switches decide (limit-guard.ts mirrors them here with syncHold; wantsPing in limit-policy.ts):
-// - Limit: while work is open, a plan-limit pause near its reset (limit-guard.ts) or a turn
-//   that ended with background work or a wake-up pending (noteStop, from classic.Stop);
-// - Warm (or /warm): whenever the chat is idle, until a day without a turn; on Compact a
-//   context over the threshold is compacted first (auto-compact.ts), then kept warm.
+// renews it. Each ping costs a cache read of the context, never zero. When, the chat's Limit and
+// Warm settings decide (limit-hold.ts mirrors them here with syncHold; wantsPing in
+// limit-policy.ts). Auto needs to know whether something is still to come: a turn that runs
+// (noteTurnStart to noteTurnEnd; a question card or a permission prompt holds it open), or one
+// that ended with background work, a wake-up or a question to the user (noteStop).
 
 export const warmCommand: CommandSpec = {
   name: "warm",
-  description: "Keep this chat's prompt cache warm while it is idle (on/off/compact)",
-  argumentHint: "[on|off|compact]",
+  description: "Keep this chat's prompt cache warm while it is idle (auto/on/compact/off)",
+  argumentHint: "[auto|on|compact|off]",
   immediate: true,
 };
 
@@ -29,8 +28,10 @@ const TICK_MS = 5 * 60_000; // a ping lands within 55 idle minutes
 
 type Timer = ReturnType<EngineInterface["clock"]["after"]>;
 
-let hold: Hold = DEFAULT_HOLD; // this chat's, set by limit-guard.ts
+let hold: Hold = DEFAULT_HOLD; // this chat's, set by limit-hold.ts
 let openWork = false;
+let running = false; // a main-chat turn runs
+let asks = false; // the last answer ended on a question to the user
 let lastTurn = 0; // when the chat last ended a turn
 let pauseUntil: number | null = null; // set while limit-guard holds the chat
 let pauseRefused = false; // a ping during the pause hit the limit: no more
@@ -53,20 +54,48 @@ export async function noteActive($: EngineInterface) {
   lastActive = await $.clock.now();
 }
 
-// A main-chat turn ended (classic.Stop): is work still open that will wake it?
-export async function noteStop($: EngineInterface, open: boolean) {
+// A main-chat turn starts, which answers whatever the last one asked.
+export async function noteTurnStart($: EngineInterface) {
+  if (pinging) return;
+  running = true;
+  asks = false;
+  lastTurn = await $.clock.now();
+  ensureTicker($);
+}
+
+// It ended, whatever the reason (turn.complete): an aborted one raises no Stop.
+export function noteTurnEnd() {
+  if (!pinging) running = false;
+}
+
+// This chat was left (/clear, /resume): nothing of it is still to come.
+export function resetWarm() {
+  running = openWork = asks = false;
+}
+
+// The last answer waits on the user: auto-compact.ts then leaves the context whole.
+export const waitsOnUser = () => asks;
+
+// A main-chat turn ended (classic.Stop): is work still open that will wake it, or does its
+// answer end on a question?
+export async function noteStop(
+  $: EngineInterface,
+  open: boolean,
+  question: boolean,
+) {
   if (pinging) return;
   lastTurn = await $.clock.now();
   openWork = open;
-  if (open) ensureTicker($);
+  asks = question;
+  if (open || question) ensureTicker($);
 }
 
 export const warmHold = () => hold;
 
-// Limit starts the ticker once work is open (noteStop, warmForPause); Warm at once.
+// Auto starts the ticker with a turn (noteTurnStart), Warm and Compact at once.
 export function syncHold($: EngineInterface, next: Hold) {
   hold = next;
-  if (next.warm !== "off") ensureTicker($);
+  if (next.warm === "warm" || next.warm === "compact") ensureTicker($);
 }
 
 export function warmForPause($: EngineInterface, until: number) {
@@ -93,6 +122,8 @@ async function tick($: EngineInterface) {
   const state = {
     hold,
     openWork,
+    running,
+    asks,
     pauseUntil,
     pauseRefused,
     lastTurn,
@@ -110,13 +141,14 @@ async function tick($: EngineInterface) {
     pings += 1;
   } else if (r?.reason === "api-error") {
     // The limit (or the API) refused it: retrying every 5 minutes would not help.
-    // Warm drops back to off (Limit stays as it is); limit-guard.ts sees that and stores it.
+    // Auto rests until the next turn, and Warm and Compact drop back to it; limit-hold.ts
+    // sees that and stores it.
     if (pauseUntil !== null) pauseRefused = true;
     else {
-      openWork = false; // Limit's own pings stop too
-      if (hold.warm !== "off") {
-        hold = { ...hold, warm: "off" };
-        $.ui.toast("kit: keep warm stopped, a ping failed (api error).");
+      resetWarm();
+      if (hold.warm === "warm" || hold.warm === "compact") {
+        hold = { ...hold, warm: "auto" };
+        $.ui.toast("kit: keep warm is back on Auto, a ping failed (api error).");
       }
     }
   }

@@ -30,9 +30,17 @@ import { compaction } from "./compaction";
 import { pinCommand, pins } from "./pins";
 import { recent } from "./recent";
 import { bandCommand, bandUsage, kitBand } from "./kit-band";
-import { noteStop, warmCommand } from "./keep-warm";
+import { noteStop, noteTurnEnd, resetWarm, warmCommand } from "./keep-warm";
 import { limitCommand } from "./limit-command";
-import { leavePause, limitCommandWatch, noteLimits } from "./limit-guard";
+import {
+  leavePause,
+  limitCommandWatch,
+  limitCutTurn,
+  noteLimits,
+} from "./limit-guard";
+import { onlyAsked } from "./limit-flow";
+import { turnEnds } from "./limit-own";
+import { wasCut } from "./limit-queue";
 import { untilReset, type Usage } from "./band-meters";
 import { readFable } from "./fable-usage";
 import { getPlan } from "./plan";
@@ -49,9 +57,10 @@ import { syncWindows } from "./window-sync";
 // - The theme pane, whose tool the theme skill calls with data (theme-view).
 // - Model and effort picked per prompt and per subagent from a profile (auto-model), chosen
 //   in the band above the prompt or with /mode.
-// - A pause before the plan limit runs out (limit-guard), and the cache kept warm while work
-//   is open or, on Warm, while the chat is idle (keep-warm), a large context compacted first on
-//   Compact (auto-compact); the band's Limit and Warm buttons, or /limit and /warm, per chat.
+// - A pause before the plan limit runs out (limit-guard), on Auto only for work the person did
+//   not start there (limit-own), and the cache kept warm while something is still to come or, on
+//   Warm, while the chat is idle (keep-warm), a large context compacted first on Compact
+//   (auto-compact); the band's Limit and Warm buttons, or /limit and /warm, per chat.
 // - delegate: a review or second plan handed to GPT through Codex (on Claude Pro the rest too),
 //   ChatGPT's meters in the band while GPT is on, /gpt (delegate).
 // - run_task: a GPT change, host checks and repairs on the same thread (task-runner).
@@ -91,12 +100,12 @@ async function refresh($: EngineInterface, figures?: Figures) {
       });
   }
   // ChatGPT's windows and the Fable limit are drawn by the band from what was last read
-  // (kit-band.tsx): here they are only read again when old. Where rings are drawn, their hover
+  // (kit-band.tsx): here they are only read again when old. Outside a terminal, the hover
   // table shows GPT switched off too, so it is read there (a meter read runs no model); a
   // terminal shows GPT only while it is on.
   const surfaces = await $.session.surfaces().catch(() => []);
-  const rings = surfaces.some((s) => s !== "terminal");
-  if (rings || (await gptOn($))) void gptStatus($);
+  const hasTable = surfaces.some((s) => s !== "terminal");
+  if (hasTable || (await gptOn($))) void gptStatus($);
   // In the background; a new reading is drawn as it arrives. Only Max has a Fable limit of its
   // own, and only a subscription reports a week; without a band nobody sees it.
   const week = usage.rateLimits.some((r) => r.kind === "seven_day");
@@ -159,6 +168,7 @@ export const register: Register = (on) => {
   // figure now, or the band keeps showing it in the fresh chat.
   on("session.end", async ($, e, next) => {
     if (e.reason === "clear" || e.reason === "resume") leavePause($);
+    if (e.reason === "resume") resetWarm();
     if (e.reason === "clear") {
       resetAutoCompact();
       await resetFlow($);
@@ -179,25 +189,31 @@ export const register: Register = (on) => {
     return next(e);
   });
 
-  // A main-chat turn ended: background work or a wake-up still to come keeps the cache warm.
+  // A main-chat turn ended: background work, a wake-up or a question to the user keeps the
+  // cache warm.
   on("classic.Stop", async ($, e, next) => {
     const ran = await next(e);
     if (e.agent_id) return ran;
     const open = !!e.background_tasks?.length || !!e.session_crons?.length;
-    // Flow holds a turn that ends with changes but no check; background work wakes it later.
+    // Flow holds a turn that ends with changes but no check; background work wakes it later, and
+    // the reset one the plan-limit pause cut.
+    const cut = limitCutTurn();
+    // A question typed during the pause is no moment to judge the work that waits either.
+    const waits = cut || (await onlyAsked($));
     const hold =
-      open || ran.block
+      open || waits || ran.block
         ? await flowTurnEnd($).then(() => undefined) // its readiness block still counts
         : await flowStop($, e.last_assistant_message);
+    const question = endsOnQuestion(e.last_assistant_message);
     noteBoundary(
       boundaryOf({
-        goesOn: !!hold || open || !!ran.block,
+        goesOn: !!hold || open || waits || !!ran.block,
         closed: flowClosed(),
-        question: endsOnQuestion(e.last_assistant_message),
+        question,
       }),
     );
     if (hold) return { ...ran, block: hold };
-    await noteStop($, open);
+    await noteStop($, open, question && !ran.block);
     return ran;
   });
 
@@ -205,8 +221,14 @@ export const register: Register = (on) => {
   // a main-chat answer may let the chat compact itself once idle (auto-compact.ts).
   on("turn.complete", async ($, e, next) => {
     const done = await next(e);
-    if (e.agentId) await flowAnswer($, e.agentId, e.answer, e.reason);
-    else if (e.reason === "answer") await afterTurn($);
+    if (!e.agentId) {
+      noteTurnEnd();
+      turnEnds(e.turnId);
+    }
+    if (e.agentId) {
+      // One the plan-limit pause cut gave no answer: flow goes on waiting for it.
+      if (!wasCut(e.agentId)) await flowAnswer($, e.agentId, e.answer, e.reason);
+    } else if (e.reason === "answer") await afterTurn($);
     return done;
   });
 

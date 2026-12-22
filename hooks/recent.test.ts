@@ -31,7 +31,7 @@ function world(on: On) {
   };
   on("session.id", async () => ({ value: s.id }));
   on("session.root", async () => ({ value: "/p/app" }));
-  on("session.model", async () => ({ value: "claude-opus-5-5" }));
+  on("session.model", async () => ({ value: "claude-opus-5-6" }));
   on("session.turns", async () => ({ value: 3 }));
   on("session.usage", async () => ({
     value: { startedAt: 0, context: { window: 200_000 }, rateLimits: [] },

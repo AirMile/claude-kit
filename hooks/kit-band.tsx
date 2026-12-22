@@ -2,15 +2,18 @@ import type { CommandSpec, EngineInterface, On } from "claude-code";
 
 import { getMode, runState } from "./auto-model";
 import {
-  contextMenu,
+  LIMIT_LABEL,
+  limitMenu,
   type Menu,
   PROFILE_MARK,
   profileMenu,
+  WARM_LABEL,
+  warmMenu,
 } from "./band-menus";
 import {
   gptMeters,
+  meterFigures,
   meterLine,
-  meterRings,
   meterRows,
   NO_FIGURES,
   shownRows,
@@ -20,30 +23,31 @@ import {
 import { gptCached, gptOn, gptStatus, setGptOn } from "./codex-run";
 import { fableCached } from "./fable-usage";
 import { warmInfo } from "./keep-warm";
-import {
-  getHold,
-  limitInfo,
-  resumeNow,
-  setLimit,
-  setWarm,
-} from "./limit-guard";
+import { limitInfo, resumeNow, setLimit } from "./limit-guard";
+import { getHold, setWarm } from "./limit-hold";
 import { limitCommandRun, warmCommandRun } from "./limit-command";
 import { planCompact } from "./auto-compact";
-import { nextWarm, type Warm, warmShown } from "./limit-policy";
-import { type Effort, displayName, effortLabel } from "./model-policy";
+import type { Warm } from "./limit-policy";
+import {
+  type Effort,
+  displayName,
+  effortLabel,
+  modelsFor,
+} from "./model-policy";
+import { modelLock } from "./model-switch";
 import { getPlan } from "./plan";
 
 // The band above the prompt, one line that never wraps, an open menu (a bordered
 // block) above it: shown while the pointer rests on its button, kept open by a press. Left:
-// plan usage (band-meters.tsx: text on a terminal, elsewhere a 5h and a week ring of both
-// plans, whose table holds the GPT switch and the weekly Fable limit; register.tsx measures after each turn).
+// plan usage (band-meters.tsx: per window both plans' shares, on a terminal in its own form;
+// elsewhere a table names them and holds the GPT switch and the weekly Fable limit; register.tsx
+// measures after each turn).
 // Right, in this order: the effort main requests run at, the model and the profile's mark
 // (◔ ◑ ● for Lean, Balanced, Quality from auto-model.ts, ○ dim for off), together opening the
-// profile menu with the profiles and, with the profile off, the efforts; the chat's two
-// switches (limit-guard.ts): Limit, on or off (pause at the plan limit, the cache warm while
-// work is open), and Warm, which a press cycles: off, Warm (warm while idle, keep-warm.ts) or
-// Compact (warm, a large context compacted first, auto-compact.ts), with the pings so far; and
-// rightmost the context figure, opening Compact and Clear, run just after the press. The
+// profile menu with the profiles and the models to lock (the efforts with the profile off); the
+// chat's Limit, opening its menu (limit-guard.ts: what waits near the plan limit); and Warm with
+// the pings so far, opening its menu: when the cache is kept warm (keep-warm.ts,
+// auto-compact.ts), and the context's size with Compact now and Clear, run just after the press. The
 // plan-limit pause with Resume now (limit-guard.ts) follows on its own line. It yields to a
 // survey. /band draws it again; /warm and /limit set the switches in text.
 
@@ -51,13 +55,6 @@ export const bandCommand: CommandSpec = {
   name: "band",
   description: "Show kit's band above the prompt (usage, model, switches)",
   immediate: true,
-};
-
-const WARM_LABEL: Record<Warm | "auto", string> = {
-  off: "♨ Off",
-  auto: "♨ Auto", // Warm off with Limit on: Limit warms while work is open
-  warm: "♨ Warm",
-  compact: "♨ Compact",
 };
 
 let menu: Menu | null = null; // the unfolded menu row
@@ -83,8 +80,8 @@ async function switchGpt($: EngineInterface, next: boolean) {
   redraw();
 }
 
-// The Warm button: on Compact the turn that just ended is planned too (auto-compact.ts).
-async function pressWarm($: EngineInterface, next: Warm) {
+// A pick in the Warm menu: on Compact the turn that just ended is planned too (auto-compact.ts).
+async function pickWarm($: EngineInterface, next: Warm) {
   await setWarm($, next);
   if (next === "compact") await planCompact($);
 }
@@ -99,7 +96,10 @@ export function kitBand(on: On) {
     const pause = await limitInfo($);
     const hold = await getHold($);
     const gpt = await gptOn($);
-    const fable = (await getPlan($)) === "max" ? fableCached() : undefined;
+    const plan = await getPlan($);
+    const models = modelsFor(plan);
+    const lock = await modelLock($);
+    const fable = plan === "max" ? fableCached() : undefined;
     const ctx = usage.find((u) => u.label === "ctx");
     // ChatGPT's figures come from their last read, so a switch shows them at once.
     const time = await $.clock.now();
@@ -109,9 +109,9 @@ export function kitBand(on: On) {
       ...gptMeters(codex?.error ? undefined : codex?.limits, time),
     ]);
     const rows = read.length || e.surface === "terminal" ? read : NO_FIGURES;
-    // The rings and the line leave GPT out while it is off; their table keeps the figures.
+    // The line leaves GPT out while it is off; its table keeps the figures.
     const drawn = shownRows(rows, gpt);
-    const ringRows = drawn.length ? drawn : NO_FIGURES;
+    const shown = drawn.length ? drawn : NO_FIGURES;
     const flip = () => {
       void switchGpt($, !gpt);
     };
@@ -129,17 +129,29 @@ export function kitBand(on: On) {
     // Each menu is drawn: the pressed one open, the others hidden until the pointer rests on
     // their button (or on the menu itself), which shares its hover scope. A press still opens
     // it for the keyboard.
-    const MENUS: Menu[] = ["usage", "profile", "ctx"];
+    const MENUS: Menu[] = ["usage", "profile", "limit", "warm"];
     const bodyOf = (m: Menu) => {
-      // "usage" is the rings' figures: only where rings are drawn.
+      // "usage" names the line's figures; a terminal's line has no menu.
       if (m === "usage")
         return (
           e.surface !== "terminal" && usageTable(ui, rows, gpt, flip, fable)
         );
       const state = { ui: $.ui.resolve(e), done };
-      if (m === "ctx") return contextMenu($, state);
+      if (m === "limit")
+        return limitMenu({
+          ...state,
+          limit: hold.limit,
+          pick: (limit) => setLimit($, limit),
+        });
+      if (m === "warm")
+        return warmMenu($, {
+          ...state,
+          warm: hold.warm,
+          context: ctx?.value,
+          pick: (warm) => pickWarm($, warm),
+        });
       const effort = run.effort as Effort | undefined;
-      return profileMenu($, { ...state, mode: now, effort });
+      return profileMenu($, { ...state, mode: now, effort, lock, models });
     };
     const menus = MENUS.map((m) => {
       const body = bodyOf(m);
@@ -147,7 +159,7 @@ export function kitBand(on: On) {
       const open = menu === m;
       // The blank line below the block belongs to the hovered Box (padding, not margin), so the
       // pointer crossing it from the button keeps the menu shown. Each block sits above its
-      // button: the usage menu at the left, the profile and context menus at the right.
+      // button: the usage menu at the left, the others at the right.
       return (
         <Box
           key={`kit-menu-${m}`}
@@ -174,7 +186,7 @@ export function kitBand(on: On) {
       <Box key="kit-meters" gap={2}>
         {e.surface === "terminal"
           ? meterLine(ui, drawn, fable)
-          : meterRings($.ui.resolve(e), ringRows)}
+          : meterFigures(ui, shown)}
       </Box>
     );
     // A trigger (a button, for the profile with the model beside it) in a Box that joins its
@@ -212,28 +224,22 @@ export function kitBand(on: On) {
                 />
               </Box>,
             )}
-            <Button
-              key="kit-limit"
-              label={hold.limit ? "⏸ Limit" : "⏸ Off"}
-              dimColor={!hold.limit}
-              onPress={() => {
-                void setLimit($, !hold.limit);
-              }}
-            />
-            <Button
-              key="kit-warm"
-              label={`${WARM_LABEL[warmShown(hold)]}${warmInfo()}`}
-              dimColor={hold.warm === "off"}
-              onPress={() => {
-                void pressWarm($, nextWarm(hold.warm));
-              }}
-            />
             {trigger(
-              "ctx",
+              "limit",
               <Button
-                key="kit-ctx"
-                label={ctx ? ctx.value : "–"}
-                onPress={() => unfold($, "ctx")}
+                key="kit-limit"
+                label={LIMIT_LABEL[hold.limit]}
+                dimColor={hold.limit === "off"}
+                onPress={() => unfold($, "limit")}
+              />,
+            )}
+            {trigger(
+              "warm",
+              <Button
+                key="kit-warm"
+                label={`${WARM_LABEL[hold.warm]}${warmInfo()}`}
+                dimColor={hold.warm === "off"}
+                onPress={() => unfold($, "warm")}
               />,
             )}
           </Box>

@@ -21,6 +21,14 @@ export const state: {
   rootShell?: true;
 } = {};
 
+// Changes when code does: by an edit's tool call, or in git (a shell command). Two marks that are
+// the same: no code changed between them.
+export async function codeMark($: EngineInterface): Promise<string> {
+  await load($);
+  const print = await worktreePrint($);
+  return `${state.task?.lastEditAt ?? 0} ${print ?? ""}`;
+}
+
 // `judge` once no repo lookup runs, again (a few times at most) when one started meanwhile.
 export async function settled<T>(judge: () => Promise<T>): Promise<T> {
   for (let i = 0; ; i += 1) {

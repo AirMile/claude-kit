@@ -20,7 +20,7 @@ task; now a per-chat choice on the Warm button, next to a separate Limit button.
 - [x] At a boundary with context ≥ min(50% window, 160k) the mod runs `compact` after the turn
       (via `$.command.run`, outside the hook) — check: `claude plugin test .` (auto-compact.test.ts)
 - [x] No compact after a turn flow holds or with background work running, after an
-      aborted or errored turn, for a subagent, when a fresh start is armed, or within 3 turns of
+      aborted or errored turn, for a subagent, when the answer ends on a question to the user, or within 3 turns of
       the last compaction — check: `claude plugin test .` (context-policy.test.ts, auto-compact.test.ts)
 - [x] Off by default: only the Warm switch on Compact (the band, `/warm compact`, `/kitcompact on`) turns it on for this chat, `/kitcompact off` puts the switch back on Warm,
       `status` shows the state, the threshold and the latest ledger rows — check: `claude plugin test .`

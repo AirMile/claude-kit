@@ -22,7 +22,7 @@ function world(
   const s = {
     now: Date.parse("2026-11-25T12:00:00Z"),
     store: {
-      limitHold: { s1: { limit: false, warm: o.warm ?? "compact" } },
+      limitHold: { s1: { limit: "off", warm: o.warm ?? "compact" } },
     } as Record<string, unknown>,
     compacts: 0,
     waits: [] as number[],
@@ -143,16 +143,17 @@ test("a closed turn over the threshold compacts where the first ping would go", 
   expect(s.toasts.join(" ")).toContain("task done, idle 50 min");
 });
 
-test("a turn that ends on a question compacts only near the end of the cache's hour", async ($, on) => {
+test("a turn that ends on a question to the user is not compacted, the next one is", async ($, on) => {
   const s = world(on);
   for (const last of ["Zal ik het bouwen?", "**Zal ik het bouwen?**", "Akkoord? (ja/nee)"]) {
     await fresh($);
-    const before = s.compacts;
     await turn($, last);
-    expect(s.compacts).toBe(before + 1);
-    expect(s.waits.at(-1)).toBe(50 * 60_000);
+    await auto($, "on"); // Compact chosen again plans nothing for it either
+    await settle();
+    expect(s.compacts).toBe(0);
   }
-  expect(s.toasts.join(" ")).toContain("work waits on you, idle 50 min");
+  await turn($);
+  expect(s.compacts).toBe(1);
 });
 
 test("an open task let through unverified compacts after the longer idle wait", async ($, on) => {

@@ -15,8 +15,10 @@ import {
 
 export type { Restored };
 import { clean } from "./guard-policy";
-import { noteCompactPlan } from "./keep-warm";
-import { getHold, limitPaused, setWarm } from "./limit-guard";
+import { noteCompactPlan, noteTurnStart, resetWarm, waitsOnUser } from "./keep-warm";
+import { pausedTurnStart } from "./limit-flow";
+import { limitPaused, limitTurnStart } from "./limit-guard";
+import { getHold, setWarm } from "./limit-hold";
 
 // While the chat's Warm switch reads Compact (the band, /warm compact, /kitcompact on), the
 // chat compacts itself once it sits idle after a turn (context-policy.ts says when).
@@ -78,13 +80,14 @@ export function notePrompt() {
   epoch += 1;
 }
 
-// /clear: a fresh chat starts without a boundary or a cooldown.
+// /clear: a fresh chat starts without a boundary, a cooldown or anything to stay warm for.
 export function resetAutoCompact() {
   epoch += 1;
   acts += 1;
   boundary = null;
   ended = null;
   lastCompactTurn = undefined;
+  resetWarm();
 }
 
 const key = (dir: string) => clean(dir).replace(/\/$/, "").toLowerCase();
@@ -133,6 +136,7 @@ export async function planCompact($: EngineInterface): Promise<void> {
   const d = shouldCompact({
     on: await isOn($),
     boundary: true,
+    asks: waitsOnUser(), // kept warm whole instead, until the user answers
     used,
     window,
     turn,
@@ -258,12 +262,15 @@ export async function autoCompactCommandRun(
 
 export function autoCompact(on: On) {
   // The main loop's turn begins: prompts submitted before it are its own, later ones are not.
-  on("turn.start", async (_$, e, next) => {
+  on("turn.start", async ($, e, next) => {
     if (e.agentId === undefined) {
       mainTurns += 1;
       acts += 1;
       epoch += 1; // a turn without a prompt (a continuation) also voids a planned compact
       turnEpoch = epoch;
+      await noteTurnStart($);
+      await limitTurnStart($, e);
+      await pausedTurnStart($);
     }
     return next(e);
   });

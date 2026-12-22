@@ -22,8 +22,8 @@ export const isEffort = (v: unknown): v is Effort =>
   EFFORTS.includes(v as Effort);
 export const DEFAULT_MODE: Profile = "balanced";
 
-const SONNET = "claude-sonnet-5-5";
-const OPUS = "claude-opus-5-5";
+const SONNET = "claude-sonnet-5-6";
+const OPUS = "claude-opus-5-6";
 const FABLE = "claude-fable-5-2";
 
 export type Plan = "pro" | "max";
@@ -54,6 +54,12 @@ const MODELS: Record<Plan, readonly string[]> = {
   max: [SONNET, OPUS, FABLE],
 };
 export const modelsFor = (plan: Plan): readonly string[] => MODELS[plan];
+// The plan's model of a family (`opus`): a lock keeps the family, so a newer version carries over.
+export const modelOf = (plan: Plan, name: string): string | undefined =>
+  MODELS[plan].find((m) => family(m) === name);
+// `opus` → `Opus`: what the menu and /mode call a family.
+export const familyName = (name: string): string =>
+  name.charAt(0).toUpperCase() + name.slice(1);
 export const included = (plan: Plan, model: string): boolean =>
   plan === "max" || family(model) !== "fable";
 
@@ -177,7 +183,7 @@ export function carry(kind: Kind, last: Kind | undefined, text: string): Kind {
 
 export const agentKind = (type: string): Kind | undefined => AGENTS[type];
 
-// The family a model id or alias belongs to: `claude-opus-5-5[1m]` and `opus` are both opus.
+// The family a model id or alias belongs to: `claude-opus-5-6[1m]` and `opus` are both opus.
 export function family(model: string): string | undefined {
   return /(haiku|sonnet|opus|fable|mythos)/i.exec(model)?.[1]?.toLowerCase();
 }
@@ -233,7 +239,7 @@ export function withSwitch(
   return Object.fromEntries(Object.entries(all).slice(-MAX_SWITCHES));
 }
 
-// What the status line and the question call a model: `claude-opus-5-5` → `Opus 5.5`.
+// What the status line and the question call a model: `claude-opus-5-6` → `Opus 5.6`.
 export function displayName(model: string): string {
   const m = /(haiku|sonnet|opus|fable|mythos)-(\d+)(?:-(\d+))?/i.exec(model);
   if (!m?.[1] || !m[2]) return model;

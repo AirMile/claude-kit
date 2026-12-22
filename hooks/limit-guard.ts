@@ -3,112 +3,68 @@ import type {
   CommandRunResult,
   EngineInterface,
   PromptSubmitInput,
+  TurnStartInput,
   TurnStepInput,
   TurnStepResult,
 } from "claude-code";
 
 import { getPlan } from "./plan";
-import {
-  endPauseWarm,
-  noteActive,
-  syncHold,
-  warmForPause,
-  warmHold,
-} from "./keep-warm";
+import { endPauseWarm, noteActive, warmForPause } from "./keep-warm";
+import { changeHold, getHold } from "./limit-hold";
 import {
   clockTime,
-  DEFAULT_HOLD,
-  type Hold,
-  holdOf,
+  type Limit,
   overLimit,
   type Reading,
   rise,
-  type Warm,
   stopAt,
-  withHold,
 } from "./limit-policy";
 
 import {
   dropKept, hasKept, keepCommand, keepPrompt, keepResume, keptCount, leftBehind,
-  noteCutStep, notePrompted, queueInfo, replayDropped, replayKept, replayOf, watchFork,
+  noteCutStep, noteFork, notePrompted, queueInfo, replayDropped, replayKept, replayOf, watchFork,
 } from "./limit-queue";
+import {
+  commandStarts, forgetOwn, isOwn, isPerson, noteReading, promptTyped, turnStarts,
+} from "./limit-own";
 
 // Pauses this chat before the 5-hour plan limit runs out, has keep-warm.ts keep
 // its prompt cache warm while the reset is near, and resumes at the reset.
 // - register.tsx feeds every usage reading to noteLimits;
 // - auto-model.ts asks limitStep before each model request (main and subagents) and
-//   limitPrompt before a prompt enters; a paused prompt is queued and sent at the reset;
-// - the band shows limitInfo and offers resumeNow, and its two switches set the chat's hold
-//   (getHold, setLimit, setWarm): Limit on or off (the pause, warm while work is open), and
-//   Warm off, warm (also warm while idle; /warm sets it) or compact. keep-warm.ts follows it.
+//   limitPrompt before a prompt enters;
+// - Limit on: the reading over the pause point pauses the chat; a prompt is queued and sent at
+//   the reset. Limit auto: the pause starts at the first request over that point that the person
+//   did not start there (limit-own.ts), so an idle chat shows none and nothing is queued;
+// - the band shows limitInfo and offers resumeNow; its Limit menu sets which of the two holds
+//   (setLimit, kept per chat by limit-hold.ts).
 
-// What the pause cut: the main turn, and the steps of subagents and forks.
-type Pause = { until: number; percent: number; cut: boolean; agentCuts: number };
+// What the pause cut: the main turn, and the steps of subagents and forks. `written`: the
+// person wrote on during it (Auto).
+type Pause = {
+  until: number; percent: number; cut: boolean; agentCuts: number; written: boolean;
+};
 
 const last = new Map<string, Reading>();
 let rises: number[] = []; // recent rises per reading, all windows
 let paused: Pause | null = null;
+let near: { until: number; percent: number } | null = null; // over the pause point, by then
+let waived = 0; // resumed by hand: Auto leaves the chat alone until that reset
+let drawn = false; // a screen was seen on this session
+let turnCut = false; // the pause cut the main-chat turn that runs or just ended
 // While paused near the plan limit nothing should spend tokens (auto-compact.ts).
 export const limitPaused = (): boolean => paused !== null;
+// The turn that ends was cut: it is not done, so nothing judges it (register.tsx).
+export const limitCutTurn = (): boolean => turnCut;
 type Timer = ReturnType<EngineInterface["clock"]["after"]>;
 
 let resumeTimer: Timer | null = null;
 
-const HOLD_KEY = "limitHold";
-let hold: Hold = DEFAULT_HOLD;
-let holdFor: string | null | undefined; // the session `hold` belongs to; undefined: not read
-
-async function sessionId($: EngineInterface): Promise<string | null> {
-  try {
-    return await $.session.id();
-  } catch {
-    return null; // no session id: the hold lives in memory only
-  }
-}
-
-// This chat's hold, read from $.store when the session changes (a new chat, a reload). True
-// when it was read now.
-async function readSession($: EngineInterface): Promise<boolean> {
-  const id = await sessionId($);
-  if (id === holdFor) return false;
-  holdFor = id;
-  const stored = id
-    ? await $.store.get(HOLD_KEY).catch(() => undefined)
-    : undefined;
-  hold = id ? holdOf(stored, id) : DEFAULT_HOLD;
-  syncHold($, hold);
-  return true;
-}
-
-export async function getHold($: EngineInterface): Promise<Hold> {
-  // A failed ping turned keep warm off: stored, and nothing kept is sent for it.
-  if (!(await readSession($)) && hold.warm !== "off" && warmHold().warm === "off")
-    await storeHold($, { ...hold, warm: "off" });
-  return hold;
-}
-
-async function storeHold($: EngineInterface, next: Hold) {
-  hold = next;
-  syncHold($, next);
-  if (holdFor) {
-    const stored = await $.store.get(HOLD_KEY).catch(() => undefined);
-    await $.store
-      .set(HOLD_KEY, withHold(stored, holdFor, next))
-      .catch(() => {});
-  }
-  $.ui.invalidate("ui.render");
-}
-
-// Set by hand: on this chat, also right after a /clear that nothing has read yet.
-export async function setLimit($: EngineInterface, on: boolean) {
-  await readSession($);
-  await storeHold($, { ...hold, limit: on });
-  if (!on) await resumeNow($); // without Limit nothing holds a chat
-}
-
-export async function setWarm($: EngineInterface, warm: Warm) {
-  await readSession($);
-  await storeHold($, { ...hold, warm });
+// Set by hand. A pause goes on between Auto and On, with what it kept.
+export async function setLimit($: EngineInterface, limit: Limit) {
+  await changeHold($, { limit });
+  if (limit === "off") await resumeNow($); // without Limit nothing holds a chat
+  waived = 0;
 }
 
 export async function noteLimits(
@@ -121,26 +77,48 @@ export async function noteLimits(
     if (d !== null) rises = [...rises, d].slice(-5);
     last.set(r.kind, r);
   }
-  if (paused || !(await getHold($)).limit) return; // only the Limit switch pauses
+  await hasScreen($);
+  if (!readings.some((r) => r.kind === "five_hour")) return; // no news on the window
   const now = await $.clock.now();
-  const hit = overLimit(readings, stopAt(rises, await getPlan($)), now);
-  if (hit) await pause($, hit.until, hit.percent, now);
+  near = overLimit(readings, stopAt(rises, await getPlan($)), now);
+  noteReading(near?.until ?? 0, now);
+  const { limit } = await getHold($);
+  if (near && limit === "on" && !paused) pause($, near, now, false);
 }
 
-async function pause(
+// A run nobody watches (`claude -p`, the Agent SDK) would end at the cut, its work lost: Auto
+// never pauses one. A screen seen once counts for good, an app can let go of a chat in the
+// background.
+async function hasScreen($: EngineInterface): Promise<boolean> {
+  if (!drawn)
+    drawn = (await $.session.surfaces().catch(() => [])).length > 0;
+  return drawn;
+}
+
+// The reset the plan limit is near now, by the last reading; 0: it is not near.
+async function nearUntil($: EngineInterface): Promise<number> {
+  const now = await $.clock.now();
+  const until = (paused ?? near)?.until ?? 0;
+  return until > now ? until : 0;
+}
+
+function pause(
   $: EngineInterface,
-  until: number,
-  percent: number,
+  { until, percent }: { until: number; percent: number },
   now: number,
+  auto: boolean,
 ) {
-  paused = { until, percent, cut: false, agentCuts: 0 };
+  paused = { until, percent, cut: false, agentCuts: 0, written: false };
+  const at = `kit: plan limit at ${Math.round(percent)}%`;
+  const when = clockTime(until, now);
   $.ui.toast(
-    `kit: plan limit at ${Math.round(percent)}%, paused until ${clockTime(until, now)}. ` +
-      "Prompts you send now are kept and sent then.",
+    auto
+      ? `${at}, running work paused until ${when}; it goes on then. What you type still goes through.`
+      : `${at}, paused until ${when}. Prompts you send now are kept and sent then.`,
     { timeoutMs: 10_000 },
   );
   // A tick past the reset, so the first reading after it is fresh.
-  resumeTimer = $.clock.after(until - now + 60_000, () => void resumeNow($));
+  resumeTimer = $.clock.after(until - now + 60_000, () => void resumeNow($, false));
   warmForPause($, until);
   $.ui.invalidate("ui.render");
 }
@@ -157,6 +135,9 @@ function endPause($: EngineInterface) {
 // /clear or /resume ends this chat: its pause goes with it, and the kept prompts are
 // dropped, since sending them would put them in another chat.
 export function leavePause($: EngineInterface) {
+  forgetOwn();
+  waived = 0;
+  turnCut = false;
   if (!paused && !hasKept()) return;
   const wasPaused = !!paused;
   const n = dropKept();
@@ -169,47 +150,78 @@ export function leavePause($: EngineInterface) {
   $.ui.toast(`kit: ${said}.`, { timeoutMs: 10_000 });
 }
 
-// No command hook waits for replay: the worker starts outside it, also on a retry.
-export async function resumeNow($: EngineInterface) {
+// No command hook waits for replay: the worker starts outside it, also on a retry. By hand
+// before the reset, Auto leaves the chat alone until then: it would cut the resumed work again.
+export async function resumeNow($: EngineInterface, byHand = true) {
   if (paused) {
-    const { cut, agentCuts } = paused;
+    const { until, cut, agentCuts, written } = paused;
+    if (byHand) waived = until;
     endPause($);
-    if (cut || agentCuts > 0) keepResume();
+    if (cut || agentCuts > 0) keepResume(written);
   }
   const waiting = hasKept();
   replayKept($);
   return waiting;
 }
 
-// Before a model request: while paused, end the turn here instead (no request is made).
+// A main-chat turn starts (auto-compact.ts).
+export async function limitTurnStart($: EngineInterface, e: TurnStartInput) {
+  turnCut = false;
+  turnStarts(e, await nearUntil($));
+}
+
+// Before a model request: while paused, end the turn here instead (no request is made). On Auto
+// this is where a pause starts, and what the person started near the limit goes on.
 export async function limitStep(
   $: EngineInterface,
   e: TurnStepInput,
 ): Promise<TurnStepResult | null> {
+  if (e.agentId) noteFork(e.agentId);
+  const own = isOwn(e); // asked every time: it notes whose a fork is at its first request
+  if (!paused && !near) return null;
+  const auto = (await getHold($)).limit === "auto";
+  const now = await $.clock.now();
+  if (auto) {
+    if (own || (paused && paused.until <= now)) return null; // past the reset nothing waits
+    const screen = await hasScreen($);
+    // Nothing is awaited from here to the pause: subagents ask at the same moment.
+    if (!paused && near && near.until > now && now >= waived && screen)
+      pause($, near, now, true);
+  }
   if (!paused) return null;
   if (e.agentId) {
     paused.agentCuts += 1;
     noteCutStep(e.agentId);
-  } else paused.cut = true;
-  const when = clockTime(paused.until, await $.clock.now());
+  } else {
+    paused.cut = true;
+    turnCut = true;
+  }
+  const when = clockTime(paused.until, now);
+  const more = auto && !e.agentId ? " What you type now still goes through." : "";
   return {
     turnId: e.turnId,
     index: e.index,
-    answer: `kit: paused for the plan limit until ${when}; this continues then.`,
+    answer: `kit: paused for the plan limit until ${when}; this continues then.${more}`,
     toolUses: [],
     stopReason: "end_turn",
     usage: null,
   };
 }
 
-// Before a prompt enters: while paused, keep it for the reset; the reason says so.
+// Before a prompt enters: while paused with Limit on, keep it for the reset; the reason says so.
+// On Auto it enters: the person's goes on, any other one's turn is cut and resumed at the reset.
 export async function limitPrompt(
   $: EngineInterface,
   e: PromptSubmitInput,
 ): Promise<string | null> {
   if (e.command) notePrompted(e.command.name);
   if (leftBehind(e)) return "kit: dropped with the chat it was kept in.";
-  if (!paused) return null;
+  const { limit } = await getHold($);
+  if (!paused || limit !== "on") {
+    promptTyped(e, await nearUntil($));
+    if (paused && !e.isMeta && isPerson(e.origin)) paused.written = true;
+    return null;
+  }
   const replay = replayOf(e);
   const keep = replay || !e.command || (await isPromptCommand($, e.command.name));
   const now = await $.clock.now();
@@ -239,7 +251,8 @@ export async function limitCommandWatch(
   next: (e: CommandRunInput) => Promise<CommandRunResult>,
 ): Promise<CommandRunResult> {
   const forkCut = watchFork(e.command);
-  const ran = await next(e);
+  const ended = isPerson(e.origin) ? commandStarts(await nearUntil($)) : undefined;
+  const ran = await next(e).finally(() => ended?.());
   const cuts = forkCut();
   if (!cuts) return ran;
   const keep = await isPromptCommand($, e.command);
@@ -281,9 +294,9 @@ async function isPromptCommand($: EngineInterface, name: string): Promise<boolea
 // Keep the band's retry button available after a refused send.
 export async function limitInfo($: EngineInterface): Promise<string> {
   if (!paused) return queueInfo();
-  const parts = [
-    `paused until ${clockTime(paused.until, await $.clock.now())}`,
-  ];
+  const until = clockTime(paused.until, await $.clock.now());
+  const what = (await getHold($)).limit === "auto" ? "work paused" : "paused";
+  const parts = [`${what} until ${until}`];
   const n = keptCount();
   if (n) parts.push(`${n} queued`);
   return parts.join(" · ");

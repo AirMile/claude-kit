@@ -183,8 +183,10 @@ test("a forked command cut by the pause is kept and replayed", async ($, on) => 
 
 test("a replayed fork that a new pause cuts stays kept", async ($, on) => {
   const w = world(on);
+  let runs = 0; // the host gives each run of a fork an id of its own
   const fork = async () => {
-    for await (const _ of $.turn.step({ turnId: "f", index: 0, agentId: "a1" } as never)) { /* cut */ }
+    runs += 1;
+    for await (const _ of $.turn.step({ turnId: "f", index: 0, agentId: `a${runs}` } as never)) { /* cut */ }
   };
   await $.session.measure(measure());
   w.state.during = fork;
@@ -270,7 +272,7 @@ test("/limit acts on the chat it is typed in, also after a clear", async ($, on)
   w.state.session = "s2";
   const r = await $.command.run({ command: "limit", args: "pause" } as never);
   expect(r.text ?? "").toContain("Limit");
-  const limit = { limit: true, warm: "off" };
+  const limit = { limit: "on", warm: "auto" };
   expect(w.store.limitHold).toEqual({ s1: limit, s2: limit });
 });
 

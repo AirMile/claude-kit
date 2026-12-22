@@ -26,11 +26,6 @@ export function stopAt(rises: readonly number[], plan: Plan = "pro"): number {
   return Math.max(MIN_STOP, 100 - margin - KEEP_FREE[plan]);
 }
 
-// What the Warm button reads: with Limit on, Off is "Auto", since Limit still warms the cache
-// while work is open (a pause, background work, a wake-up). The stored value stays "off".
-export const warmShown = (h: Hold): Warm | "auto" =>
-  h.warm === "off" && h.limit ? "auto" : h.warm;
-
 // The windows still running (a reading whose reset has passed is stale) that reached `limit`;
 // the pause lasts until the last of them resets.
 export function overLimit(
@@ -65,6 +60,8 @@ export const ALWAYS_FOR_MS = 24 * 60 * 60_000; // Warm stops after this long wit
 export type WarmState = {
   hold: Hold;
   openWork: boolean; // the last turn ended with background work or a wake-up pending
+  running?: boolean; // a turn runs: also one held up by a question card or a permission prompt
+  asks?: boolean; // the last answer ended on a question to the user
   pauseUntil: number | null; // a plan-limit pause, until its reset
   pauseRefused: boolean; // a ping during the pause hit the limit
   lastTurn: number; // when the chat last ended a turn
@@ -73,19 +70,22 @@ export type WarmState = {
 };
 
 // Only in the last 10 minutes of the cache's hour: earlier it is still warm, later (a laptop
-// that slept) it is already cold and a ping would pay the full rebuild for nobody. Then a
-// pause stays warm while its reset is near, Limit while work is still open, Warm (also with
-// compact) until a day without a turn, both off never. Outside a pause (which holds the compact
-// back), a compact that is due goes first: it reads the same cache and leaves a small context
-// to keep warm.
+// that slept) it is already cold and a ping would pay the full rebuild for nobody. Off never
+// pings. Else a pause stays warm while its reset is near, and until a day without a turn Auto
+// does while something is still to come (a running turn, open work, a question to the user) and
+// Warm and Compact always; with Limit on, open work has no such end. Outside a pause (which
+// holds the compact back), a compact that is due goes first: it reads the same cache and leaves
+// a small context to keep warm.
 export function wantsPing(s: WarmState, now: number): boolean {
   const idle = now - s.lastActive;
   if (idle < PING_EVERY_MS || idle >= CACHE_LIFE_MS) return false;
+  if (s.hold.warm === "off") return false;
   if (s.pauseUntil !== null)
     return !s.pauseRefused && shouldPing(s.pauseUntil, now);
   if (s.compactDue) return false;
-  if (s.hold.warm !== "off" && now - s.lastTurn < ALWAYS_FOR_MS) return true;
-  return s.hold.limit && s.openWork;
+  if (s.hold.limit === "on" && s.openWork) return true;
+  if (now - s.lastTurn >= ALWAYS_FOR_MS) return false;
+  return s.hold.warm !== "auto" || s.openWork || !!s.running || !!s.asks;
 }
 
 // `14:05` for today, `Fri 14:05` further away: when work resumes.
@@ -98,30 +98,38 @@ export function clockTime(at: number, now: number): string {
     : `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]} ${hm}`;
 }
 
-// The band's two switches, a setting per chat. Limit (on or off): pause before the 5-hour plan
-// limit, the cache kept warm while work is open (a pause, background work, a wake-up). Warm, a
-// press cycles it: off, warm (the cache kept warm whenever the chat is idle, up to
-// ALWAYS_FOR_MS) or compact (warm, and a context over the threshold is compacted once where the
-// first ping would go: auto-compact.ts). Kept in $.store per session id, the newest MAX_HOLDS.
-export type Warm = "off" | "warm" | "compact";
-export type Hold = { limit: boolean; warm: Warm };
-export const WARMS: readonly Warm[] = ["off", "warm", "compact"]; // the press order
-export const DEFAULT_HOLD: Hold = { limit: false, warm: "off" }; // every new chat starts off
+// The chat's two settings. Limit, near the 5-hour plan limit: auto (work that runs on waits for
+// the reset, what the person types goes through), on (everything waits, prompts are kept) or off
+// (nothing does). Warm: auto (the
+// cache kept warm while a turn runs, work is open or a question waits on the user), warm (whenever
+// the chat is idle, up to ALWAYS_FOR_MS), compact (warm, and a context over the threshold is
+// compacted once where the first ping would go: auto-compact.ts) or off (never, a pause
+// included). Kept in $.store per session id, the newest MAX_HOLDS.
+export type Warm = "auto" | "warm" | "compact" | "off";
+export type Limit = "auto" | "on" | "off";
+export type Hold = { limit: Limit; warm: Warm };
+export const WARMS: readonly Warm[] = ["auto", "warm", "compact", "off"]; // the menu's order
+export const LIMITS: readonly Limit[] = ["auto", "on", "off"];
+export const DEFAULT_HOLD: Hold = { limit: "auto", warm: "auto" }; // how every new chat starts
 const MAX_HOLDS = 20;
 
 const isWarm = (v: unknown): v is Warm => WARMS.includes(v as Warm);
 
-export const nextWarm = (w: Warm): Warm =>
-  WARMS[(WARMS.indexOf(w) + 1) % WARMS.length] ?? "off";
+// Limit was a switch before: true is On, false was how every chat started, so it reads as Auto.
+function toLimit(v: unknown): Limit | null {
+  if (typeof v === "boolean") return v ? "on" : "auto";
+  return LIMITS.find((l) => l === v) ?? null;
+}
 
 // A stored hold; the one button of before stored "off", "pause" (Limit) or "warm".
 function toHold(v: unknown): Hold | null {
-  if (v === "off") return { ...DEFAULT_HOLD };
-  if (v === "pause") return { limit: true, warm: "off" };
-  if (v === "warm") return { limit: false, warm: "warm" };
+  if (v === "off") return { limit: "auto", warm: "off" };
+  if (v === "pause") return { limit: "on", warm: "auto" };
+  if (v === "warm") return { limit: "auto", warm: "warm" };
   if (!v || typeof v !== "object") return null;
   const { limit, warm } = v as { limit?: unknown; warm?: unknown };
-  return typeof limit === "boolean" && isWarm(warm) ? { limit, warm } : null;
+  const l = toLimit(limit);
+  return l && isWarm(warm) ? { limit: l, warm } : null;
 }
 
 function holds(stored: unknown): Record<string, Hold> {

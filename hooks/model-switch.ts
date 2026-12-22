@@ -6,6 +6,7 @@ import {
   family,
   included,
   isEffort,
+  modelOf,
   modelsFor,
   switchOf,
   withSwitch,
@@ -14,10 +15,12 @@ import { getPlan } from "./plan";
 
 // What is set beside the profile: the model main requests are rewritten to once auto-model.ts
 // or the band switched away from the session's own (kept in $.store per session id, so a mod
-// reload or restart keeps it), and an effort locked from the band (kept until unlocked).
+// reload or restart keeps it), an effort locked from the band and a model locked for every chat
+// (both kept until unlocked).
 
 const SWITCH_KEY = "switches";
 const LOCK_KEY = "effortLock";
+const MODEL_LOCK_KEY = "modelLock";
 
 let chosen: string | undefined; // the model main requests are rewritten to
 let base: string | undefined; // the session's model when `chosen` was picked
@@ -99,6 +102,36 @@ export async function setEffortLock(
   lock = level ?? null;
   const saved = level ? $.store.set(LOCK_KEY, level) : $.store.delete(LOCK_KEY);
   await saved.catch(() => {});
+}
+
+// The model family every new chat runs on while a profile picks the effort. Read fresh, as
+// another chat may have set it; none while the plan does not include it.
+export async function modelLock(
+  $: EngineInterface,
+): Promise<string | undefined> {
+  const stored = await $.store.get(MODEL_LOCK_KEY).catch(() => undefined);
+  if (typeof stored !== "string") return undefined;
+  return modelOf(await getPlan($), stored) ? stored : undefined;
+}
+
+export async function setModelLock(
+  $: EngineInterface,
+  name: string | undefined,
+) {
+  const saved = name
+    ? $.store.set(MODEL_LOCK_KEY, name)
+    : $.store.delete(MODEL_LOCK_KEY);
+  await saved.catch(() => {});
+}
+
+// Moves this chat to the locked model. A later pick by hand (/model) wins, as over any switch.
+// True when a lock holds.
+export async function applyModelLock($: EngineInterface): Promise<boolean> {
+  const name = await modelLock($);
+  const model = name && modelOf(await getPlan($), name);
+  if (!model) return false;
+  await switchTo($, model);
+  return true;
 }
 
 // Clears or compacts as the person's own command; false, with a toast, when it could not

@@ -141,15 +141,15 @@ test("/flow counts subagent spawns by type and resolved model", async () => {
     model,
   });
   const out = report([
-    spawn("general-purpose", "claude-opus-5-5"),
-    spawn("Explore", "claude-sonnet-5-5"),
+    spawn("general-purpose", "claude-opus-5-6"),
+    spawn("Explore", "claude-sonnet-5-6"),
     spawn("Explore", "claude-haiku-5-5"),
     spawn("Explore", "claude-haiku-5-5"),
   ]);
   expect(out).toContain(
     "subagent spawns 4 (type: resolved model):\n" +
-      "  Explore 3: claude-haiku-5-5 2 · claude-sonnet-5-5 1\n" +
-      "  general-purpose 1: claude-opus-5-5 1",
+      "  Explore 3: claude-haiku-5-5 2 · claude-sonnet-5-6 1\n" +
+      "  general-purpose 1: claude-opus-5-6 1",
   );
   // A spawn is counted, never listed among the picks and holds to mark.
   expect(out).not.toContain("last:");

@@ -24,15 +24,15 @@ import {
 
 test("each profile maps a kind of work to a model and an effort", async () => {
   expect(pick("pro", "balanced", "question")).toEqual({
-    model: "claude-sonnet-5-5",
+    model: "claude-sonnet-5-6",
     effort: "low",
   });
   expect(pick("pro", "balanced", "heavy")).toEqual({
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     effort: "xhigh",
   });
   expect(pick("pro", "lean", "heavy").effort).toBe("high");
-  expect(pick("pro", "quality", "planning").model).toBe("claude-opus-5-5");
+  expect(pick("pro", "quality", "planning").model).toBe("claude-opus-5-6");
 });
 
 test("kit's skills are known without the classifier", async () => {
@@ -68,7 +68,7 @@ test("/task-readiness and the verifier run at high in every profile, never above
     expect(pick("pro", profile, "planning").effort).toBe("high");
   }
   expect(pick("pro", "quality", "planning")).toEqual({
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     effort: "high",
   });
 });
@@ -94,10 +94,10 @@ test("a thin reply never lowers the work it continues", async () => {
 });
 
 test("model ids and aliases name their family and a short name", async () => {
-  expect(family("claude-opus-5-5[1m]")).toBe("opus");
+  expect(family("claude-opus-5-6[1m]")).toBe("opus");
   expect(family("sonnet")).toBe("sonnet");
   expect(family("gpt-6")).toBe(undefined);
-  expect(displayName("claude-opus-5-5")).toBe("Opus 5.5");
+  expect(displayName("claude-opus-5-6")).toBe("Opus 5.6");
   expect(displayName("claude-fable-5-1")).toBe("Fable 5.1");
   expect(displayName("claude-sonnet-5")).toBe("Sonnet 5");
   expect(displayName("custom")).toBe("custom");
@@ -111,7 +111,7 @@ test("only the three profiles and off are modes", async () => {
 });
 
 test("the band's run line names the model and the effort once known", async () => {
-  expect(displayName("claude-opus-5-5[1m]")).toBe("Opus 5.5");
+  expect(displayName("claude-opus-5-6[1m]")).toBe("Opus 5.6");
   expect(["low", "medium", "high", "xhigh", "max"].map(effortLabel)).toEqual([
     "▂",
     "▄",
@@ -122,8 +122,8 @@ test("the band's run line names the model and the effort once known", async () =
 });
 
 const HAIKU = "claude-haiku-5-5";
-const SONNET = "claude-sonnet-5-5";
-const OPUS = "claude-opus-5-5";
+const SONNET = "claude-sonnet-5-6";
+const OPUS = "claude-opus-5-6";
 
 test("a prompt one tier above the running model gets the stretch effort, not max", async () => {
   expect(escalation(SONNET, OPUS)).toEqual({

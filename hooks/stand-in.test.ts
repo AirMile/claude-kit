@@ -222,10 +222,10 @@ test("after a yes a fork, a weaker model or an empty answer does not count", asy
   await plan($);
   await agent($, spawn, STAND_IN_MARK, "Use a queue.", true); // a fork knows the chat's plan
   expect(task(w).plan?.done).toBeUndefined();
-  spawn.model = "claude-sonnet-5-5";
+  spawn.model = "claude-sonnet-5-6";
   await agent($, spawn, STAND_IN_MARK, "Use a queue.");
   expect(task(w).plan?.done).toBeUndefined();
-  spawn.model = "claude-opus-5-5";
+  spawn.model = "claude-opus-5-6";
   await agent($, spawn, STAND_IN_MARK, "  ");
   expect(task(w).plan?.done).toBeUndefined();
   await agent($, spawn, STAND_IN_MARK, "Use a queue.");
