@@ -50,7 +50,7 @@ function statusText(
   const room = (why: string | undefined) =>
     readable ? ` · room: ${why ? `no, ${why}` : "yes"}` : "";
   lines.push(
-    "GPT does: review and second plan (Sol; Astra for the riskiest review)" +
+    `GPT does: ${plan === "pro" ? "review and second plan (Sol; Astra for the riskiest review)" : "the review of a V3 task (Astra, else Sol) and what you ask a GPT model for"}` +
       room(gptRefusal(st.limits, now, runCost("review", "sol"))),
   );
   lines.push(
@@ -78,7 +78,7 @@ export async function gptCommandRun($: EngineInterface, e: { args: string }) {
     return {
       text:
         verb === "on"
-          ? "kit: GPT on: reviews and second plans, on Claude Pro also research and building, when ChatGPT has room."
+          ? "kit: GPT on, when ChatGPT has room: on Claude Max the review of V3 work, on Pro reviews, second plans, research and building."
           : "kit: GPT off: no work goes to GPT unless you name a model.",
     };
   }

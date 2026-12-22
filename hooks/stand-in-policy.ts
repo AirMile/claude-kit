@@ -6,13 +6,14 @@ import type { Task } from "./flow-policy";
 // model of Claude's own family may give it (stand-in.ts asks, in the engine's own dialog). Only
 // on their yes does a Claude subagent's plan count for the plan gate, or a Claude review at V3;
 // a no stands for the rest of the task (wait for room, or the waiver). The yes binds work that
-// starts after it: a stamp at spawn, never at the answer.
+// starts after it: a stamp at spawn, never at the answer. On Claude Max a second plan is Claude's
+// by default (delegate-policy.ts): no question, the same mark and the same demands (freshEyes).
 
 export type StandInRole = "plan" | "review";
 export type Consent = { ok: boolean; at: number };
 export type StandIns = Partial<Record<StandInRole, Consent>>;
 
-// Carried word for word into the stand-in plan's prompt: how flow-agents.ts knows the subagent.
+// Carried word for word into a Claude plan's prompt: how flow-agents.ts knows the subagent.
 export const STAND_IN_MARK =
   "kit stand-in: a blind second plan from Claude's own family; plan from the brief alone";
 
@@ -50,18 +51,18 @@ export const onConsent = (
 export const strongEnough = (model: string | undefined): boolean =>
   ["opus", "fable"].includes(family(model ?? "") ?? "");
 
-// The subagent counts as this role's stand-in: the user agreed before it started, it is no fork
-// (a fork carries this chat's own plan, so it is not blind) and it runs on a strong model.
-// A resumed agent started before (with what it knew then): it does not stand in either.
+type Spawn = { model?: string; fork?: boolean; resumed?: boolean };
+// A fresh pair of eyes: no fork (it carries this chat's own plan, so it is not blind), not
+// resumed (it started before, with what it knew then) and on a strong model.
+export const freshEyes = (spawn: Spawn): boolean =>
+  !spawn.fork && !spawn.resumed && strongEnough(spawn.model);
+
+// The subagent counts as this role's stand-in: the user agreed before it started.
 export const standsIn = (
   task: Task | undefined,
   role: StandInRole,
-  spawn: { model?: string; fork?: boolean; resumed?: boolean },
-): boolean =>
-  agreed(task, role) &&
-  !spawn.fork &&
-  !spawn.resumed &&
-  strongEnough(spawn.model);
+  spawn: Spawn,
+): boolean => agreed(task, role) && freshEyes(spawn);
 
 const WHAT: Record<StandInRole, string> = {
   plan: "the blind second plan",

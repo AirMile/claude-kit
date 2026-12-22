@@ -282,10 +282,10 @@ for (const route of ["off", "fork", "custom", "picked"]) {
       answer: "verdict: pass",
       reason: "answer",
     } as never);
-    expect((w.store.flowTasks as { s1: Task }).s1.review).toMatchObject({
-      outcome: "pass",
-      family: "claude",
-    });
+    const review = (w.store.flowTasks as { s1: Task }).s1.review;
+    // a fork knows this chat's reasoning: its review does not count (flow-agents.ts)
+    if (route === "fork") expect(review).toBeUndefined();
+    else expect(review).toMatchObject({ outcome: "pass", family: "claude" });
   });
 }
 

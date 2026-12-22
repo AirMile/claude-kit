@@ -508,8 +508,8 @@ assess the criteria. Human-only checks remain pending.
 
 Use `/task-readiness <task>` to start or `/task-readiness <slug>` to resume a
 spec in `docs/specs/`. Work spanning chats keeps a spec; small
-obvious edits need no skill. GPT gives reviews and second plans; on Claude Pro it also
-takes research and builds (see Delegation). Commit only
+obvious edits need no skill. On Claude Max GPT only reviews the
+riskiest (V3) work; on Claude Pro it takes reviews, second plans, research and builds (see Delegation). Commit only
 when requested or allowed by the flow note.
 
 ### /commit
@@ -685,7 +685,7 @@ you approve → `/improve` applies it and ticks the line off.
 
 Hands a task to a GPT model through the Codex CLI, so it runs on your ChatGPT plan instead of
 Claude's limits. Claude uses it when you ask for GPT (Sol, Terra, Luna, Astra, e.g. "vraag Sol
-wat hij van dit plan vindt") and for reviews and second plans; you can also call it yourself.
+wat hij van dit plan vindt") and where kit sends a review or plan to GPT (see Delegation); you can also call it yourself.
 
 ```
 /codex Sol: review the current diff
@@ -1272,25 +1272,25 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
 
   ```
   Define   D0 answer directly   D1 goal, bounds, testable outcome   D2 read the code first,
-           a second plan from GPT at a real fork (also planning and heavy work)
+           a blind second plan at a real fork (also planning and heavy work)
            D3 two blind proposals, Sol and Astra
   Execute  E0 here (a one-line tweak, an answer)   E1 here, with its covering check (default)
-           E2 here in steps, each checked   E3 stuck or large: a blind second plan from GPT
+           E2 here in steps, each checked   E3 stuck or large: a blind second plan
   Verify   V0 the answer's sources   V1 a covering check or a visual look
-           V2 + a review (a fresh Claude one counts without GPT room)
+           V2 + a review (a fresh Claude one counts)
            V3 adversarial, by another family: failure paths, integration
   Refactor R0 (this increment always)
   ```
 
   One note says the levels, the next step and the evidence. On Claude Max the work stays here
-  and the note names `mcp__kit__delegate` only where another model family, or a wide read by a
+  and the note names `mcp__kit__delegate` only where a second pair of eyes, or a wide read by a
   Claude subagent, adds something. On Claude Pro, while ChatGPT shares the work (see
   Delegation), D2 sends research to `mcp__kit__delegate` and E1/E2 a change with its covering
   check to `mcp__kit__run_task`. No note for all-zero levels or a short reply (it keeps the open
   task's levels). "Met z'n drieën", "laat sol en astra meedenken" or "council" sets D3 for that
   prompt; without room for an Astra run (about 18 points of GPT's 5h window) it stays D2, with
   the reason in the note. Verify is never lowered. The task growing raises E and V by one, its
-  first failing check only E: trouble ends at a second plan from GPT (E3), not at heavier proof.
+  first failing check only E: trouble ends at a blind second plan (E3), not at heavier proof.
   Each decision is logged with both 5h meters; `/flow` shows the counts per level and how many
   E1+ decisions saw a GPT run before the next one.
 
@@ -1302,8 +1302,8 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   back on, `/checkqueue status` lists the heavy checks. Checks you start in your own terminal or
   that a Codex session runs do not queue.
 - **Delegation**: where `mcp__kit__delegate` runs a piece of work follows the Claude plan
-  (`/mode plan`). Max has room, so GPT only adds what Claude can't give itself; on Pro both
-  subscriptions share the work:
+  (`/mode plan`). On Max ChatGPT is the small plan, so GPT only takes what needs another model
+  family (the riskiest review) or what you ask it for; on Pro both subscriptions share the work:
 
   ```
   role        Claude Max                    Claude Pro, ChatGPT has its share
@@ -1311,9 +1311,10 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   research    Claude Sonnet (subagent)      GPT Sol
   build       this chat                     GPT Terra
   build+      this chat                     GPT Sol
-  review      GPT Sol of Claude's code (Astra for a V3 task); of GPT's code, or without
-              GPT room below V3: a fresh Claude reviewer (Fable on Max, Opus on Pro)
-  plan        GPT Sol: a blind second plan
+  review      a fresh Claude (Fable)        GPT Sol; no room: a fresh Claude (Opus)
+  review, V3  GPT Astra, else Sol           GPT Astra, else Sol
+  (of GPT's own code: always a fresh Claude)
+  plan        a fresh Claude (Fable)        GPT Sol
   any, named  the GPT model you ask for
   ```
 
@@ -1324,8 +1325,8 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   **ChatGPT's limits**: a run kit picks itself starts only when it fits: about 5 points of the
   5h window for a Sol read, 18 for Astra, and neither window past 95% (a window past its reset
   counts as empty; the meters are read from Codex at most every 10 minutes and again after each
-  run). No room, no Codex or GPT off: a second plan is made here, a review goes to the Claude reviewer and
-  a V3 review stays open until another family can run or you waive it. A model you name runs
+  run). No room, no Codex or GPT off: on Pro a second plan is made here (or by a Claude stand-in kit asks
+  you about) and a review goes to the Claude reviewer; a V3 review stays open until another family can run or you waive it. A model you name runs
   anyway. **GPT off** (in the usage table or `/gpt off`) reads nothing from Codex and hides its
   meters; a GPT model you name still runs. While GPT is on, a GPT run may write without asking
   (that switch is the standing request); with it off, a write asks first. A GPT run returns its final message, the files it changed

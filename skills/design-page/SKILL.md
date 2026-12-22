@@ -74,7 +74,7 @@ brief does not settle, or a section the user calls plain: build two or three var
 section on a temporary route (`noindex`, the real components, the page's own text, props
 instead of CMS fields: no migration or seed for a variant), never two whole pages. They differ
 in composition, not in a detail. The user picks in the browser, at 390 and then 1440. Still
-undecided → a blind opinion from another model family (`mcp__kit__delegate` role `plan`: the
+undecided → a blind second opinion (`mcp__kit__delegate` role `plan`: the
 files, what the user said, not your own preference; not available → skip it), weigh it, then
 propose one. Place the choice, then delete the route and the types generated for it (Next:
 `.next/dev/types`), or the next build fails on them. Nobody to pick (a non-interactive run) →

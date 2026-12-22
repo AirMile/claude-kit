@@ -5,8 +5,8 @@ import { ASTRA_COST, GPT_FULL } from "./gpt-limits";
 
 // Task routing, pure: every typed prompt gets a level per system (Define, Execute, Verify,
 // Refactor) from the prompt classifiers' labels and an explicit ask, and one short note: the
-// levels, the next action and the evidence. Claude does the work, and the note points to another
-// model family where it adds something (a second plan, a review); on Claude Pro, while ChatGPT
+// levels, the next action and the evidence. Claude does the work, and the note points to a
+// second pair of eyes where it adds something (a second plan, a review: delegate-policy.ts says whose); on Claude Pro, while ChatGPT
 // shares the work (room.share), it hands research and building to GPT instead. Within a task Execute and Verify only rise; Define is per prompt. flow.ts keeps
 // the levels on the open task and logs each decision.
 export type Level = 0 | 1 | 2 | 3;
@@ -134,14 +134,14 @@ export const sameLevels = (a: Levels | undefined, b: Levels): boolean =>
 const DEFINE: Record<Level, string> = {
   0: "Answer directly.",
   1: "State goal, bounds and a testable outcome first.",
-  2: "Read the code first (mcp__kit__delegate role research runs a Claude subagent when it is wide) and weigh alternatives; for a real design fork add a blind second plan from another model family (role plan). Decide here.",
+  2: "Read the code first (mcp__kit__delegate role research runs a Claude subagent when it is wide) and weigh alternatives; for a real design fork add a blind second plan (role plan). Decide here.",
   3: "Get blind mcp__kit__delegate proposals (role plan, family sol and family astra), neither seeing the other; critique both, then decide. Blind plans for this same change already ran in this chat → reuse them and say so.",
 };
 const EXECUTE: Record<Level, string> = {
   0: "Make it here.",
   1: "Make it here, with its covering check.",
   2: "Make it here in steps, each with its covering check.",
-  3: "Stuck or large: get a blind second plan from another model family (mcp__kit__delegate role plan) with the evidence so far, then decide here.",
+  3: "Stuck or large: get a blind second plan (mcp__kit__delegate role plan) with the evidence so far, then decide here.",
 };
 // The same steps while GPT shares the work (Claude Pro).
 const SHARED_DEFINE: Partial<Record<Level, string>> = {
@@ -155,7 +155,7 @@ const SHARED_EXECUTE: Partial<Record<Level, string>> = {
 const VERIFY: Record<Level, string> = {
   0: "Check the answer against its sources.",
   1: "Run a covering test, typecheck or lint; visually check UI.",
-  2: "Run a covering check and get an independent review via mcp__kit__delegate (role review: GPT, or a fresh Claude reviewer without room): the gate wants both on the final code.",
+  2: "Run a covering check and get an independent review via mcp__kit__delegate (role review: it says who reviews, on Max a fresh Claude subagent): the gate wants both on the final code.",
   3: "Run a covering check and get an adversarial other-family review via mcp__kit__delegate (role review) of failure paths and integration (its answer has a failure-paths line): the gate wants both on the final code.",
 };
 const REFACTOR = [

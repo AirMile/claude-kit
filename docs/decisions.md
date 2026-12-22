@@ -15,6 +15,13 @@ entry two chats lost each other's timing · Rejected: a SQLite queue with leases
 wait (one stuck check would hold up every chat, so after 5 minutes a check runs anyway) ·
 Superseded by: —
 
+## 2026-12-22 · On Claude Max GPT only reviews V3 work; a fresh Claude does the other reviews and plans
+Why: ChatGPT Plus ran out before Claude Max; in 8 days 84 reviews and 62 second plans took all of
+GPT's use, while about 8% of tasks ask for V3 from the start. Below V3 the worth is in the fresh
+context, not the family · Rejected: GPT off (V3 would lose its other family); GPT plans for V3 work
+(its review still catches a wrong design, and the rule stays one line); asking the user per plan (the stand-in dialog on
+every heavy request); the same on Pro (there Claude is the small plan) · Superseded by: —
+
 ## 2026-12-22 · A script watches the agent environment; the backlog plans the tidying
 Why: `/setup` could repair drift but nobody re-ran it, so `check-env.cjs` says so at session start
 (only sure findings, silent otherwise, off per repo with `git config kit.envCheck off`), and

@@ -1,14 +1,14 @@
 import type { Change, Task } from "./flow-policy";
 import type { Level } from "./task-policy";
 
-// The plan gate, pure: a heavy change request (or a council, D3) wants a blind second plan from
-// another model family (mcp__kit__delegate role plan) before its first source edit. The want is
+// The plan gate, pure: a heavy change request (or a council, D3) wants a blind second plan
+// (mcp__kit__delegate role plan: a fresh Claude on Max, GPT on Pro) before its first source edit. The want is
 // tied to the prompt that asked for the change; growth by file count, a failing check or a short
 // follow-up sets none. A plan counts when it started after the last source edit before that
 // prompt, so a plan made a prompt earlier still counts and a late answer from before an edit
 // does not. plan-gate.ts holds the writers (Edit, Write, run_task, a writing delegate).
 
-// none: no other family was set up to take it; claude: a stand-in the user agreed to
+// none: no other family was set up to take it; claude: a fresh Claude (Max), or a stand-in the user agreed to (Pro)
 export type PlanBy = "gpt" | "claude" | "none";
 export type PlanWant = {
   want: number; // the prompt that asked for it
@@ -74,7 +74,8 @@ export function onPlanRan(
 
 // What a delegate answer for role plan says about the plan: a whole answer from GPT, no
 // other family to ask (counts: the gate cannot ask for what nobody can give), or nothing (a
-// run that failed or ended on an error, a bad brief, a writer busy: try again). `pinned`: the
+// run that failed or ended on an error, a bad brief, a writer busy: try again; a Claude route: its
+// subagent's answer counts, flow-agents.ts). `pinned`: the
 // call named its model or thread, so an unpinned one may still be taken.
 export function planOutcome(text: string, pinned = false): PlanBy | undefined {
   const lines = text.split("\n");
@@ -92,7 +93,7 @@ export function planOutcome(text: string, pinned = false): PlanBy | undefined {
   }
   if (pinned) return undefined;
   const last = lines.filter(Boolean).at(-1) ?? "";
-  if (/^(?:Not delegated: |Route: Claude)/.test(last)) return "none";
+  if (/^Not delegated: /.test(last)) return "none";
   return undefined;
 }
 
@@ -103,10 +104,11 @@ export const planWanted = (task: Task | undefined): boolean =>
 export function planBlock(task: Task | undefined): string | undefined {
   if (!planWanted(task)) return undefined;
   return (
-    "kit plan gate: this change request wants a blind second plan from another model family " +
+    "kit plan gate: this change request wants a blind second plan " +
     "before its first source edit. Call mcp__kit__delegate role plan with a brief that states " +
-    "the goal, the facts and the constraints but not your own solution; weigh its answer, then " +
-    "edit. No other family with room: kit asks the user whether a Claude model stands in. " +
+    "the goal, the facts and the constraints but not your own solution. It answers with a plan, or " +
+    "with how to run the brief on a Claude subagent (that subagent's answer then counts); weigh " +
+    "the plan, then edit. " +
     'The user can say "skip second opinion" or run /plangate off.'
   );
 }

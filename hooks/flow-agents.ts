@@ -15,8 +15,10 @@ import {
   type Task,
 } from "./flow-policy";
 import { state, load, save, taskPrint } from "./flow-state";
+import { getPlan } from "./plan";
+import { planDone } from "./plan-gate";
 import { onPlanRan } from "./plan-gate-policy";
-import { STAND_IN_MARK, standsIn } from "./stand-in-policy";
+import { freshEyes, STAND_IN_MARK, standsIn } from "./stand-in-policy";
 
 // taskId: the task open at the start; an answer for another task's work is dropped. No task
 // then: it counts for the task the work starts (a verifier's first edit may create it).
@@ -29,6 +31,7 @@ export type ReviewStart = {
 type Spawn = ReviewStart & {
   kind: "verifier" | "review" | "plan";
   standIn?: true;
+  own?: true; // a second plan on Claude Max, where Claude gives it without asking
   green?: boolean; // a verifier: the suite had passed on this code when it started
 };
 const otherTask = (task: Task, start: ReviewStart) =>
@@ -36,7 +39,8 @@ const otherTask = (task: Task, start: ReviewStart) =>
 const spawned = new Map<string, Spawn>();
 
 // Both kinds bind their answer to the code and clock at spawn, never at completion.
-// A stand-in plan (STAND_IN_MARK) is recorded only when it stands in: agreed, blind, strong.
+// A Claude plan (STAND_IN_MARK) is recorded only when it is blind and strong, and on Claude Pro
+// agreed to by the user.
 export async function flowSpawned(
   $: EngineInterface,
   agentId: string | undefined,
@@ -53,11 +57,14 @@ export async function flowSpawned(
           ? "plan"
           : undefined;
   if (!agentId || !kind) return;
+  if (kind === "review" && how.fork) return; // it knows this chat's reasoning: no second pair of eyes
+  const own =
+    kind === "plan" && freshEyes(how) && (await getPlan($)) !== "pro";
   await load($);
   const task = state.task; // the task at spawn, before any await
   const standIn =
     kind !== "verifier" && standsIn(task, kind, how) ? true : undefined;
-  if (kind === "plan" && !standIn) return;
+  if (kind === "plan" && !standIn && !own) return;
   const print = await taskPrint($);
   // Green before and after git ran: an edit meanwhile makes the suite stale, and a test that
   // passes meanwhile came too late.
@@ -69,8 +76,13 @@ export async function flowSpawned(
     at: await $.clock.now(),
     taskId: task?.id,
     ...(standIn ? { standIn } : {}),
+    ...(own ? { own } : {}),
   });
 }
+
+// A whole answer, not one cut off by an error or abort.
+const whole = (answer: string, reason?: string) =>
+  !!answer.trim() && (reason ?? "answer") === "answer";
 
 function agentAnswer(
   task: Task | undefined,
@@ -82,9 +94,8 @@ function agentAnswer(
   spawned.delete(agentId);
   if (!task || !start || otherTask(task, start)) return undefined;
   if (start.kind === "plan")
-    // a whole answer counts (not one cut off by an error or abort), if it started after the
-    // last source edit before the request
-    return answer.trim() && (reason ?? "answer") === "answer"
+    // counts if it started after the last source edit before the request
+    return whole(answer, reason)
       ? onPlanRan(task, start.at, "claude")
       : undefined;
   if (start.kind === "review")
@@ -118,6 +129,13 @@ export async function flowAnswer(
   answer: string,
   reason?: string,
 ) {
+  const start = spawned.get(agentId);
+  if (start?.own) {
+    // as GPT's plan: kept for the session, so it also counts for a request typed after it
+    spawned.delete(agentId);
+    if (whole(answer, reason)) await planDone($, start.at, "claude");
+    return;
+  }
   await load($);
   const answered = agentAnswer(state.task, agentId, answer, reason);
   if (answered) {

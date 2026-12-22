@@ -127,6 +127,10 @@ test("a delegate answer counts when it carries a plan or no family could take it
   expect(planOutcome("Not delegated: GPT is off in the band: plan here.")).toBe(
     "none",
   );
+  // how to run a Claude planner is no plan yet: its own answer is (flow-agents.ts)
+  expect(
+    planOutcome("Route: Claude (a fresh Claude plans blind). Run the brief."),
+  ).toBeUndefined();
   // a named model or thread: an unpinned call may still be taken
   expect(
     planOutcome("Not delegated: GPT is off in the band: plan here.", true),

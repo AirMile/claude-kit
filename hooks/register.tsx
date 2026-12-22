@@ -62,7 +62,7 @@ import { syncWindows } from "./window-sync";
 //   not start there (limit-own), and the cache kept warm while something is still to come or, on
 //   Warm, while the chat is idle (keep-warm), a large context compacted first on Compact
 //   (auto-compact); the band's Limit and Warm buttons, or /limit and /warm, per chat.
-// - delegate: a review or second plan handed to GPT through Codex (on Claude Pro the rest too),
+// - delegate: a V3 review handed to GPT through Codex (on Claude Pro every review and the rest too),
 //   ChatGPT's meters in the band while GPT is on, /gpt (delegate).
 // - run_task: a GPT change, host checks and repairs on the same thread (task-runner).
 // - flow: each change task's track, its notes and the check before a turn ends, /flow (flow).

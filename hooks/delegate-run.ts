@@ -4,6 +4,7 @@ import {
   type Author,
   type Family,
   newest,
+  OTHER_FAMILY,
   parseModel,
   type Role,
   route,
@@ -95,6 +96,11 @@ export async function routeDelegation(
   const on = await gptOn($);
   // A follow-up keeps its thread's model; only a run on a named one stays past the limits.
   const known = input.thread ? threads.get(input.thread) : undefined;
+  // A thread from before a reload is still GPT's: its review or plan goes on there, on Sol.
+  const lost =
+    input.thread && !known && OTHER_FAMILY.includes(input.role)
+      ? "sol"
+      : undefined;
   const family =
     input.family ??
     (input.thread && namedThreads.has(input.thread) ? known : undefined);
@@ -118,7 +124,7 @@ export async function routeDelegation(
     author: input.author,
     family,
     strict: input.strict,
-    continues: family ? undefined : known,
+    continues: family ? undefined : (known ?? (risky ? undefined : lost)),
     risky,
     gptOn: on,
     models: newest(st.models, await pins($)),

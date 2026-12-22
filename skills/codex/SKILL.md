@@ -20,8 +20,8 @@ in for another.
 ## With `mcp__kit__delegate` (the usual way)
 
 Its description says how to call it. The user asked for GPT → add `family` (the model they
-named, none → `sol`); without it only `review` and `plan` go to GPT, and on Max
-`mcp__kit__run_task` refuses a build.
+named, none → `sol`); without it on Max only the review of a V3 task goes to GPT and
+`mcp__kit__run_task` refuses a build; on Pro GPT takes any role while it has room.
 
 ## Without the tool (Codex host, or an old kit)
 
