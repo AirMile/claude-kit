@@ -10,7 +10,8 @@ import {
   onReview,
   onVerifier,
   onNoReviewer,
-  verifierPassed,
+  suiteGreen,
+  verifierOutcome,
   type Task,
 } from "./flow-policy";
 import { state, load, save, taskPrint } from "./flow-state";
@@ -28,6 +29,7 @@ export type ReviewStart = {
 type Spawn = ReviewStart & {
   kind: "verifier" | "review" | "plan";
   standIn?: true;
+  green?: boolean; // a verifier: the suite had passed on this code when it started
 };
 const otherTask = (task: Task, start: ReviewStart) =>
   start.taskId !== undefined && start.taskId !== task.id;
@@ -56,9 +58,14 @@ export async function flowSpawned(
   const standIn =
     kind !== "verifier" && standsIn(task, kind, how) ? true : undefined;
   if (kind === "plan" && !standIn) return;
+  const print = await taskPrint($);
+  // Green before and after git ran: an edit meanwhile makes the suite stale, and a test that
+  // passes meanwhile came too late.
+  const green = [task, state.task].every((t) => !!t && suiteGreen(t, print));
   spawned.set(agentId, {
     kind,
-    print: await taskPrint($),
+    print,
+    green: kind === "verifier" && green,
     at: await $.clock.now(),
     taskId: task?.id,
     ...(standIn ? { standIn } : {}),
@@ -80,9 +87,10 @@ function agentAnswer(
     return answer.trim() && (reason ?? "answer") === "answer"
       ? onPlanRan(task, start.at, "claude")
       : undefined;
-  return start.kind === "verifier"
-    ? onVerifier(task, verifierPassed(answer), start.at, start.print)
-    : onReview(task, reviewRecord(start, "claude", answer));
+  if (start.kind === "review")
+    return onReview(task, reviewRecord(start, "claude", answer));
+  const outcome = verifierOutcome(answer, start.green === true);
+  return outcome && onVerifier(task, outcome === "pass", start.at, start.print);
 }
 
 function reviewRecord(

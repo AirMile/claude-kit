@@ -96,6 +96,13 @@ test("continuations keep E and V, but define and refactor are fresh", () => {
 
 test("escalation raises E and V, caps them and respects budget", () => {
   const room = { astra: true };
+  // trouble (a failing check) asks for another way to work, not for heavier proof
+  expect(escalate({ d: 2, e: 2, v: 2, r: 0 }, room, false).levels).toEqual({
+    d: 2,
+    e: 3,
+    v: 2,
+    r: 0,
+  });
   expect(escalate({ d: 1, e: 1, v: 1, r: 1 }, room).levels).toEqual({
     d: 1,
     e: 2,

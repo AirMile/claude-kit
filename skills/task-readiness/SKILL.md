@@ -94,7 +94,7 @@ unsure of → context7.
   baseline) is needed only at V3, without a test run passed on the final code, or without a
   reviewer; at V3 start it with the first review and fix both in one go. After a fix re-run the
   failing checks and full suite; the flow hold names what else reruns (docs-only: nothing).
-  Re-review only the fix diff; the verifier redoes only touched criteria. A P2 in a passing review
+  Re-review only the fix diff; the verifier redoes only touched criteria (tell it the full suite passed, once it did). A P2 in a passing review
   or a finding outside the criteria → a noted limit; more rounds only on request.
 - **A live peer session edits this checkout** (changed files you didn't write) → propose a
   worktree. Staying → edit only your own lines; checks on HEAD (`git worktree add --detach`)

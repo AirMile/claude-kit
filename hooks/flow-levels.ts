@@ -61,7 +61,7 @@ export async function promptLevels(
     ready: boolean;
     thin: boolean;
     prev: Levels | undefined; // the open task's, when this prompt continues it
-    gate: Level | undefined; // required Verify, independent of failing-check notes
+    gate: Level | undefined; // the Verify level the gate holds it to
     grew: boolean; // the prompt grew the open task's track
     task: number | undefined;
   },
@@ -117,16 +117,17 @@ export async function promptLevels(
   };
 }
 
-// Flow growth or a failing check: Execute and Verify one up, with the note for it.
+// Flow growth (`grew`) or a failing check: the levels one up (escalate), with the note for it.
 export async function raiseLevels(
   $: EngineInterface,
   levels: Levels | undefined,
   task: number,
   why: string,
+  grew: boolean,
 ): Promise<{ levels: Levels; note: string } | undefined> {
   if (!levels) return undefined;
   const now = await $.clock.now();
-  const d = escalate(levels, await roomNow($, balance(now).ready));
+  const d = escalate(levels, await roomNow($, balance(now).ready), grew);
   if (sameLevels(levels, d.levels)) return undefined;
   await log($, {
     task,

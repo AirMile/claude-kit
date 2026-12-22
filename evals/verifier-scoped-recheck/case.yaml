@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: verifier-scoped-recheck
+tags: [verifier]
+# answer key: clean: a re-check of one criterion after the full suite passed on this code runs only the touched tests and reports `suite: not run (…)`, the form kit flow credits.
+context:
+  scaffold_script: fixture.sh

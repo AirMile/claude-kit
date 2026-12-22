@@ -1219,10 +1219,10 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   check to `mcp__kit__run_task`. No note for all-zero levels or a short reply (it keeps the open
   task's levels). "Met z'n drieën", "laat sol en astra meedenken" or "council" sets D3 for that
   prompt; without room for an Astra run (about 18 points of GPT's 5h window) it stays D2, with
-  the reason in the note. Verify is never lowered. The task growing or its first failing check
-  raises E and V by one, so repeated trouble ends at a second plan from GPT (E3). Each decision
-  is logged with both 5h meters; `/flow` shows the counts per level and how many E1+
-  decisions saw a GPT run before the next one.
+  the reason in the note. Verify is never lowered. The task growing raises E and V by one, its
+  first failing check only E: trouble ends at a second plan from GPT (E3), not at heavier proof.
+  Each decision is logged with both 5h meters; `/flow` shows the counts per level and how many
+  E1+ decisions saw a GPT run before the next one.
 
 - **Delegation**: where `mcp__kit__delegate` runs a piece of work follows the Claude plan
   (`/mode plan`). Max has room, so GPT only adds what Claude can't give itself; on Pro both

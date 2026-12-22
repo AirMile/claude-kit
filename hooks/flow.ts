@@ -85,9 +85,15 @@ async function logContext($: EngineInterface, task: number, text: string) {
 }
 
 // Flow growth or a failing check: the open task's levels go up, with the note for it.
-async function raise($: EngineInterface, why: string) {
+async function raise($: EngineInterface, why: string, grew: boolean) {
   if (!state.task) return undefined;
-  const raised = await raiseLevels($, state.task.levels, state.task.id, why);
+  const raised = await raiseLevels(
+    $,
+    state.task.levels,
+    state.task.id,
+    why,
+    grew,
+  );
   if (raised) state.task = { ...state.task, levels: raised.levels };
   return raised?.note;
 }
@@ -253,10 +259,10 @@ export async function flowCheckEnd(
           parts: { ...state.task.parts, [start.repo]: counted },
         }
       : counted;
-  // The task's first failing check raises its levels once; later ones are the same work.
+  // The task's first failing check raises Execute once; later ones are the same work.
   const note =
     !passed && failures(state.task) === 1
-      ? await raise($, "a failing check")
+      ? await raise($, "a failing check", false)
       : undefined;
   await save($);
   if (passed && !before.passLogged) {
@@ -474,7 +480,7 @@ export async function flowEdit(
     track: state.task.track,
     reason: `${state.task.files.length} files`,
   });
-  const raised = await raise($, `grew to ${state.task.track}`);
+  const raised = await raise($, `grew to ${state.task.track}`, true);
   await save($);
   if (fromAgent) return undefined;
   return raised ? `${step.note}\n${raised}` : step.note;

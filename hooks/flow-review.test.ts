@@ -41,7 +41,7 @@ test("a red V1 check raises only the note, including after another prompt; growt
   await write($, "src/a.ts");
   await bash($, "npm test fail");
   const current = () => (w.store.flowTasks as { s1: Task }).s1;
-  expect(current().levels?.v).toBe(2); // V1 + first failure
+  expect(current().levels).toEqual({ d: 1, e: 1, v: 1, r: 0 }); // a failure raises E only
   expect(current().gateV).toBe(1);
   await ask($, "Also adjust the retry delay in this function");
   expect(current().gateV).toBe(1);
@@ -257,11 +257,13 @@ for (const gateV of [1, 2, 3] as const) {
   });
 }
 
-test("a passing check closes V1 after the first failing check raised its note", async ($, on) => {
+test("a failing check promises no review: a passing one then closes V1", async ($, on) => {
   const w = world(on, stored({ gateV: 1, levels: { d: 1, e: 0, v: 1, r: 0 } }));
   await write($, "src/a.ts");
-  await bash($, "npm test fail");
-  expect((w.store.flowTasks as { s1: Task }).s1.levels?.v).toBe(2);
+  const failed = (await bash($, "npm test fail")) as { context?: string[] };
+  expect(String(failed.context)).toContain("V1.");
+  expect(String(failed.context)).not.toContain("review");
+  expect((w.store.flowTasks as { s1: Task }).s1.levels?.v).toBe(1);
   w.later(10);
   await bash($, "npm test");
   expect((await stop($)).block).toBe(undefined);
@@ -366,4 +368,69 @@ test("heavy recovery requires the verifier without a spec", async ($, on) => {
     messages: [{ role: "user", text: "Continue", toolUses: [] }],
   });
   expect(JSON.stringify(result)).toContain("kit:verifier on its criteria");
+});
+
+const SCOPED = "suite: not run (scoped re-check; 4 passed, 0 failed)";
+const PASSED = "criteria:\n- [pass] it works — test";
+for (const [name, before, during, answer, outcome] of [
+  ["after a suite pass counts", true, false, `${SCOPED}\n${PASSED}`, "pass"],
+  // no evidence, but no reported failure either
+  ["without a suite pass proves nothing", false, false, `${SCOPED}\n${PASSED}`, undefined],
+  ["never leans on a test run of its own", false, true, `${SCOPED}\n${PASSED}`, undefined],
+  ["with a failed criterion fails", true, false, `${SCOPED}\n- [fail] it works — no`, "fail"],
+  ["that judged nothing fails", true, false, `${SCOPED}\ncriteria:`, "fail"],
+  ["with failed tests fails", true, false, `suite: not run (3 passed, 1 failed)\n${PASSED}`, "fail"],
+  ["naming a file called error counts", true, false, `suite: not run (node --test tests/error.test.js, 1 passed, 0 failed)\n${PASSED}`, "pass"],
+  ["quoting a command with error in it counts", true, false, `suite: not run (node --test "tests/http error cases.test.js", 1 passed)\n${PASSED}`, "pass"],
+  ["quoting a path in single quotes counts", true, false, `suite: not run ('tests/http error cases.test.js', 1 passed)\n${PASSED}`, "pass"],
+  ["quoting the runner's failure fails", true, false, `suite: not run (runner reported \`1 failed\`)\n${PASSED}`, "fail"],
+  ["quoting a failure with its file fails", true, false, `suite: not run ("1 failed in a.test.js")\n${PASSED}`, "fail"],
+  ["with failures in a ratio fails", true, false, `suite: not run (3 passed, 1 failed/4 total)\n${PASSED}`, "fail"],
+  ["with a non-zero exit fails", true, false, `suite: not run (runner returned a non-zero exit status)\n${PASSED}`, "fail"],
+  ["whose runner broke fails", true, false, `suite: not run (test runner exited 1)\n${PASSED}`, "fail"],
+] as const)
+  test(`a verifier's scoped re-check ${name}`, async ($, on) => {
+    const w = world(on, stored({ track: "heavy", gateV: 3 }));
+    on("agent.spawn", async () => ({ model: "sonnet", agentId: "v" }));
+    on("turn.complete", async () => ({ text: "" }));
+    await write($, "src/a.ts");
+    w.later(10);
+    if (before) await bash($, "npm test");
+    await $.agent.spawn({
+      subagentType: "kit:verifier",
+      prompt: "Verify",
+      provider: { plugin: "kit" },
+    } as never);
+    if (during) await bash($, "node --test tests/a.test.js");
+    await $.turn.complete({ agentId: "v", answer, reason: "answer" } as never);
+    expect((w.store.flowTasks as { s1: Task }).s1.verifier).toBe(outcome);
+  });
+
+test("a test that passes while the verifier starts is no green suite for it", async ($, on) => {
+  let entered = () => {};
+  let release = () => {};
+  const inGit = new Promise<void>((done) => (entered = done));
+  const until = new Promise<void>((done) => (release = done));
+  const git: NonNullable<Parameters<typeof world>[2]> = { index: "a", work: "b" };
+  const w = world(on, stored({ track: "heavy", gateV: 3 }), git);
+  on("agent.spawn", async () => ({ model: "sonnet", agentId: "v" }));
+  on("turn.complete", async () => ({ text: "" }));
+  await write($, "src/a.ts");
+  w.later(10);
+  git.hold = { entered: () => entered(), until, at: (sub) => sub === "ls-files" };
+  const spawn = $.agent.spawn({
+    subagentType: "kit:verifier",
+    prompt: "Verify",
+    provider: { plugin: "kit" },
+  } as never);
+  await inGit;
+  await bash($, "node --test tests/a.test.js");
+  release();
+  await spawn;
+  await $.turn.complete({
+    agentId: "v",
+    answer: `${SCOPED}\n${PASSED}`,
+    reason: "answer",
+  } as never);
+  expect((w.store.flowTasks as { s1: Task }).s1.verifier).toBe(undefined);
 });

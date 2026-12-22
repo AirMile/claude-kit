@@ -71,7 +71,7 @@ export const roundOf = (t: Task, print: string | undefined): string =>
 
 // A real test pass on this code: a failure equal to the baseline also marks the kind as run
 // (flow-kinds.ts) but proves nothing about the change.
-const testPassed = (t: Task, print: string | undefined): boolean =>
+export const testPassed = (t: Task, print: string | undefined): boolean =>
   !(t.openKinds ?? []).includes("test") &&
   t.baseline?.test === undefined &&
   (byPrint(t, print)
@@ -335,33 +335,3 @@ export function reminderText(t: Task, print: string | undefined): string {
 }
 
 export { onCheck, reopen } from "./flow-kinds";
-
-// The verifier's answer: PASS when its suite passed and no criterion failed or stayed unclear.
-export const verifierPassed = (answer: string): boolean =>
-  /^suite:\s*pass\b/im.test(answer) &&
-  !/^-\s*\[(?:fail|unclear)\]/im.test(answer);
-
-export function onVerifier(
-  task: Task,
-  passed: boolean,
-  now: number,
-  print: string | undefined,
-): Task {
-  // An answer that started before the one on record is stale: an old PASS must not clear a newer FAIL.
-  if (now < (task.verifierStartedAt ?? 0)) return task;
-  return passed
-    ? {
-        ...task,
-        verifier: "pass",
-        verifierStartedAt: now,
-        lastVerifierAt: now,
-        verifiedPrint: print,
-      }
-    : {
-        ...task,
-        verifier: "fail",
-        verifierStartedAt: now,
-        lastVerifierAt: 0,
-        verifiedPrint: undefined,
-      };
-}

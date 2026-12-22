@@ -21,12 +21,16 @@ export {
   changed,
   needsVerifier,
   verified,
-  verifierPassed,
-  onVerifier,
   onCheck,
   onReview,
   onNoReviewer,
 } from "./flow-evidence";
+export {
+  onVerifier,
+  suiteGreen,
+  verifierOutcome,
+  verifierPassed,
+} from "./flow-verifier";
 
 // Flow, pure: change tasks get a track that only grows. Current checks, the gate level's
 // review (another family at V3) and, by tier, the verifier supply the evidence (flow-evidence.ts). Unverified

@@ -118,7 +118,7 @@ test("a commit after the passing check is no change: the turn ends", async ($, o
   expect((await stop($)).block).toBe(undefined);
 });
 
-test("a thin reply keeps the task's levels; growth and the first failing check raise E and V", async ($, on) => {
+test("a thin reply keeps the task's levels; growth raises E and V, the first failing check only E", async ($, on) => {
   const w = world(on, { mode: "off" });
   const sent: (readonly string[] | undefined)[] = [];
   on("model.classify", async () => ({ value: LABELS.routine }));
@@ -143,14 +143,14 @@ test("a thin reply keeps the task's levels; growth and the first failing check r
   await ask("ja");
   expect(String(sent[1] ?? "")).not.toContain("kit task");
   const failed = (await bash($, "npm test fail")) as { context?: string[] };
-  expect(String(failed.context)).toContain("kit task: D1 E2 V2.");
+  expect(String(failed.context)).toContain("kit task: D1 E2 V1.");
   await bash($, "npm test fail"); // the same work: no second raise
-  expect(levels()).toEqual(["decision D1 E1 V1", "levels D1 E2 V2"]);
+  expect(levels()).toEqual(["decision D1 E1 V1", "levels D1 E2 V1"]);
   for (const f of ["a", "b", "c"]) await write($, `/p/app/src/${f}.ts`);
   const grown = (await write($, "/p/app/src/d.ts")) as { context?: string[] };
   expect(String(grown.context)).toContain("grew from light to medium");
-  expect(String(grown.context)).toContain("kit task: D1 E3 V3.");
-  expect(levels().at(-1)).toBe("levels D1 E3 V3");
+  expect(String(grown.context)).toContain("kit task: D1 E3 V2.");
+  expect(levels().at(-1)).toBe("levels D1 E3 V2");
   const out = await $.command.run({ command: "flow", args: "" } as never);
   expect(String((out as { text?: string }).text)).toContain(
     "E1+ decisions with a GPT run: 0 of 1",

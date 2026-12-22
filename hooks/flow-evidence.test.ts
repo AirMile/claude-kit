@@ -13,18 +13,17 @@ import {
   onNoReviewer,
   openLine,
   onReview,
-  onVerifier,
   parseReview,
   reminderText,
   reopen,
   reviewProblem,
   roundOf,
   verified,
-  verifierPassed,
   type Family,
   type ReviewRecord,
 } from "./flow-evidence";
 import { newTask, stopVerdict, type Task } from "./flow-policy";
+import { onVerifier, verifierPassed } from "./flow-verifier";
 
 const work = (over: Partial<Task> = {}): Task => ({
   ...newTask(1, "light", "p0"),

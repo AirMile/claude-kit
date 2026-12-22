@@ -188,11 +188,11 @@ for (const failure of [
   });
 }
 
-test("flow records checks with their fingerprint and raises levels on the first failure", async ($, on) => {
+test("flow records checks with their fingerprint and raises Execute on the first failure", async ($, on) => {
   const w = world(on, { flow: true, codes: [1, 0] });
   const out = await run($, { checks: [["npx", "vitest", "run"]] });
-  expect(String(out.context)).toContain("kit task: D1 E2 V2");
-  expect(String(out.result)).toContain("author gpt");
+  expect(String(out.context)).toContain("kit task: D1 E2 V1");
+  expect(String(out.result)).not.toContain("author gpt"); // a red check asks no review
   expect(w.store.flowTasks).toMatchObject({
     s1: {
       checks: 1,
@@ -202,7 +202,7 @@ test("flow records checks with their fingerprint and raises levels on the first 
     },
   });
   expect(w.store.flowLog).toMatchObject([
-    { event: "levels", text: "a failing check", levels: "D1 E2 V2" },
+    { event: "levels", text: "a failing check", levels: "D1 E2 V1" },
     { event: "delegate", text: "run_task", provider: "gpt", outcome: "ok" },
   ]);
 });

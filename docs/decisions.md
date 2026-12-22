@@ -10,6 +10,13 @@ Todoist didn't show what was in progress; `Backlog auto: start` in `AGENTS.md §
 standing yes, completing always waits for the user · Rejected: a hook or sync in the mod (it can't
 judge which item a task belongs to, or whether it is done) · Superseded by: —
 
+## 2026-12-22 · A failing check raises Execute, no longer Verify
+Why: the first red run put V3 in the note while the gate kept its own level, so the chat ran a
+verifier and an adversarial review nobody asked for (up to 16 of 28 heavy tasks with a verifier
+pass, 8-21 December); a red test is ordinary work, growth and risky labels still raise Verify ·
+Rejected: a separate system that picks verifiers (the tiers in `hooks/flow-evidence.ts` already do);
+dropping the verifier at V3 (8 of 78 runs found a real fail) · Superseded by: —
+
 ## 2026-12-21 · New copied code is a `Quality:` hint from the project's own script
 Why: `task-readiness` and the verifier already run `Quality:` and count only what is new, so a
 small script `/setup` copies in (fallow for JS/TS) makes it automatic; replayed on 82 commits of

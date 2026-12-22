@@ -20,10 +20,12 @@ criterion fail).
   you create for this run (`mktemp -d`; inside the project only when imports need it). Never
   write or delete a file you did not create; remove your folder before returning.
 - Read the spec, then the changed files, then the tests that claim to cover each criterion.
-- Asked to re-check named criteria after a fix → judge only those; the suite still runs whole.
-- Run the full test suite and typecheck/lint (commands from `AGENTS.md`). `Security:` or
-  `Quality:` set there → run them too: only findings new against the baseline you were given
-  are improvement notes, never criterion fails.
+- Asked to re-check named criteria after a fix → judge only those. The caller says the full suite
+  passed on this code → run only the tests those criteria touch and report `suite: not run (scoped
+  re-check; <command>, <n> passed, <n> failed)`; not said → the suite runs whole.
+- Except in that scoped re-check, run the full test suite and typecheck/lint (commands from
+  `AGENTS.md`). `Security:` or `Quality:` set there → run them too: only findings new against
+  the baseline you were given are improvement notes, never criterion fails.
 - **A loosened check is a fail**: read the diff for a new suppression (`eslint-disable`,
   `@ts-ignore`, `fallow-ignore` and the like), a skipped, focused or removed test (`.skip`,
   `.only`), or a weaker lint, type, test or quality rule or check command, with no reason in the
@@ -45,7 +47,8 @@ what>`. (This is the one definition; the commit gate scans the staged diff for t
   Check the console for errors on every page you visit. A UI criterion → also at 390px wide and
   with keyboard focus visibly on the touched controls.
 - In doubt whether something needs a human → it doesn't; automate it. Manual only for: real
-  credentials, perception (feel, timing smoothness), physical device, audio, screen reader.
+  credentials, perception (feel, timing smoothness), physical device, audio, screen reader. Such a criterion
+  goes under `manual:` only, never as `[unclear]`.
 - A check of a permission prompt: read the session's `permissionMode` first (in auto mode a
   classifier answers the ask, so the test proves nothing); report it with the result.
 - Manual items: numbered steps a person who never saw the code can follow (which button, which
@@ -59,7 +62,7 @@ what>`. (This is the one definition; the commit gate scans the staged diff for t
 
 ```
 VERIFY <slug or task>
-suite: <pass|fail> (<command>, <n> passed, <n> failed, <n> pre-existing)
+suite: <pass|fail|not run> (<command>, <n> passed, <n> failed, <n> pre-existing)
 criteria:
 - [pass|fail|unclear] <criterion text> — <evidence>
 manual:

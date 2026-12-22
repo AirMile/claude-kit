@@ -114,13 +114,14 @@ export function decide(i: {
   return budget({ d, e, v, r: 0 }, i.room);
 }
 
-// Flow growth or a failing check: Execute and Verify one up; Define stays as it was decided.
-export const escalate = (l: Levels, room: Room): Decision =>
+// Flow growth: Execute and Verify one up. A failing check (`grew` false) raises Execute only: red
+// tests are ordinary work, and the gate asks no heavier proof for them. Define stays as decided.
+export const escalate = (l: Levels, room: Room, grew = true): Decision =>
   budget(
     {
       ...l,
       e: Math.min(3, l.e + 1) as Level,
-      v: Math.min(3, l.v + 1) as Level,
+      v: grew ? (Math.min(3, l.v + 1) as Level) : l.v,
     },
     { ...room, astra: true },
   );
