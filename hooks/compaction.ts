@@ -25,8 +25,11 @@ const PRESERVE = [
     "scope, constraints and current workflow phase.",
   "Keep decisions and their reasons, failed attempts and why they failed, exact errors, " +
     "tests run and their outcomes, checks not yet run, blockers and the concrete next step.",
-  "Keep developments since the last spec Handoff, especially user corrections and pending work. " +
-    "Do not turn assumptions, proposed actions or unrun tests into completed facts.",
+  "Keep the state of the work as the conversation last showed it: which files were changed " +
+    "and are still uncommitted, what was committed and what was pushed, the current branch, " +
+    "and any subagents or background commands still running. What the conversation never " +
+    "showed is unknown: say so rather than guess.",
+  "Do not turn assumptions, proposed actions or unrun tests into completed facts.",
   "Prefer exact file paths, symbols and commands over copied file contents that can be re-read. " +
     "Explicit user compaction instructions below take priority over these preservation defaults.",
 ].join("\n");
@@ -106,7 +109,8 @@ export function compaction(on: On) {
     const instructions = [
       PRESERVE,
       spec
-        ? `Active spec: docs/specs/${spec.slug}.md. Keep its path and the current build phase.`
+        ? `Active spec: docs/specs/${spec.slug}.md. Keep its path, the current build phase and ` +
+          "developments since its last Handoff, especially user corrections and pending work."
         : undefined,
       e.instructions,
     ]
