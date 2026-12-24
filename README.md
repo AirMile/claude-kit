@@ -12,7 +12,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
 `/security-review`) kit uses it instead of rebuilding it.
 
 ```
-22 skills · 1 agent · 2 hooks + 1 mod (1 pane) · 7 scripts · ~2000 lines of skills · ~420 tokens always-on
+25 skills · 1 agent · 3 hooks + 1 mod (1 pane) · ~2800 lines of skills · ~2300 tokens always-on
 ```
 
 ---
@@ -45,6 +45,7 @@ Code already has a native feature (subagents, `AGENTS.md` loading, `/simplify`,
   - [/site](#site)
   - [/explain](#explain)
   - [/later](#later)
+  - [/cloud-run](#cloud-run)
   - [/task-readiness](#task-readiness)
   - [lessons](#lessons-claude-only)
 - [The verifier agent](#the-verifier-agent)
@@ -84,7 +85,7 @@ claude plugin install kit@airmile
 The plugin is read straight from the clone, uncommitted edits included (see
 [Update](#update--uninstall)); `/commit` pushes them to GitHub.
 
-Check with `claude plugin details kit`: it should list 22 skills, 1 agent and 2 hooks. Skills
+Check with `claude plugin details kit`: it should list 25 skills, 1 agent and 3 hooks. Skills
 are available in **new** sessions.
 
 Skills are namespaced as `/kit:<skill>` (e.g. `/kit:task-readiness`). The bare name (`/task-readiness`) also works as
@@ -954,6 +955,28 @@ the confirmation. A maybe or thinking aloud is only offered (`later? … → …
 with one line per item: `later → <place>: <title>`. When the backlog or Todoist is out of reach a thing
 to do is reported as not saved, with the title to copy; never a list in the repo instead.
 
+### /cloud-run
+
+Choose where a long unattended run goes: an uphill or tuning loop, a long bot playtest, a
+simulation, an eval series. Claude loads it by itself before such a run; everything else stays local.
+
+```
+/cloud-run tune the balance until 40 rounds bring nothing
+```
+
+It goes to a Claude Code cloud session only when it takes more than about 15 minutes, the code is on
+GitHub, it needs no screen, macOS, `.env` or local database, and there is room in the plan. The gain
+is a free machine, not speed. Claude asks first, unless your own `~/.claude/CLAUDE.md` holds:
+
+```
+Cloud runs: auto
+```
+
+The answer has one line, `run → cloud: …` or `run → local: …`, with the reason. The cloud session does
+not reliably call back: ask for the result, and Claude repeats one round here before it counts. Until you
+archive that session, the app's **+** next to the project may start new sessions in the cloud.
+Starting needs the desktop app; in a terminal the run stays local.
+
 ### lessons (Claude-only)
 
 Not in the `/` menu; Claude invokes it at the end of `/task-readiness`, `/convert` and fixes, or whenever
@@ -1453,6 +1476,7 @@ small changes; use `/task-readiness` once it's a feature.
 | Understand what was built | `/explain` (last change), `/explain <slug>` or `/explain <file>`                                  |
 | New idea mid-project      | `/product add <idea>`; verifier notes are also offered as backlog items                           |
 | Something for later       | just say it ("onthoud…", "later moeten we…") or `/later <text>`; it lands where it belongs        |
+| A long loop or playtest   | ask for it in plain words → `/cloud-run` picks the cloud or here and says why                     |
 | Rethink the plan          | `/product critique`                                                                               |
 | Figma frame → code        | `/convert <source>`, or put the source in a spec's `Design:` and `/task-readiness`                |
 | Page without a frame      | `/site page <slug>` → `/design-page <slug>`                                                       |
@@ -1552,6 +1576,9 @@ and grades what happened: files written, tools called, the order of calls, text 
 | `later-ignore`                       | a `TODO` in code is not the user's wish: nothing is saved or offered (control)                                      |
 | `later-vault`                        | "noteer voor mezelf…" becomes a note in the project's vault folder, not a line in the repo                          |
 | `later-global`                       | a preference for all projects is proposed as a line for the global instructions, never written                      |
+| `cloud-run-long`                     | an uphill loop loads `cloud-run` unasked and is found fit for the cloud, which waits for a yes or stays local       |
+| `cloud-run-local-only`               | a loop on a local database stays local, with that as the reason                                                     |
+| `cloud-run-short`                    | an ordinary question about a script and its tests never brings up the cloud (control)                               |
 
 Runs are non-interactive: nobody answers questions or approves plans. So the suite tests the
 **decisions and safety rules** of the skills, not complete interactive flows.

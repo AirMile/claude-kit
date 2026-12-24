@@ -32,6 +32,8 @@ as `/kit:<skill>` (or bare `/<skill>` when unambiguous).
   to the place that exists for it: the backlog or the Todoist Inbox, `AGENTS.md` (through
   `lessons`), the vault (through `obsidian`). It adds no store; the user's own words to keep
   something are the confirmation those places ask for
+- `skills/cloud-run/SKILL.md`: where a long unattended run goes, a cloud session or this machine.
+  The cloud needs the user's yes: per run, or `Cloud runs: auto` in their own global instructions
 - `skills/<name>/scripts/`: deterministic helpers (commit: `staging-check.js`, setup:
   `migrate-v1.js` and `detect-tools.js` (+ test: Test/Lint/Build/Security/Quality from manifests), `check-env.cjs` (+ test: drift in a project's AGENTS.md, its commands and shadowing Claude files; also a SessionStart hook, `--hook`) and `check-copies.cjs` (+ test: code copied since the default branch, any language), a template the skill copies into a project, scan: `seo-facts.js`, prospects: `site-facts.js` (+ test), pitch: `page-facts.js` (+ test: years, roles and links of a prospect's pages, `--check` for quotes), design-page: `craft-check.js` (+ test; evaluated in the page, like audit's `references/page-check.js`), perf: `gpu-cost.js` (+ test; GPU cost and pixel comparison in its own Chrome, Apple Silicon only, exit 3 elsewhere), verify-kit: `check-godot.cjs` (+ test) and `check_visual.gd`, templates the skill copies into a Godot project, codex: `codex-status.js`), called via `${CLAUDE_SKILL_DIR}` and allowed in the
   skill's `allowed-tools`
