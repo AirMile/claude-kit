@@ -19,6 +19,7 @@ import { noteCompactPlan, noteTurnStart, resetWarm, waitsOnUser } from "./keep-w
 import { pausedTurnStart } from "./limit-flow";
 import { limitPaused, limitTurnStart } from "./limit-guard";
 import { getHold, setWarm } from "./limit-hold";
+import { takeCompacted } from "./model-switch";
 
 // While the chat's Warm switch reads Compact (the band, /warm compact, /kitcompact on), the
 // chat compacts itself once it sits idle after a turn (context-policy.ts says when).
@@ -274,6 +275,7 @@ export function autoCompact(on: On) {
       acts += 1;
       epoch += 1; // a turn without a prompt (a continuation) also voids a planned compact
       turnEpoch = epoch;
+      takeCompacted(); // its own prompt had the chance (auto-model.ts); a later one comes too late
       await noteTurnStart($);
       await limitTurnStart($, e);
       await pausedTurnStart($);

@@ -7,7 +7,11 @@ import {
   included,
   isEffort,
   modelOf,
+  type Kind,
   modelsFor,
+  offersSwitch,
+  pick,
+  type Profile,
   switchOf,
   withSwitch,
 } from "./model-policy";
@@ -25,7 +29,22 @@ const MODEL_LOCK_KEY = "modelLock";
 let chosen: string | undefined; // the model main requests are rewritten to
 let base: string | undefined; // the session's model when `chosen` was picked
 let restored = false; // this session's stored switch was looked up
+let compacted = false; // the main chat was compacted between turns and no prompt came since
 let lock: Effort | null | undefined; // undefined: not read yet; null: none
+
+// A completed main-chat compaction (compaction.ts). One that core started itself (`auto`) falls
+// inside a turn: its work goes on, and the context may be full again by the next prompt.
+export function noteCompacted(trigger: string) {
+  if (trigger !== "auto") compacted = true;
+}
+
+// Whether this is the first prompt since such a compaction; asking uses it up, and so does a
+// turn that starts (auto-compact.ts) or the chat's end (register.tsx).
+export function takeCompacted(): boolean {
+  const was = compacted;
+  compacted = false;
+  return was;
+}
 
 // Drops the switch in memory; a new chat (`fresh`) also has nothing stored to pick up.
 export function dropSwitch(fresh: boolean) {
@@ -142,9 +161,32 @@ export async function askFirstModel(
   want: string,
 ): Promise<boolean> {
   if ((await $.session.turns()) > 1) return false;
-  const have = await $.session.model();
+  return askModel($, want);
+}
+
+// The first prompt after a compaction: the context is small then, so another model has little to
+// read again without the cache. Asks only when the prompt's own work gives reason to
+// (`offersSwitch`) and no model is locked.
+export async function askAfterCompact(
+  $: EngineInterface,
+  profile: Profile,
+  kind: Kind,
+  text: string,
+) {
+  if (await modelLock($)) return;
+  const want = pick(await getPlan($), profile, kind).model;
+  if (offersSwitch(await running($), want, kind, text)) await askModel($, want);
+}
+
+// Asks to switch to `want` or another of the plan's models, or to stay on the one running.
+// True when it asked.
+async function askModel(
+  $: EngineInterface,
+  want: string,
+): Promise<boolean> {
+  const have = await running($);
   if (family(want) === family(have)) return false;
-  // The plan's models, the suggested one on top; the session's own reads "Stay on".
+  // The plan's models, the suggested one on top; the running one reads "Stay on".
   const models = modelsFor(await getPlan($));
   const ordered = [want, ...models.filter((m) => m !== want)];
   if (!ordered.some((m) => family(m) === family(have))) ordered.push(have);

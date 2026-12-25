@@ -28,6 +28,7 @@ import {
 } from "./auto-compact";
 import { boundaryOf, endsOnQuestion } from "./context-policy";
 import { compaction } from "./compaction";
+import { takeCompacted } from "./model-switch";
 import { pinCommand, pins } from "./pins";
 import { recent } from "./recent";
 import { dropPicks } from "./band-modes";
@@ -161,6 +162,7 @@ export const register: Register = (on) => {
 
   // The chat is left: what was planned, pressed or kept for it ends here.
   on("session.end", async ($, e, next) => {
+    takeCompacted(); // the next chat in this process was not compacted
     if (e.reason === "clear" || e.reason === "resume") {
       leavePause($);
       dropPicks();

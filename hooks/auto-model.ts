@@ -30,6 +30,7 @@ import {
 import {
   applyModelLock,
   askFirstModel,
+  askAfterCompact,
   dropSwitch,
   effortLock,
   modelLock,
@@ -37,6 +38,7 @@ import {
   restoreSwitch,
   running,
   setModelLock,
+  takeCompacted,
 } from "./model-switch";
 import { forgetPlan, getPlan, planCommand, planName } from "./plan";
 import { notePrompt } from "./auto-compact";
@@ -51,6 +53,7 @@ import { spawnRecorded } from "./spawn-record";
 // - every prompt picks the effort (a short reply like "ja" keeps the kind of work it continues);
 //   a later prompt that needs a stronger model than the one running gets the stretch effort
 //   (model-policy.ts `escalation`), never a model question mid-session;
+//   only the first prompt after a compaction between turns may get one (`offersSwitch`);
 // - a subagent the engine defines gets its own model and effort for its task, unless its Agent
 //   call asked for an effort (agent-effort.ts).
 // The profile (lean, balanced, quality, off) is kept in $.store across sessions, a switch per
@@ -165,6 +168,7 @@ async function profilePick(
   kind: Kind,
   text: string,
   replay: boolean,
+  compacted: boolean, // the first prompt since a compaction
 ) {
   // A command's kind is explicit; a thin reply keeps the work's kind.
   const ran = commandKind(text) ? kind : carry(kind, lastKind, text);
@@ -175,6 +179,9 @@ async function profilePick(
     decided = true;
     // A chat that already ran (a resume, a mod reload) keeps its model, as without a lock.
     if ((await $.session.turns()) <= 1) await applyModelLock($);
+  } else if (compacted) {
+    decided = true; // the chat ran before, also when a mod reload forgot it
+    if (!replay) await askAfterCompact($, profile, kind, text);
   } else if (!decided && !replay) {
     decided = true;
     await askFirstModel($, p.model);
@@ -194,6 +201,7 @@ export function autoModel(on: On) {
       if (e.agent_type) return started;
       forgetPlan();
       decided = false;
+      takeCompacted();
       dropSwitch(true); // a new chat: nothing stored to pick up
       effort = undefined;
       lastKind = undefined;
@@ -228,10 +236,12 @@ export function autoModel(on: On) {
       if (ran.drop !== undefined) promptGone(e);
       return ran;
     }
-    const kind = (await kindOf($, e.text)) ?? "routine";
+    const compacted = takeCompacted();
+    const sorted = await kindOf($, e.text);
+    const kind = sorted ?? "routine"; // unsorted: no ground for a model question after a compact
     // The profile picks the model and effort; flow (flow.ts) the workflow. Neither needs the
     // other.
-    if (now !== "off") await profilePick($, now, kind, e.text, !!replay);
+    if (now !== "off") await profilePick($, now, kind, e.text, !!replay, compacted && !!sorted);
     const notes = [await flowPrompt($, e.text, kind)].filter(
       (n): n is string => n !== undefined,
     );
