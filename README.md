@@ -1275,8 +1275,9 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   by tier: always at V3; on heavy work only when no real test run passed on the code (lint or
   build alone, or a failure that was already there) or no reviewer could run; and after a
   verifier reported failures, until it passes. It holds at most once per round of changes and twice per request, never when the turn ends on a question to you or you said to
-  skip verifying ("skip the checks", "zonder te testen"; "stop" alone is a request); after
-  that the task stays open until verified or you say "skip verify" to waive it. The open task
+  skip verifying ("skip the checks", "doe het zonder te testen": a short message that asks only
+  that; the words inside a longer request waive nothing, "stop" alone is a request); after
+  that the task stays open until verified or you send only "skip verify" to waive it. The open task
   is kept per session (a reload or restart keeps it), and after a compaction a note says what it still needs.
 
   Flow is always on: there is no switch. `/flow` reports 14 days: tasks per first pick, how many grew after it (too light?) or ended

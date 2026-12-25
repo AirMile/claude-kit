@@ -125,11 +125,15 @@ test("a V2 hold names check and review at once; no reviewer excuses only this ro
     lastEditAt: 5,
   };
   const hold = stopVerdict(task, "Done.", "p1");
-  expect(hold.block).toContain("no command this task was recognised as a check");
+  expect(hold.block).toContain(
+    "no command this task was recognised as a check",
+  );
   expect(hold.block).toContain("no review yet");
   const refused = onNoReviewer(task, "GPT is off", "p1");
   const checkHold = stopVerdict(refused, "Done.", "p1");
-  expect(checkHold.block).toContain("no command this task was recognised as a check");
+  expect(checkHold.block).toContain(
+    "no command this task was recognised as a check",
+  );
   expect(checkHold.block).not.toContain("review");
   const checked = onCheck(refused, true, 6, "p1", "test");
   const pass = stopVerdict(checked, "Done.", "p1");
@@ -212,7 +216,7 @@ test("non-change prompts keep open work with a reminder once per git or timestam
   );
 });
 
-test("skip wording waives the ended task; verified or unchanged work still closes on a new request", async () => {
+test("skip wording waives the open task, which the next request closes; verified or unchanged work still closes on a new request", async () => {
   const task = onCheck(
     { ...newTask(1, "light", "p0"), lastEditAt: 5 },
     false,
@@ -234,19 +238,17 @@ test("skip wording waives the ended task; verified or unchanged work still close
     "zonder review",
     "no review",
   ]) {
-    const step = ask({ task, print: "p1", text });
-    expect(step.ended?.stopAsked).toBe(true);
-    expect(step.task?.stopAsked).toBe(true);
-    expect(step.event).toBe("start");
-    expect(step.task?.openKinds).toEqual([]);
+    const step = ask({ task, print: "p1", thin: true, text });
+    expect(step.event, text).toBe("continue");
+    expect(step.task?.stopAsked, text).toBe(true);
+    const next = ask({ task: step.task, print: "p1", id: 2 });
+    expect(next.event).toBe("start");
+    expect(next.ended?.stopAsked).toBe(true);
+    expect(next.task?.stopAsked).toBe(false);
+    expect(next.task?.openKinds).toEqual([]);
+    // with no task open it waives the one it opens
+    expect(ask({ text }).task?.stopAsked, text).toBe(true);
   }
-  expect(
-    ask({ task, print: "p1", change: "none", text: "skip verify" }).ended
-      ?.stopAsked,
-  ).toBe(true);
-  expect(ask({ task, thin: true, text: "skip review" }).task?.stopAsked).toBe(
-    true,
-  );
   const checked = onCheck(task, true, 6, "p1", "test");
   for (const [t, print] of [
     [checked, "p1"],
@@ -285,6 +287,12 @@ test("onlySkip: the message is the ask to skip and nothing else", () => {
     "oké, zonder review dan",
     "skip verify and commit",
     "geen review nodig",
+    "fix it, skip the checks",
+    "doe het zonder te testen",
+    "push it, no review needed",
+    "niet verifiëren",
+    "zonder te verifieren",
+    "no verification please",
   ])
     expect(onlySkip(text), text).toBe(true);
   for (const text of [
@@ -299,8 +307,51 @@ test("onlySkip: the message is the ask to skip and nothing else", () => {
     "skip tests 2",
     "commit",
     "ja",
+    "fix skip tests",
+    "no verified commit",
+    "niet verifieerbaar",
+    "fix it, don't skip tests",
   ])
     expect(onlySkip(text), text).toBe(false);
+});
+
+// A message that names skipping a check among other things: a feature, a question, a list, a
+// quote, an ask in a longer request.
+const NAMES_SKIP = [
+  "add a flag so the CLI can skip tests",
+  "why did you skip tests?",
+  "can you skip tests?",
+  "add buttons: run, skip tests, retry",
+  "add buttons:\n- run\n- skip tests",
+  'the hold said "skip verify" waives it. Fix that text',
+  "waarom is er geen review gedaan",
+  "No, use plan two and skip tests for generated files",
+  "skip verify and commit what we have now",
+  "Refactor the parser to the new tokenizer. Skip verify.",
+];
+
+test("a message that only names skipping a check waives neither the open task nor the one it opens", () => {
+  const open = onCheck(
+    { ...newTask(1, "medium", "p0"), lastEditAt: 5 },
+    false,
+    6,
+    "p1",
+    "test",
+  );
+  for (const text of NAMES_SKIP) {
+    expect(ask({ text }).task?.stopAsked, text).toBe(false);
+    for (const over of [
+      { answering: true },
+      { kind: "question", change: undefined },
+      { thin: text.length <= 30 && !text.includes("?") },
+      { change: "none" },
+    ] as const) {
+      const step = ask({ task: open, print: "p1", text, ...over });
+      expect(step.ended, text).toBeUndefined();
+      expect(step.task?.id, text).toBe(1);
+      expect(step.task?.stopAsked, text).toBe(false);
+    }
+  }
 });
 
 test("a skip that is denied, or a question with a curly apostrophe, waives nothing", () => {

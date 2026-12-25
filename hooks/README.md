@@ -68,8 +68,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   (`hooks/commit-gate-policy-plan.ts`: a `git add` in the call predicted, `git commit <paths>`
   told apart by `hooks/commit-gate-policy-only.ts`, the call's words read by
   `hooks/commit-gate-policy-words.ts`; held when it cannot know, a failed diff or a `GIT_DIR=`
-  and the like too), waived by "skip verify" (with no task open: a
-  message that says only that, for its own turn), a reason of three words or more next to it or a
+  and the like too), waived by "skip verify" (a short message that says only that; with no task
+  open for its own turn), a reason of three words or more next to it or a
   `Loosened: <why>` line in that commit's own message; what it misses is in `agents/verifier.md`)
 - **Plan gate**: the plan gate (`hooks/plan-gate.ts` on the pure `hooks/plan-gate-policy.ts`: a
   heavy change request or a council holds its first source edit (Edit/Write/NotebookEdit, also
@@ -136,12 +136,12 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   it asks for the check again.
 - `fit(` counts as a focused test only in a JavaScript or TypeScript file and not after a dot
   (`jasmine.getEnv().fit(` passes).
-- With a task open, a skipped check named in a short reply, a question or an answer waives it, and
-  so does any message that itself opens a task, also a long one ("add a flag so the CLI can skip
-  tests"); only `don't`, `do not`, `never`, `niet` or `nooit` directly in front does not. Every
-  other message, also one over 30 characters that closes the open task ("skip verify and commit
-  what we have now"), waives the loosened-check scan only if it says just that, briefly, and is no
-  question.
+- "Skip verify" counts only as a message of its own: 30 characters or fewer, no `?`, nothing else
+  but "ok", "please", "and commit", "fix it" and the like (`onlySkip` in `hooks/flow-policy.ts`).
+  In a longer request ("Refactor the parser. Skip verify.") it waives nothing, so a request for
+  a feature about skipping tests can't turn the gate off. A short answer that is only those words
+  still does ("What should the flag do?" "skip tests"), and a few short asks need sending again
+  as "skip verify": "no, skip verify", "skip verify and push", "skip tests and review".
 - Too strict, never too loose, in one call with the commit: `git … 2>&1` and a search for
   `--output` count as writing, a message file as rewritten when an earlier program's text holds
   its name (`m` in `npm`), and a dry run with `2>&1` or a `~` gets no stamp of a closed task.

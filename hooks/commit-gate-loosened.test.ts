@@ -327,3 +327,27 @@ test("with no task open, a bare skip verify waives that turn's commits only", as
   expect((w.store.flowTasks as Record<string, unknown>).s1).toBeDefined();
   expect(await held()).toContain("no loosened check");
 });
+
+test("a request or question that only names skipping tests keeps the commit held", async ($, on) => {
+  const git = { index: "a", work: "a", staged: SKIPPED };
+  const w = world(on, { mode: "off" }, git);
+  let kind: string = LABELS.routine;
+  let change: string = CHANGE_LABELS.medium;
+  on("model.classify", async () => ({ value: kind }));
+  on("model.complete", async (_$, e) => labelAnswer(e.prompt, { change }));
+  on("prompt.submit", async (_$, e) => ({ text: e.text }));
+  const say = (text: string) =>
+    $.prompt.submit({ text, origin: { kind: "composer" } } as never);
+  const held = async () => (await commit($)).deny ?? "";
+  await say("add a flag so the CLI can skip tests");
+  await medium($, w);
+  git.work = "b";
+  expect(await held()).toContain("this medium task still needs");
+  expect(await held()).toContain("no loosened check");
+  [kind, change] = [LABELS.question, CHANGE_LABELS.none];
+  await say("why did you skip tests?");
+  expect(await held()).toContain("this medium task still needs");
+  expect(await held()).toContain('send only "skip verify"');
+  await say("skip verify"); // the ask alone
+  expect(await held()).toBe("");
+});

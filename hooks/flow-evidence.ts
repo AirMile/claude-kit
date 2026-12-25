@@ -335,7 +335,7 @@ export function reminderText(t: Task, print: string | undefined): string {
     t.noReviewer?.round === roundOf(t, print) ? `; ${t.noReviewer.reason}` : "";
   return (
     `kit flow: open work: ${short(t.files)} still needs ${missing(t, print).join("; ")}${reason}. ` +
-    'Tell the user it is still open: finish it now, or they can say "skip verify" to waive it.'
+    'Tell the user it is still open: finish it now, or they can send only "skip verify" to waive it.'
   );
 }
 

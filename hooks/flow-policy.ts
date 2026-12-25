@@ -159,22 +159,25 @@ export const trackNote = (track: Track, from?: Track): string =>
     ? `kit flow: this task grew from ${from} to ${track}. ${NOTE[track]}`
     : NOTE[track];
 
-// Only an explicit ask turns the gate off for a task: "stop" or "no tests" alone are requests.
+// The words that ask to go without verifying: "stop" or "no tests" alone are requests.
 const SKIP =
-  /(?<!\b(?:don['’]?t|do not|never|niet|nooit)\s+)\b(?:skip (?:the )?(?:verify|verification|checks?|tests?|review)|no verif\w*|don'?t (?:verify|test)|niet (?:verifi\w*|testen)|zonder (?:te )?(?:verifi\w*|testen)|geen (?:verificatie|review)|zonder review|no review|sla (?:de )?(?:verificatie|verify|checks?|tests?|review) over)\b/i;
-
-// Words that may stand around it in a message that asks nothing else.
+  /\b(?:skip (?:the )?(?:verify|verification|checks?|tests?|review)|no verif(?:y|ication)|don'?t (?:verify|test)|niet (?:verifi[eë]ren|testen)|zonder (?:te )?(?:verificatie|verifi[eë]ren|testen)|geen (?:verificatie|review)|zonder review|no review|sla (?:de )?(?:verificatie|verify|checks?|tests?|review) over)\b/i;
+// What may stand around them in a message that asks nothing else.
+const GO_ON = /\b(?:fix|do|doe|push) (?:it|het)\b/i;
 const AROUND = new Set(
   "ok oke oké okay ja yes please graag maar dan nu now just gewoon en and commit it het this dit for voor once keer deze nodig needed".split(
     " ",
   ),
 );
-// The message is that ask alone: with no task open it waives the turn's commits (flow.ts).
+// The message is that ask alone, short and no question. Only then it waives: the open task, the
+// one it opens, or with neither the turn's commits (flow.ts). Words in a longer message may name
+// a feature ("a flag so the CLI can skip tests"), and nobody sees a gate that went off by mistake.
 export const onlySkip = (text: string): boolean =>
   isThin(text) &&
   SKIP.test(text) &&
   text
     .replace(SKIP, " ")
+    .replace(GO_ON, " ")
     .toLowerCase()
     .split(/[^\p{L}\p{N}']+/u)
     .every((w) => !w || AROUND.has(w));
@@ -198,7 +201,7 @@ export function onPrompt(i: {
   id: number; // for a new task
   print: string | undefined;
 }): PromptStep {
-  const skip = SKIP.test(i.text);
+  const skip = onlySkip(i.text); // thin, so with a task open it takes the first branch
   const want = i.change;
   if (i.task && (i.thin || i.answering || i.kind === "question")) {
     const task = { ...i.task, stopAsked: i.task.stopAsked || skip };
@@ -213,8 +216,7 @@ export function onPrompt(i: {
       isOpen(task, i.print) && task.unverified,
     );
   }
-  const open = i.task && isOpen(i.task, i.print) && !skip;
-  if (i.task && open) {
+  if (i.task && isOpen(i.task, i.print)) {
     if (!want || want === "none") return kept(i.task, "continue", i.print);
     const from = i.task.track;
     const grew = RANK[want] > RANK[from];
@@ -232,7 +234,7 @@ export function onPrompt(i: {
       grew ? trackNote(want, from) : undefined,
     );
   }
-  const ended = i.task && skip ? { ...i.task, stopAsked: true } : i.task;
+  const ended = i.task;
   if (!want || want === "none")
     return { task: undefined, ended, event: "none" };
   const task = { ...newTask(i.id, want, i.print), stopAsked: skip };

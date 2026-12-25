@@ -364,7 +364,7 @@ test("rounds, reminders and open state follow git or edit time; no-reviewer reas
   expect(note).toContain("a review: no review yet");
   expect(note).toContain("GPT is off");
   expect(note).toContain(
-    'Tell the user it is still open: finish it now, or they can say "skip verify" to waive it.',
+    'Tell the user it is still open: finish it now, or they can send only "skip verify" to waive it.',
   );
   expect(note).toContain('"skip verify"');
   expect(reminderText(refused, "p2")).not.toContain("GPT is off");

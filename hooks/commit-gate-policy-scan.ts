@@ -231,7 +231,7 @@ export function loosenedBlock(
     (unread
       ? `It could not read the message (\`-F ${unread}\`): use -m, a heredoc or the path of a file that exists. `
       : "") +
-    'The user can say "skip verify" or run /commitgate off.'
+    'The user can send only "skip verify" or run /commitgate off.'
   );
 }
 
@@ -239,7 +239,7 @@ export function loosenedBlock(
 export const unknownBlock = (why: string): string =>
   `kit commit gate: cannot see what this commit takes in (${why}), so it cannot scan it for a loosened check ` +
   "(agents/verifier.md). Stage in one Bash call and commit in the next. " +
-  'The user can say "skip verify" or run /commitgate off.';
+  'The user can send only "skip verify" or run /commitgate off.';
 
 // The paths a `diff --git` header names, on every split of it (a path may hold spaces, and git
 // quotes one with special characters); undefined when no split has git's `x/` prefix on both
