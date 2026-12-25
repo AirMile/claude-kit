@@ -16,6 +16,7 @@ import {
   type ScanPlan,
   scanPlan,
 } from "./commit-gate-policy-plan";
+import { onlyGit } from "./commit-gate-policy-only";
 import {
   docsOnly,
   gateDocs,
@@ -25,6 +26,7 @@ import {
   unknownBlock,
 } from "./commit-gate-policy-scan";
 import { homeOf } from "./flow-dirs";
+import { inOwnRepo } from "./flow-place";
 import { load, settled, state, taskPrint } from "./flow-state";
 import { log, readLog } from "./flow-store";
 import { clean } from "./guard-policy";
@@ -286,7 +288,10 @@ export function commitGate(on: On) {
       // A dry run: answer with the stamp for the message, from the evidence on record.
       const line = await settled(async () => {
         await load($);
-        return stamp(state.task, await taskPrint($), mode, state.last);
+        const same =
+          state.last && onlyGit(command) && (await inOwnRepo($, command));
+        const last = same ? state.last : undefined;
+        return stamp(state.task, await taskPrint($), mode, last);
       });
       const out = await next(e);
       if (out.deny !== undefined) return out;

@@ -2,9 +2,16 @@ import type { EngineInterface } from "claude-code";
 
 import { reopen } from "./flow-kinds";
 import { checkOf } from "./flow-check";
+import { shellDirs } from "./flow-dirs";
 import { isSource, newTask, type Task } from "./flow-policy";
 import { load, save, state } from "./flow-state";
-import { scratch, toplevel, within, worktreePrint } from "./flow-store";
+import {
+  sameRepo,
+  scratch,
+  toplevel,
+  within,
+  worktreePrint,
+} from "./flow-store";
 import { inRoot } from "./spec";
 
 // Where a change of an away task lands (flow-repos.ts): the task's own repo or one of its parts.
@@ -218,6 +225,21 @@ export function reachesOut(command: string, dir: string): boolean {
     if (i > 0 && /^[\w.@+][\w.@+-]*$/.test(tok.slice(0, i))) return false;
     return !within(tok.slice(i), dir);
   });
+}
+
+// Whether a command surely works in the session root's own repo only, and that root is the whole
+// repo: from a subfolder `git add -A` and the index reach past what its print names.
+export async function inOwnRepo(
+  $: EngineInterface,
+  command: string,
+): Promise<boolean> {
+  const root = await $.session.root().catch(() => undefined);
+  const { dir, dirs } = await shellDirs($, command);
+  if (!root || !dir || reachesOut(command, root)) return false;
+  const top = await toplevel($, root);
+  if (!top || !within(top, root)) return false;
+  for (const at of dirs) if (!(await sameRepo($, at))) return false;
+  return true;
 }
 
 // A shell command about to run in `dir`, for an away task: the repo it is in, other than the

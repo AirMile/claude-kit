@@ -105,6 +105,9 @@ export function commitBlock(
   );
 }
 
+// A closed task and the print it was verified on; none when it went by its tool calls.
+export type Verified = { task: Task; print: string | undefined };
+
 const KIND_WORD: Record<CheckKind, string> = {
   test: "tests",
   static: "static",
@@ -114,20 +117,21 @@ const KIND_WORD: Record<CheckKind, string> = {
 // The commit's `Verified:` trailer, from the evidence the flow already holds on this code:
 // verifier, review and the kinds of check that passed. Nothing on record → `none`, with the
 // waiver when the gate let unverified work through. `last`, the chat's last verified task, speaks
-// while no open task changed code and the code is by its print exactly what was verified (one
-// repo only: the print covers no other).
+// while no open task changed code and the code is exactly what it closed on (`print`; one repo
+// only: the print covers no other).
 export function stamp(
   open: Task | undefined,
   print: string | undefined,
   mode: GateMode = "on",
-  last?: Task,
+  last?: Verified,
 ): string {
   const idle = !open || !changed(open, print);
-  const task = !idle
-    ? open
-    : last && byPrint(last, print) && !last.parts
-      ? last
-      : undefined;
+  const same =
+    last &&
+    last.print === print &&
+    byPrint(last.task, print) &&
+    !last.task.parts;
+  const task = idle ? (same ? last.task : undefined) : open;
   if (!task || !changed(task, print)) return "Verified: none";
   // a review covers every repo of the task; a kind's pass only its own (flow-repos.ts)
   const current = (

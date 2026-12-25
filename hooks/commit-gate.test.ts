@@ -302,23 +302,83 @@ test("the stamp outlives the task's end, on exactly that code and in that chat",
   await write($ as never, "/p/app/src/a.ts");
   git.work = "b";
   w.later(1000);
-  const ask = async () =>
-    (
-      (await bash($ as never, "git commit --dry-run --short")) as {
-        context?: string[];
-      }
-    ).context?.join("\n") ?? "";
+  const ask = async (command = "git commit --dry-run --short") =>
+    ((await bash($ as never, command)) as { context?: string[] }).context?.join(
+      "\n",
+    ) ?? "";
   await bash($ as never, "npm test");
   w.later(1000);
   expect((await stop($ as never)).block).toBeUndefined();
   expect((w.store.flowTasks as Record<string, unknown>).s1).toBeUndefined();
   expect(await ask()).toContain("`Verified: tests`");
+  // a dry run in another repo, or where the gate cannot tell, is not about this code
+  for (const at of [
+    "git -C /other commit --dry-run",
+    "cd /other && git commit --dry-run",
+    "cd /other; git commit --dry-run",
+    "git -C .claude/worktrees/a commit --dry-run",
+    "git -C $R commit --dry-run",
+    "git --git-dir=/other/.git commit --dry-run",
+    "GIT_DIR=/other/.git git commit --dry-run",
+    "git -C . -C .claude/worktrees/a commit --dry-run",
+    "git -c color.ui=false -C .claude/worktrees/a commit --dry-run",
+    "git --no-pager -C .claude/worktrees/a commit --dry-run",
+    "git --git-dir .claude/worktrees/a/.git commit --dry-run",
+    // the code may change before the dry run sees it
+    "git apply fix.patch && git add -u && git commit --dry-run",
+    "node gen.js; git commit --dry-run",
+    // an ignored file is in no fingerprint
+    "git add -f generated.js && git commit --dry-run",
+    "git add --forc generated.js && git commit --dry-run",
+    'git add "-f" generated.js && git commit --dry-run',
+    "git add -A '-f' && git commit --dry-run",
+    'git add ""-f generated.js && git commit --dry-run',
+    "git add * && git commit --dry-run", // a file may be called `-f`
+    // a folder in pieces
+    'git -C ".claude/"worktrees/a commit --dry-run',
+    'git -C .claude/"worktrees/a" commit --dry-run',
+    'cd ".claude/"worktrees/a && git commit --dry-run',
+  ])
+    expect(await ask(at), at).toContain("`Verified: none`");
+  for (const at of [
+    "cd src && git commit --dry-run",
+    "git -C src commit --dry-run",
+    "git add -A && git status --short && git commit --dry-run --short",
+    'git -C "src" add -u && git commit --dry-run',
+    'git add -- src/a.ts "src/b c.ts" && git commit --dry-run',
+  ])
+    expect(await ask(at), at).toContain("`Verified: tests`");
   git.work = "c"; // changed outside the chat's own tools
   expect(await ask()).toContain("`Verified: none`");
   git.work = "b";
   expect(await ask()).toContain("`Verified: tests`");
   await $.session.end({ reason: "clear" } as never);
   expect(await ask()).toContain("`Verified: none`");
+});
+
+test("no stamp outlives the task in a subfolder of the repo: the rest of it is in no print", async ($, on) => {
+  const git = { index: "a", work: "a" };
+  const w = world(on, {}, git, undefined, undefined, {
+    root: "/p/app/web",
+    top: "/p/app",
+  });
+  await stop($ as never);
+  await write($ as never, "/p/app/web/src/a.ts");
+  git.work = "b";
+  w.later(1000);
+  const ask = async (command: string) =>
+    ((await bash($ as never, command)) as { context?: string[] }).context?.join(
+      "\n",
+    ) ?? "";
+  await bash($ as never, "npm test");
+  w.later(1000);
+  expect(await ask("git commit --dry-run")).toContain("`Verified: tests`");
+  expect((await stop($ as never)).block).toBeUndefined();
+  for (const c of [
+    "git add -A && git commit --dry-run",
+    "git commit --dry-run",
+  ])
+    expect(await ask(c), c).toContain("`Verified: none`");
 });
 
 // A commit of docs only (`gateDocs`: .md, .txt, the root docs/) waits for no verification, even

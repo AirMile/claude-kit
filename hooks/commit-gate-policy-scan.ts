@@ -64,6 +64,15 @@ const byFile = (lines: Line[]): Map<string, Line[]> => {
   return out;
 };
 
+// The name on a `---` or `+++` line: git ends one that holds a space with a tab, and quotes one
+// with special characters.
+const nameOf = (line: string): string =>
+  line
+    .slice(4)
+    .replace(/\t$/, "")
+    .replace(/^"(.*)"$/, "$1")
+    .replace(/^[ab]\//, "");
+
 // The staged diff (`git diff --cached -M -U0`) as added and removed lines per file.
 function parse(diff: string): {
   added: Line[];
@@ -79,9 +88,9 @@ function parse(diff: string): {
   let newLine = 0;
   for (const raw of diff.split("\n")) {
     if (raw.startsWith("diff --git ")) [oldFile, newFile] = ["", ""];
-    else if (raw.startsWith("--- ")) oldFile = raw.slice(4).replace(/^a\//, "");
+    else if (raw.startsWith("--- ")) oldFile = nameOf(raw);
     else if (raw.startsWith("+++ ")) {
-      newFile = raw.slice(4).replace(/^b\//, "");
+      newFile = nameOf(raw);
       if (newFile === "/dev/null" && oldFile) deleted.push(oldFile);
     } else if (raw.startsWith("@@")) {
       const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(raw);

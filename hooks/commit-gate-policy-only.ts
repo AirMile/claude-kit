@@ -57,3 +57,31 @@ export function plainCall(command: string): boolean {
     count(text, word("commit")) === commits(command).length
   );
 }
+
+// A git command that changes no file, with one `-C` at most. An `add` only with options that take
+// no more than the fingerprint names: `-f` stages an ignored file no check has seen, and a glob
+// may name one that is called so.
+const QUIET_GIT =
+  /^\s*git(?:\s+-C\s+[^\s-]\S*)?\s+(?:(?:commit|status)(?=\s|$)|add(?:\s+(?:-A|--all|-u|--update|-v|--|[^\s"'*?[-][^\s"'*?[]*|"[^"]*"|'[^']*')(?=\s|$))*\s*$)/;
+// A folder glued from quoted and bare pieces (`"packages/"api`), which flow-dirs.ts reads in part.
+const GLUED_DIR =
+  /(?:\bcd|\s-C)\s+(?!(?:"[^"\\$`]*"|'[^']*'|[^\s;&|"']+)(?:[\s;&|]|$))/;
+
+// Nothing but a leading `cd` and such git commands: the code a dry run at its end sees is the
+// code there was before the call.
+export function onlyGit(command: string): boolean {
+  const text = bare(command);
+  return (
+    !/[\\`$(){}<>#]|(?<!&)&(?!&)/.test(text) &&
+    !/["']-/.test(command) &&
+    !GLUED_DIR.test(command) &&
+    text
+      .split(/&&|[;|\n]/)
+      .every(
+        (part, i) =>
+          !part.trim() ||
+          (i === 0 && /^\s*cd\s/.test(part)) ||
+          QUIET_GIT.test(part),
+      )
+  );
+}

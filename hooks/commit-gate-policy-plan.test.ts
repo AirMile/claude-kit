@@ -250,6 +250,17 @@ test("a leading ~ is the home folder; anything else computed stays unknown", () 
   expect(home('cd ~/"my app" && git commit -m x')).toMatchObject({
     dir: "/Users/me/my app",
   });
+  expect(home("cd ~/p/app && npm test 2>&1 && git commit -m x")).toMatchObject({
+    dir: "/Users/me/p/app",
+  });
+  for (const c of [
+    "cd ~/p/app && CI=1 npx vitest run &> /tmp/out.txt; git commit -m x",
+    "cd ~/p/app && ./scripts/check.sh >&2 && git commit -m x",
+    "cd ~/p/app && ~/bin/check && git commit -m x",
+    "cd ~/p/app && node_modules/.bin/tsc 2>&1 | tail -5; git commit -m x",
+    "cd ~/p/app\n\ngit status --short\ngit commit -m x && z other",
+  ])
+    expect(home(c), c).toMatchObject({ dir: "/Users/me/p/app" });
   expect(home("git -C ~ commit -m x")).toMatchObject({ dir: "/Users/me" });
   expect(home("git commit -F ~/msg.txt")).toMatchObject({
     messages: [{ file: "/Users/me/msg.txt" }],
@@ -267,7 +278,28 @@ test("a leading ~ is the home folder; anything else computed stays unknown", () 
     "cd ~/x && (cd /y && ls); git commit -m x",
     "cd ~/x | cat; git commit -m x",
     "cd ~/x & git commit -m x",
+    "cd ~/x && git status & ls && git commit -m x",
     'cd ~"/x" && git commit -m x',
+    "cd ~/x|cat; git commit -m x",
+    // a group or an `if` may hold a commit or a `cd` it does not read
+    "{ git -C /y commit -m a; git -C ~/x commit -m b; }",
+    "if true; then git -C /y commit -m a; fi; git -C ~/x commit -m b",
+    // HOME in pieces is HOME too
+    'export H"OME"=/tmp; git -C ~/x commit -m x',
+    "export HO\\\nME=/tmp; git -C ~/x commit -m x",
+    // a command the gate does not read word for word
+    'cd ~/x && "cd" /y && git commit -m x',
+    "cd ~/x && c'd' /y && git commit -m x",
+    "cd ~/x && \\cd /y && git commit -m x",
+    "cd ~/x && eval 'cd /y' && git commit -m x",
+    "cd ~/x && source ./env.sh && git commit -m x",
+    // or a command that may move the shell without a `cd` to read
+    "cd ~/x && . ./enter.sh && git commit -m x",
+    "cd ~/x && FOO=1 . ./enter.sh; git commit -m x",
+    "cd ~/x && z other && git commit -m x",
+    "cd ~/link/.. && git commit -m x", // the shell goes up from the link, git from its target
+    "cd ~/x && command cd /y && git commit -m x",
+    "cd ~/x && ! git commit -m x",
   ])
     expect(home(c), c).toHaveProperty("unknown");
   // quoted, the shell takes it as a folder named `~`
@@ -275,6 +307,47 @@ test("a leading ~ is the home folder; anything else computed stays unknown", () 
   // glued to its option, the shell leaves the `~` alone
   for (const c of ["git commit -F~/msg.txt", "git commit --file=~/msg.txt"])
     expect(home(c), c).toMatchObject({ messages: [{ none: true }] });
+  // written in this very call: what it holds now is not what the commit takes
+  for (const file of ["~/msg", "/o/msg"])
+    expect(home(`echo x > ${file}; git commit -F ${file}`)).toMatchObject({
+      messages: [{ none: true, unread: file }],
+    });
+  for (const c of [
+    "echo x 1> ~/msg; git commit -F ~/msg",
+    "echo x 2> ~/msg; git commit -F ~/msg",
+    "git log -1 --format=%B --output ~/msg && git commit -F ~/msg",
+    "git log -1 --output=/o/msg && git commit -F /o/msg",
+    'git log -1 "--output=/o/msg" && git commit -F /o/msg',
+    // with a `~`, anything that may write: the file may be a computed one
+    'cd ~/app && test -s /o/msg && echo x > "$MSG" && git commit -F /o/msg',
+    'cd ~/app && echo x >| "$MSG"; git commit -F /o/msg',
+    'cd ~/app && git log -1 --format=%B "--output=$MSG" && git commit -F /o/msg',
+    'cd ~/app && git log -1 --format=%B --outp"ut"=$MSG && git commit -F /o/msg',
+    "cd ~/app && node msg.js && git commit -F /o/msg",
+    "node msg.js && git commit -F ~/msg",
+  ])
+    expect(home(c), c).toMatchObject({ messages: [{ none: true }] });
+  // only read before
+  for (const c of [
+    "npm test && git commit -F /o/msg",
+    "test -s /o/msg && npm test && git commit -F /o/msg",
+    "cat /o/msg 2>/dev/null; git commit -F /o/msg",
+    "cat /o/msg 1>&2; git commit -F /o/msg",
+    'echo "$MSG" && git commit -F /o/msg',
+    'cd ~/app && test -s "$MSG" && git commit -F /o/msg',
+    "cd ~/app && git add a && git commit -F /o/msg > out.txt 2>&1",
+    // the commit's own output
+    "git commit -F /o/msg 2>&1",
+    "git commit -F /o/msg 2>&1 | tail -3",
+    "git commit -F /o/msg > /tmp/out.txt 2>&1",
+  ])
+    expect(home(c), c).toMatchObject({ messages: [{ file: "/o/msg" }] });
+  // the everyday form, its message in a heredoc
+  expect(
+    home(
+      "cd ~/p/app && git add a.ts && git commit -m \"$(cat <<'EOF'\nfix: `x` (y)\n\nwhy\nEOF\n)\"",
+    ),
+  ).toMatchObject({ dir: "/Users/me/p/app", tracked: ["a.ts"] });
   // no home to go by
   expect(plan("cd ~/p/app && git commit -m x")).toHaveProperty("unknown");
 });
@@ -290,6 +363,10 @@ test("a variable that points git at another repo or index leaves the gate unable
     "GIT_DIR=/o/.git; export GIT_DIR; git commit -m x",
     "if true; then GIT_DIR=/o/.git git commit -m x; fi",
     "(GIT_DIR=/o/.git git commit -m x)",
+    "if true; then export GIT_DIR=/o/.git; fi; git commit -m x",
+    "git --git-dir=/o/.git commit -m x",
+    "git -C /p --git-dir=/o/.git --work-tree=/o commit -m x",
+    "git -c core.worktree=/o commit -am x",
   ])
     expect(plan(c), c).toHaveProperty("unknown");
   for (const c of [
@@ -298,6 +375,9 @@ test("a variable that points git at another repo or index leaves the gate unable
     "git commit -m x && GIT_DIR=/o/.git git status",
     "GIT_DIR=/o/.git git status && git commit -m x",
     "grep -rn GIT_DIR= hooks; git commit -m x",
+    "echo export GIT_DIR=x; git commit -m x",
+    "git -c user.name=a commit -m x",
+    "git --git-dir=/o/.git log -1 && git commit -m x",
   ])
     expect(plan(c), c).not.toHaveProperty("unknown");
 });

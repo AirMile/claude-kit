@@ -72,6 +72,9 @@ export function scanPlan(
   let takesIndex = !plainCall(command); // some commit takes what is staged, or may
   const own = new Set<string>(); // the paths commits name
   let wrote = false; // a command that may write the worktree has run
+  let writers = ""; // what those commands name, and any file another one writes to
+  // Main never read a call with a `~`: its message file counts only while nothing was written.
+  const tilde = home.word !== undefined && /(?:^|\s)~/.test(plain);
   let dir: string | undefined;
   let gitDir: string | undefined; // the folder of the commits (and adds)
   const messages: Message[] = [];
@@ -99,7 +102,23 @@ export function scanPlan(
     )
       toks = toks.slice(1);
     const name = toks[0]?.text ?? "";
-    const redirect = /(?:^|[^>&\d])>(?!\s*\/dev\/null|&)/.test(seg[0]);
+    // Into a file: `git log --output`, any `>` but one to /dev/null; stderr's takes no code along.
+    const output = toks.find((t) =>
+      /^--outp\w*(?:=|$)/.test(t.text.replace(/["'\\]/g, "")),
+    );
+    const redirect =
+      !!output ||
+      /(?<![>&])(?<!(?:^|\s)[02-9])>(?!\s*\/dev\/null|&)/.test(seg[0]);
+    const runs = !SAFE.has(name) && !/^git(?:\.exe)?$/.test(name);
+    // The message file may be among what it writes: any word of a program, else from `--output`
+    // or the first `>` on (stderr's too, not `2>&1`, cut at its `&`).
+    const to = from + seg[0].length;
+    const into = `${seg[0]}${plain.slice(to, to + 2)}`.search(
+      />(?!\s*\/dev\/null|&[\d-])/,
+    );
+    const earlier = writers !== "";
+    if (runs || output) writers += `${command.slice(from, to)}\n`;
+    else if (into >= 0) writers += `${command.slice(from + into, to)}\n`;
     if (name === "cd" || name === "pushd") {
       const to = toks[1] ? unquote(toks[1].text, home.cd) : undefined;
       if (to === undefined) return unknown("a `cd` to a folder it cannot read");
@@ -107,30 +126,34 @@ export function scanPlan(
       continue;
     }
     if (name !== "git" && name !== "git.exe") {
-      if (!SAFE.has(name) || redirect) wrote = true;
+      if (runs || redirect) wrote = true;
       continue;
     }
     // git [globals] <sub> args
     let i = 1;
     let here = dir;
+    let elsewhere: string | undefined; // the option that points this command at another repo
     while (toks[i]?.text.startsWith("-")) {
       const t = toks[i]?.text ?? "";
-      if (
-        t === "-C" ||
-        t === "-c" ||
-        /^--(?:git-dir|work-tree|namespace)$/.test(t)
-      ) {
+      const place =
+        t === "-c"
+          ? /^["']?core\.worktree\b/i.exec(toks[i + 1]?.text ?? "")
+          : /^--(?:git-dir|work-tree|namespace)(?==|$)/.exec(t);
+      elsewhere ??= place?.[0];
+      if (t === "-C" || t === "-c" || (place && !t.includes("="))) {
         if (t === "-C") {
           const dirWord = toks[i + 1]?.text;
           const to = dirWord ? unquote(dirWord, home.word) : undefined;
           if (to === undefined)
             return unknown("a `git -C` folder it cannot read");
           here = join(here, to); // git takes each -C from the one before
-        } else if (t !== "-c") return unknown(`a \`git ${t}\``);
+        }
         i += 2;
       } else i += 1;
     }
     const sub = toks[i]?.text ?? "";
+    if (elsewhere && !READ_ONLY.has(sub))
+      return unknown(`a \`git ${elsewhere}\``);
     let args = toks.slice(i + 1);
     if (sub === "commit" && commit) {
       if (gitDir !== undefined && gitDir !== (here ?? ""))
@@ -169,8 +192,7 @@ export function scanPlan(
           for (let j = 1; j < t.length; j++) {
             const c = t[j] ?? "";
             if (c === "a") allTracked = true;
-            if (!"mFCct".includes(c) && !plainOption(`-${c}`))
-              sure = false;
+            if (!"mFCct".includes(c) && !plainOption(`-${c}`)) sure = false;
             if ("mFCct".includes(c)) {
               const glued = t.slice(j + 1);
               const v = glued || next();
@@ -212,8 +234,11 @@ export function scanPlan(
         );
       } else if (file !== undefined) {
         const f = unquote(file, fileHome);
+        // Written earlier in this call: what it holds now is not what the commit takes.
+        const name = (f ?? "").split(/[\\/]/).at(-1) ?? "";
+        const stale = (tilde && earlier) || (!!name && writers.includes(name));
         messages.push(
-          f === undefined ? { none: true, unread: file } : { file: f },
+          f === undefined || stale ? { none: true, unread: file } : { file: f },
         );
       } else
         messages.push(msg.length ? { text: msg.join("\n\n") } : { none: true });

@@ -40,7 +40,7 @@ import {
 } from "./model-switch";
 import { forgetPlan, getPlan, planCommand, planName } from "./plan";
 import { notePrompt } from "./auto-compact";
-import { flowPrompt } from "./flow";
+import { flowPrompt, flowUntyped } from "./flow";
 import { spawnRecorded } from "./spawn-record";
 
 // Picks model and effort before the model runs (it cannot change its own turn's effort):
@@ -218,6 +218,7 @@ export function autoModel(on: On) {
       e.origin.kind === "bridge" ||
       (e.origin.kind === "plugin" && e.origin.name === "kit");
     if (!typed) {
+      flowUntyped();
       const ran = await next(e);
       // A real untyped turn (a side session's task, a peer's message) means the chat runs
       // already: a later typed prompt is no session start, so it gets no first-model question.

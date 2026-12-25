@@ -161,7 +161,7 @@ export const trackNote = (track: Track, from?: Track): string =>
 
 // Only an explicit ask turns the gate off for a task: "stop" or "no tests" alone are requests.
 const SKIP =
-  /(?<!\b(?:don'?t|do not|never|niet|nooit)\s+)\b(?:skip (?:the )?(?:verify|verification|checks?|tests?|review)|no verif\w*|don'?t (?:verify|test)|niet (?:verifi\w*|testen)|zonder (?:te )?(?:verifi\w*|testen)|geen (?:verificatie|review)|zonder review|no review|sla (?:de )?(?:verificatie|verify|checks?|tests?|review) over)\b/i;
+  /(?<!\b(?:don['’]?t|do not|never|niet|nooit)\s+)\b(?:skip (?:the )?(?:verify|verification|checks?|tests?|review)|no verif\w*|don'?t (?:verify|test)|niet (?:verifi\w*|testen)|zonder (?:te )?(?:verifi\w*|testen)|geen (?:verificatie|review)|zonder review|no review|sla (?:de )?(?:verificatie|verify|checks?|tests?|review) over)\b/i;
 
 // Words that may stand around it in a message that asks nothing else.
 const AROUND = new Set(
@@ -176,7 +176,7 @@ export const onlySkip = (text: string): boolean =>
   text
     .replace(SKIP, " ")
     .toLowerCase()
-    .split(/[^\p{L}']+/u)
+    .split(/[^\p{L}\p{N}']+/u)
     .every((w) => !w || AROUND.has(w));
 
 export type PromptStep = {

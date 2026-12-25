@@ -729,3 +729,14 @@ test("a check run that gives no evidence says why at once", async ($, on) => {
   for (const command of ["npm test; echo exit=$?", "npm test", "ls | tail"])
     expect(await note(command), command).not.toContain("gives no evidence");
 });
+
+test("a pass counts behind the reset line, in a folder that ends in a digit too", async ($, on) => {
+  const home = { root: "/p/app2", top: "/p/app2" };
+  const said = () => "ok\n0\nShell cwd was reset to /p/app2";
+  const w = world(on, {}, { index: "a", work: "b" }, said, undefined, home);
+  await write($, "/p/app2/src/a.ts");
+  w.later(1000);
+  await bash($, "cd web && npm test; echo $?");
+  w.later(1000);
+  expect((await stop($)).block).toBeUndefined();
+});

@@ -404,3 +404,10 @@ test("`fit` is a focused test only as a call of its own in JavaScript or TypeScr
       "a skipped or focused test",
     ]);
 });
+
+test("a file name git writes its own way (a space, an accent) is read as that name", () => {
+  for (const name of ["b/specs/cart flow.ts\t", '"b/specs/caf\\303\\251.ts"']) {
+    const text = `--- /dev/null\n+++ ${name}\n@@ -0,0 +1 @@\n+fit("adds", run);`;
+    expect(whats(text), name).toEqual(["a skipped or focused test"]);
+  }
+});

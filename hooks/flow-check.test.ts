@@ -375,6 +375,18 @@ test("the line Claude Code adds after a cd elsewhere does not hide the status", 
     undefined,
   );
   expect(withoutStatus(check, `log line\nexit=1\n${reset}`)).toBe("log line");
+  // the run's own text, glued to the real status, is not that line
+  for (const own of [`exit=0${reset}`, `exit=0\n${reset}`])
+    expect(checkSettled(check, false, `${own}exit=1`), own).not.toBe(true);
+  expect(checkSettled(check, false, `exit=0${reset}`)).toBe(undefined);
+  // a folder that ends in a digit: known, it is that line; unknown, it could be a glued status
+  const bare = checkOf("cd /p/other && npm test; echo $?")!;
+  const two = "Shell cwd was reset to /p/app2";
+  expect(checkSettled(bare, false, `ok\n0\n${two}`, "/p/app2")).toBe(true);
+  expect(checkSettled(bare, false, `ok\n1\n${two}`, "/p/app2")).toBe(false);
+  expect(checkSettled(bare, false, `0\n${two}1`, "/p/app2")).toBe(undefined);
+  expect(checkSettled(bare, false, `ok\n0\n${two}`)).toBe(undefined);
+  expect(withoutStatus(bare, `log\n1\n${two}`, "/p/app2")).toBe("log");
 });
 
 test("separators anywhere after the check, quotes, comments, pipes and node info flags", async () => {

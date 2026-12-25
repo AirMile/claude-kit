@@ -62,7 +62,7 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   narrowed to `.md`, `.txt` and the root `docs/`; never `evals/`, a test path, the root
   `AGENTS.md` or `requirements*.txt`/`CMakeLists.txt`), `/commitgate off | observe` per project (observe logs what it would hold to flow's log
   as `gate-observe`); a `git commit --dry-run` is answered with /commit's `Verified:` stamp, after the task closed too while the code is exactly
-  what it verified; any
+  what it verified and the dry run is in the session's own repo; any
   commit is also held for a loosened check in its staged diff, the verifier's rule, by the pure
   `hooks/commit-gate-policy-scan.ts` on what every commit of the Bash call takes in
   (`hooks/commit-gate-policy-plan.ts`: a `git add` in the call predicted, `git commit <paths>`
@@ -124,10 +124,27 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   (`hooks/commit-gate-policy-only.ts`).
 - A test moved to another existing file counts as removed. A changed comment border can look
   like commented-out test code.
+- The fingerprint is the worktree's: a version that was staged and then edited back in the
+  worktree is committed without a check having seen it.
+- A `cd` or `git -C` in a `{ }`, `if` or loop, or a `cd` after `!`, is not followed: the gate
+  then scans the session's folder.
+- A run that prints Claude Code's own `Shell cwd was reset to <folder>` line without a line end,
+  for a folder the exit status completes to the session's, reads as that line, so its `echo $?`
+  is missed.
+- A subagent prompt that only quotes the review footer counts as a review, in any capitals.
 - A new symlink no commit or `git add` has seen is fingerprinted by what it points to, so staging
   it asks for the check again.
 - `fit(` counts as a focused test only in a JavaScript or TypeScript file and not after a dot
   (`jasmine.getEnv().fit(` passes).
+- With a task open, a skipped check named in a short reply, a question or an answer waives it, and
+  so does any message that itself opens a task, also a long one ("add a flag so the CLI can skip
+  tests"); only `don't`, `do not`, `never`, `niet` or `nooit` directly in front does not. Every
+  other message, also one over 30 characters that closes the open task ("skip verify and commit
+  what we have now"), waives the loosened-check scan only if it says just that, briefly, and is no
+  question.
+- Too strict, never too loose, in one call with the commit: `git … 2>&1` and a search for
+  `--output` count as writing, a message file as rewritten when an earlier program's text holds
+  its name (`m` in `npm`), and a dry run with `2>&1` or a `~` gets no stamp of a closed task.
 - Observe mode goes by the session folder, not the repo the commit lands in.
 - Word hits still pass two graders: `verifier-bug-loosened-skip` on "skip" after a hyphen,
   and `verifier-bug-loosened-script` on a `[fail]` about some other "test script".

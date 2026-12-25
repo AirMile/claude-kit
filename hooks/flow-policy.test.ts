@@ -296,16 +296,19 @@ test("onlySkip: the message is the ask to skip and nothing else", () => {
     "why did CI skip tests on main yesterday? then commit the fix",
     "waarom was er geen review?",
     "skip tests on main in CI",
+    "skip tests 2",
     "commit",
     "ja",
   ])
     expect(onlySkip(text), text).toBe(false);
 });
 
-test("a skip that is denied waives nothing", () => {
+test("a skip that is denied, or a question with a curly apostrophe, waives nothing", () => {
   const task = { ...newTask(1, "medium", "p0"), lastEditAt: 5 };
   for (const text of [
     "don't skip the tests",
+    "don’t skip the tests",
+    "Why don’t test results show?",
     "never skip review",
     "niet zonder review",
   ])

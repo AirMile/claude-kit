@@ -1,6 +1,6 @@
 import { expect, test } from "claude-code/testing";
 
-import { bash, world, write } from "./flow-fixture";
+import { bash, stop, world, write } from "./flow-fixture";
 import { CHANGE_LABELS } from "./flow-policy";
 import { labelAnswer } from "./label-fixture";
 import { LABELS } from "./model-policy";
@@ -310,6 +310,13 @@ test("with no task open, a bare skip verify waives that turn's commits only", as
     expect(await held(), text).toContain("no loosened check");
   }
   await say("skip verify", "peer"); // not typed by the user
+  expect(await held()).toContain("no loosened check");
+  // over with the turn, however the next one starts
+  await say("skip verify");
+  await stop($ as never);
+  expect(await held()).toContain("no loosened check");
+  await say("skip verify"); // interrupted: no turn end
+  await say("take over", "peer");
   expect(await held()).toContain("no loosened check");
   await say("skip verify");
   await $.session.end({ reason: "clear" } as never);

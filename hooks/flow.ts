@@ -11,7 +11,7 @@ import {
   type CheckKind,
 } from "./flow-check";
 import { flowCommandRun } from "./flow-command";
-import { shellDirs } from "./flow-dirs";
+import { shellDirs, shellHere } from "./flow-dirs";
 import { ensureRequired, listedCommands } from "./flow-required";
 import { promptLevels, raiseLevels } from "./flow-levels";
 import { planEdited, planPrompt } from "./plan-gate";
@@ -496,9 +496,10 @@ export async function flowStop(
   endedOnQuestion = (lastMessage ?? "").trim().endsWith("?");
   loose = [];
   promptPrint = raw; // the next turn's changes count from here
+  state.waived = undefined;
   state.rootShell = undefined;
   state.task = v.task;
-  state.last = v.ended ?? state.last;
+  if (v.ended) state.last = { task: v.ended, print: p };
   await save($);
   const now = await $.clock.now();
   if (v.ended)
@@ -515,6 +516,12 @@ export async function flowStop(
       reason: v.block ? v.block.split(":")[1]?.trim().slice(0, 80) : undefined,
     });
   return v.block;
+}
+
+// A turn nobody typed starts (a peer's message, a woken task): the last one's "skip verify" is
+// over, also when that turn was cut off before its end.
+export function flowUntyped() {
+  state.waived = undefined;
 }
 
 // After flowStop: the turn closed every task (auto-compact.ts).
@@ -592,6 +599,7 @@ export async function flowTurnEnd(
   $: EngineInterface,
   cut?: TurnBase | null,
 ) {
+  state.waived = undefined;
   if (cut) await state.lookup; // as in flowStop
   // Unreadable store: the block still goes on the task in memory, which joins the stored one.
   const loaded = await load($);
@@ -673,15 +681,16 @@ export function flow(on: On) {
         ],
       };
     if (!start || !check || ran.deny !== undefined) return ran;
-    const passed = checkSettled(check, ran.isError === true, ran.text ?? "");
+    const here = await shellHere($);
+    const text = ran.text ?? "";
+    const passed = checkSettled(check, ran.isError === true, text, here);
     if (passed === undefined)
       return { ...ran, context: [...(ran.context ?? []), noEvidence(check)] };
-    const text = ran.text ?? "";
     const note = await flowCheckEnd(
       $,
       start,
       passed,
-      withoutStatus(check, text),
+      withoutStatus(check, text, here),
     );
     return note ? { ...ran, context: [...(ran.context ?? []), note] } : ran;
   });

@@ -185,7 +185,7 @@ test("stamp keeps the evidence of the last verified task while the code is exact
     verifiedPrint: "p1",
   };
   const at = (task: Task | undefined, print: string | undefined, l = last) =>
-    stamp(task, print, "on", l);
+    stamp(task, print, "on", { task: l, print: "p1" });
   expect(at(undefined, "p1")).toBe("Verified: verifier+tests");
   // a task opened since on that same code, nothing changed in it
   expect(at({ ...newTask(9, "light", "p1") }, "p1")).toBe(
@@ -201,6 +201,16 @@ test("stamp keeps the evidence of the last verified task while the code is exact
   // one with code in a further repo: this print does not cover that one
   const wide: Task = { ...last, parts: { "/p/b": medium() } };
   expect(at(undefined, "p1", wide)).toBe("Verified: none");
+  // a kind that passed on an earlier state of it says nothing about that state as a whole
+  const twice: Task = {
+    ...onCheck(medium(), true, 6, "p0a", "static"),
+    passedPrints: { static: "p0a", test: "p1" },
+    stopAsked: true,
+  };
+  expect(at(undefined, "p0a", twice)).toBe("Verified: none");
+  expect(stamp(undefined, "p2", "off", { task: twice, print: "p1" })).toBe(
+    "Verified: none",
+  );
 });
 
 test("stamp gives the waiver when unverified work goes through", () => {

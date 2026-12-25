@@ -4,12 +4,14 @@ import type { EngineInterface } from "claude-code";
 // would make the home folder. Anything else it computes is not resolved: undefined.
 
 // The home folder `~` stands for in this command; undefined when the command names HOME itself
-// (it may set another).
+// (it may set another), in quoted pieces too.
 export const homeIn = (
   command: string,
   home: string | undefined,
 ): string | undefined =>
-  home && !/\bHOME\b/.test(command) ? home.replace(/\/+$/, "") : undefined;
+  home && !/\bHOME\b/.test(command.replace(/["'\\]/g, ""))
+    ? home.replace(/\/+$/, "")
+    : undefined;
 
 // A word as typed whose leading unquoted `~` is the home folder: that folder and the rest of the
 // word. Undefined for `~user`, `~+`, a quote right after the `~`, or no known home.
@@ -90,14 +92,22 @@ export async function homeOf(
     : undefined;
 }
 
+// The folder the shell is in now; the session root when that is not known.
+export async function shellHere(
+  $: EngineInterface,
+): Promise<string | undefined> {
+  return (
+    (await $.session.cwd().catch(() => undefined)) ??
+    (await $.session.root().catch(() => undefined))
+  );
+}
+
 // Both for a Bash call: where it runs, and every folder it works in.
 export async function shellDirs(
   $: EngineInterface,
   command: string,
 ): Promise<{ dir: string | undefined; dirs: string[] }> {
-  const base =
-    (await $.session.cwd().catch(() => undefined)) ??
-    (await $.session.root().catch(() => undefined));
+  const base = await shellHere($);
   const home = await homeOf($, command);
   const dir = cdTarget(command, base, home);
   return { dir, dirs: gitDirs(command, dir, home) };
