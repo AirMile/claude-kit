@@ -28,6 +28,7 @@ import {
 } from "./auto-compact";
 import { boundaryOf, endsOnQuestion } from "./context-policy";
 import { compaction } from "./compaction";
+import { takeCompacted } from "./model-switch";
 import { pinCommand, pins } from "./pins";
 import { recent } from "./recent";
 import { bandCommand, bandUsage, kitBand } from "./kit-band";
@@ -171,6 +172,7 @@ export const register: Register = (on) => {
   // A /clear fires no session.start or measure until the next turn: drop the old context
   // figure now, or the band keeps showing it in the fresh chat.
   on("session.end", async ($, e, next) => {
+    takeCompacted(); // the next chat in this process was not compacted
     if (e.reason === "clear" || e.reason === "resume") leavePause($);
     if (e.reason === "resume") resetWarm();
     if (e.reason === "clear") {

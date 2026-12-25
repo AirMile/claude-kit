@@ -1175,9 +1175,12 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   before it is sent: when it differs from the session's, you are asked to switch or stay (a switch sends every request to that model; the model picker keeps
   showing the old one, the band shows the real one with the effort, e.g. `Opus 5.6 · medium`; picking another
   model with `/model` ends the switch; a switch is kept per session over a restart). Every
-  prompt sets the effort. Mid-session the model is never switched and
-  never asked about: a later prompt that needs a stronger one runs on the current model at
-  xhigh (Haiku: high, since Haiku's xhigh can end a turn with no answer; never max, which costs
+  prompt sets the effort. After a compaction between turns (yours, or the Warm switch's; not one
+  Claude Code starts in the middle of a turn) the first prompt you type can ask the same question
+  once, since the context is small then: up when the work needs a stronger model, down only for a
+  real task, never for a loose question or a short reply, and not with a locked model. Otherwise
+  the model is never switched and never asked about mid-session: a later prompt that needs a
+  stronger one runs on the current model at xhigh (Haiku: high, since Haiku's xhigh can end a turn with no answer; never max, which costs
   up to 3 times xhigh for no better coding). Subagents get their own: `Explore` as question work, `kit:verifier` as planning work
   (a review: effort high, its model is its own), other built-in agents classified on their
   task. An explicit `model` or `effort` on the Agent call is kept.

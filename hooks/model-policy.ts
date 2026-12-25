@@ -201,12 +201,28 @@ export const stretch = (running: string): Effort =>
 
 // What a prompt that needs `want` does on `running`: nothing at or above it, below it the stretch
 // effort (the engine lowers a level the model lacks). Never a model question mid-session: only
-// the first prompt of a chat picks the model.
+// the first prompt of a chat, or the first after a compaction, picks the model.
 export function escalation(running: string, want: string): Escalation {
   const have = TIERS.indexOf(family(running) ?? "");
   const need = TIERS.indexOf(family(want) ?? "");
   if (have < 0 || need <= have) return { step: "none" };
   return { step: "effort", effort: stretch(running) };
+}
+
+// Whether the first prompt after a compaction is asked to go to `want`, the pick for `kind` (the
+// prompt's own, never the kind a thin reply continues). Up for any work that needs it; down only
+// for a real task: a loose question or a "ja" says nothing about the work that comes after it.
+export function offersSwitch(
+  running: string,
+  want: string,
+  kind: Kind,
+  text: string,
+): boolean {
+  const have = TIERS.indexOf(family(running) ?? "");
+  const need = TIERS.indexOf(family(want) ?? "");
+  if (have < 0 || need < 0 || need === have) return false;
+  if (need > have) return true;
+  return kind !== "question" && (!isThin(text) || !!commandKind(text));
 }
 
 // A model switch, kept in $.store per session id so a mod reload or restart keeps it.

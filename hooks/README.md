@@ -31,7 +31,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   `claude -p /usage --safe-mode` in `hooks/fable-usage.ts`)
 - **Model and effort**: model/effort per prompt and subagent (`hooks/auto-model.ts` on the pure
   `hooks/model-policy.ts`, switches and the model lock kept by `hooks/model-switch.ts`, the Claude plan in
-  `hooks/plan.ts`, `/mode`; every started subagent noted and logged by `hooks/spawn-record.ts`)
+  `hooks/plan.ts`, `/mode`; the first prompt after a compaction may ask for another
+  model; every started subagent noted and logged by `hooks/spawn-record.ts`)
 - **Flow**: flow (`hooks/flow.ts` on the pure `hooks/flow-policy.ts`, `hooks/flow-check.ts`,
   `hooks/flow-runners.ts`, `hooks/flow-required.ts`, `hooks/flow-listed.ts` and `hooks/flow-log.ts`,
   review and verifier glue in `hooks/flow-agents.ts`, the verifier's report in

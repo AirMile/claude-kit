@@ -5,6 +5,13 @@ Why: <reason> · Rejected: <alternative + why not> · Superseded by: <link or �
 
 # Decisions
 
+## 2026-12-25 · The first prompt after a compaction may get the model question
+Why: the chat is a short summary then, so another model has little to read again without the cache,
+and the pause is natural; a chat started on Fable otherwise stays there for light work · Rejected:
+switching without asking (the classifier can be wrong); asking at the compaction itself (the next
+work is not known yet); after a compaction inside a turn (the work goes on); asking at any later
+prompt (dropped on 2026-12-07: it interrupted work) · Superseded by: —
+
 ## 2026-12-22 · Heavy checks take turns on one machine-wide slot: a local port
 Why: chats in several projects ran their suites at the same moment (31% of check time overlapped,
 each check then about 1.6x as long), so the mod lets one heavy check run at a time; a port held by

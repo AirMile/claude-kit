@@ -11,6 +11,7 @@ import {
   isThin,
   included,
   modelsFor,
+  offersSwitch,
   planOfConfig,
   kindOfLabel,
   LABELS,
@@ -224,4 +225,16 @@ test("every cell of both plan tables", async () => {
     ["sonnet low", "opus medium", "opus high", "fable high"],
     ["sonnet medium", "opus high", "fable high", "fable xhigh"],
   ]);
+});
+
+test("after a compaction a switch is offered up for any work, down only for a real task", async () => {
+  const task = "add a submit button to the login form";
+  expect(offersSwitch(OPUS, FABLE, "heavy", "refactor auth")).toBe(true); // short, but up
+  expect(offersSwitch(FABLE, OPUS, "routine", task)).toBe(true);
+  expect(offersSwitch(FABLE, OPUS, "planning", "/product")).toBe(true); // a command is no thin reply
+  expect(offersSwitch(FABLE, OPUS, "routine", "ga door")).toBe(false);
+  expect(offersSwitch(FABLE, SONNET, "question", "how does the importer handle its retries?")).toBe(false);
+  expect(offersSwitch(FABLE, SONNET, "question", "/commit")).toBe(false);
+  expect(offersSwitch(OPUS, OPUS, "routine", task)).toBe(false);
+  expect(offersSwitch("claude-mythos-1", OPUS, "routine", task)).toBe(false);
 });

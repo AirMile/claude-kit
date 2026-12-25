@@ -12,6 +12,7 @@ import {
   isSpecNote,
   SPEC_NOTE,
 } from "./kit-notes";
+import { noteCompacted } from "./model-switch";
 import { isPinsNote, pinsNote } from "./pins";
 import { isReadinessNote, readinessNote } from "./readiness";
 import { isRecentNote, recentNote } from "./recent";
@@ -119,6 +120,8 @@ export function compaction(on: On) {
     const started = await $.clock.now().catch(() => undefined);
     const compacted = await next({ ...e, instructions });
     if (e.trigger === "precompute" || !compacted.messages) return compacted;
+
+    noteCompacted(e.trigger); // the next prompt may pick another model (auto-model.ts)
 
     // Native counts are accounting, not proof of quality or dollar savings. Missing usage
     // can mean core reused a precomputed summary; leave it absent rather than inventing it.
