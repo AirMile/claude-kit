@@ -286,7 +286,7 @@ export function commitGate(on: On) {
       // A dry run: answer with the stamp for the message, from the evidence on record.
       const line = await settled(async () => {
         await load($);
-        return stamp(state.task, await taskPrint($), mode);
+        return stamp(state.task, await taskPrint($), mode, state.last);
       });
       const out = await next(e);
       if (out.deny !== undefined) return out;

@@ -11,6 +11,7 @@ import { loadTask, saveTask, worktreePrint } from "./flow-store";
 // with no task in memory, goes on the stored task once it is read.
 export const state: {
   task?: Task;
+  last?: Task; // the task this chat verified and closed last, for the commit's stamp; not stored
   loadedFor?: string;
   unreadFor?: string;
   block?: { for: string; text: string };
@@ -56,6 +57,7 @@ export async function load($: EngineInterface): Promise<boolean> {
     return false; // the next flow event tries again
   }
   const meanwhile = state.unreadFor === id ? state.task : undefined;
+  state.last = undefined; // another session's
   state.loadedFor = id;
   state.unreadFor = undefined;
   state.task = joined(stored, meanwhile);

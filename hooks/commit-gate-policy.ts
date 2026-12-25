@@ -113,12 +113,21 @@ const KIND_WORD: Record<CheckKind, string> = {
 
 // The commit's `Verified:` trailer, from the evidence the flow already holds on this code:
 // verifier, review and the kinds of check that passed. Nothing on record → `none`, with the
-// waiver when the gate let unverified work through.
+// waiver when the gate let unverified work through. `last`, the chat's last verified task, speaks
+// while no open task changed code and the code is by its print exactly what was verified (one
+// repo only: the print covers no other).
 export function stamp(
-  task: Task | undefined,
+  open: Task | undefined,
   print: string | undefined,
   mode: GateMode = "on",
+  last?: Task,
 ): string {
+  const idle = !open || !changed(open, print);
+  const task = !idle
+    ? open
+    : last && byPrint(last, print) && !last.parts
+      ? last
+      : undefined;
   if (!task || !changed(task, print)) return "Verified: none";
   // a review covers every repo of the task; a kind's pass only its own (flow-repos.ts)
   const current = (
@@ -132,10 +141,10 @@ export function stamp(
   const r = task.review;
   if (r?.outcome === "pass" && current(r.at, r.print))
     parts.push(`review(${r.family})`);
-  const open = task.openKinds ?? [];
+  const unrun = task.openKinds ?? [];
   for (const kind of Object.keys(KIND_WORD) as CheckKind[])
     if (
-      !open.includes(kind) &&
+      !unrun.includes(kind) &&
       task.baseline?.[kind] === undefined &&
       current(task.passedAt?.[kind], task.passedPrints?.[kind], editOf(task))
     )

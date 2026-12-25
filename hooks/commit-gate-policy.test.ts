@@ -178,6 +178,31 @@ test("stamp names the evidence on this code, for every track", () => {
   expect(stamp(reviewed, "p1")).toBe("Verified: verifier+review(gpt)+tests");
 });
 
+test("stamp keeps the evidence of the last verified task while the code is exactly that", () => {
+  const last: Task = {
+    ...onCheck(medium(), true, 6, "p1", "test"),
+    verifier: "pass",
+    verifiedPrint: "p1",
+  };
+  const at = (task: Task | undefined, print: string | undefined, l = last) =>
+    stamp(task, print, "on", l);
+  expect(at(undefined, "p1")).toBe("Verified: verifier+tests");
+  // a task opened since on that same code, nothing changed in it
+  expect(at({ ...newTask(9, "light", "p1") }, "p1")).toBe(
+    "Verified: verifier+tests",
+  );
+  expect(at(undefined, "p2")).toBe("Verified: none"); // other code
+  expect(at(undefined, undefined)).toBe("Verified: none"); // no git to tell
+  // an open task that changed code is judged by its own evidence
+  expect(at(medium(), "p1")).toBe("Verified: none");
+  // a task judged by its tool calls has no print to compare
+  const away: Task = { ...last, basePrint: undefined };
+  expect(at(undefined, "p1", away)).toBe("Verified: none");
+  // one with code in a further repo: this print does not cover that one
+  const wide: Task = { ...last, parts: { "/p/b": medium() } };
+  expect(at(undefined, "p1", wide)).toBe("Verified: none");
+});
+
 test("stamp gives the waiver when unverified work goes through", () => {
   expect(stamp({ ...medium(), stopAsked: true }, "p1")).toBe(
     "Verified: none (waived: skip verify)",

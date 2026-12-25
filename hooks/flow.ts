@@ -496,6 +496,7 @@ export async function flowStop(
   promptPrint = raw; // the next turn's changes count from here
   state.rootShell = undefined;
   state.task = v.task;
+  state.last = v.ended ?? state.last;
   await save($);
   const now = await $.clock.now();
   if (v.ended)
@@ -624,6 +625,7 @@ export async function resetFlow($: EngineInterface) {
   if (state.task)
     await log($, endEntry(state.task, "reset", await $.clock.now()));
   state.task = undefined;
+  state.last = undefined;
   pendingBlock = undefined;
   loose = [];
   promptPrint = undefined;

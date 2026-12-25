@@ -61,7 +61,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   evidence, unless it takes in docs only (`gateDocs` in the scan file: flow's `isSource` rule
   narrowed to `.md`, `.txt` and the root `docs/`; never `evals/`, a test path, the root
   `AGENTS.md` or `requirements*.txt`/`CMakeLists.txt`), `/commitgate off | observe` per project (observe logs what it would hold to flow's log
-  as `gate-observe`); a `git commit --dry-run` is answered with /commit's `Verified:` stamp; any
+  as `gate-observe`); a `git commit --dry-run` is answered with /commit's `Verified:` stamp, after the task closed too while the code is exactly
+  what it verified; any
   commit is also held for a loosened check in its staged diff, the verifier's rule, by the pure
   `hooks/commit-gate-policy-scan.ts` on what every commit of the Bash call takes in
   (`hooks/commit-gate-policy-plan.ts`: a `git add` in the call predicted, `git commit <paths>`

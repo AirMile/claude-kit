@@ -294,6 +294,33 @@ test("a dry-run commit is answered with the stamp, a light task too", async ($, 
   expect(await ask()).toContain("`Verified: tests`");
 });
 
+test("the stamp outlives the task's end, on exactly that code and in that chat", async ($, on) => {
+  const git = { index: "a", work: "a" };
+  const w = world(on, {}, git);
+  on("session.end", async () => ({ sessionId: "s1" }));
+  await stop($ as never); // the code the task starts from
+  await write($ as never, "/p/app/src/a.ts");
+  git.work = "b";
+  w.later(1000);
+  const ask = async () =>
+    (
+      (await bash($ as never, "git commit --dry-run --short")) as {
+        context?: string[];
+      }
+    ).context?.join("\n") ?? "";
+  await bash($ as never, "npm test");
+  w.later(1000);
+  expect((await stop($ as never)).block).toBeUndefined();
+  expect((w.store.flowTasks as Record<string, unknown>).s1).toBeUndefined();
+  expect(await ask()).toContain("`Verified: tests`");
+  git.work = "c"; // changed outside the chat's own tools
+  expect(await ask()).toContain("`Verified: none`");
+  git.work = "b";
+  expect(await ask()).toContain("`Verified: tests`");
+  await $.session.end({ reason: "clear" } as never);
+  expect(await ask()).toContain("`Verified: none`");
+});
+
 // A commit of docs only (`gateDocs`: .md, .txt, the root docs/) waits for no verification, even
 // with unverified code open in the task; one code file in it and the task holds it again.
 const DOCS_DIFF = [
