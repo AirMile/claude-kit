@@ -94,10 +94,11 @@ before changing what a skill reads or writes.
   AGENTS.md loading) instead of rebuilding them.
 - Never push without the user's OK (`hooks/push-guard.cjs`), except a plain push in auto mode (a force push still asks).
 - Validate after edits: `claude plugin validate .`, `node hooks/push-guard.test.cjs`,
-  `node hooks/format-on-save.test.cjs`, `node hooks/check-queue.test.cjs` and
-  `node hooks/codex-hooks.test.cjs`. At the root that validate only checks `marketplace.json`,
-  never the mod: for hooks, copy `.claude-plugin/{plugin.json,types}`, `hooks`, `skills`,
-  `agents` to a scratch dir and validate there. `node hooks/fixtures-shellcheck.test.cjs`
+  `node hooks/format-on-save.test.cjs`, `node hooks/check-queue.test.cjs`,
+  `node hooks/flow-print.test.cjs` and `node hooks/codex-hooks.test.cjs`. At the root that
+  validate only checks `marketplace.json`, never the mod: for hooks, copy
+  `.claude-plugin/{plugin.json,types}`, `hooks`, `skills`, `agents` to a scratch dir and
+  validate there. `node hooks/fixtures-shellcheck.test.cjs`
   (shellcheck on `evals/*/fixture.sh`; skips when `shellcheck` isn't installed). The local CLI
   install reads this folder directly, uncommitted work included: a new session uses edits. A
   release (Codex, claude.ai) still bumps `version` in both `plugin.json` files. The desktop app

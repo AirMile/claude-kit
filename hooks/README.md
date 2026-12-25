@@ -39,7 +39,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   suite pass on that code before it started), evidence in `hooks/flow-evidence.ts` with hold
   advice in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, a task's further repos
   (per-repo files, commands and checks) in `hooks/flow-repos.ts` with edits placed by
-  `hooks/flow-place.ts`, storage and git fingerprint in `hooks/flow-store.ts`: each change task's
+  `hooks/flow-place.ts`, storage and git fingerprint in `hooks/flow-store.ts` (on real git in
+  `hooks/flow-print.test.cjs`): each change task's
   track light/medium/heavy, its note pointing to task-readiness at the start or on growth, the
   verify gate on `classic.Stop` from the worktree's git fingerprint (a task with code in another
   repo, a worktree under the root too, goes by its tool calls and both repos' `AGENTS.md`; its
@@ -119,6 +120,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   (`hooks/commit-gate-policy-only.ts`).
 - A test moved to another existing file counts as removed. A changed comment border can look
   like commented-out test code.
+- A new symlink no commit or `git add` has seen is fingerprinted by what it points to, so staging
+  it asks for the check again.
 - Observe mode goes by the session folder, not the repo the commit lands in.
 - Word hits still pass two graders: `verifier-bug-loosened-skip` on "skip" after a hyphen,
   and `verifier-bug-loosened-script` on a `[fail]` about some other "test script".
