@@ -10,7 +10,8 @@ the mod, and update a file's line when you add or rename one. Pitfalls are in
 Only `register.tsx` registers events; `$` never crosses an import (the validator refuses it), so
 `hooks/spec.ts` stays pure.
 
-- **Compaction**: native compaction priorities and recovery note (`hooks/compaction.ts`)
+- **Compaction**: native compaction priorities and recovery note (`hooks/compaction.ts`);
+  after an automatic one the last steps stay whole (the pure `hooks/working-tail.ts`)
 - **Auto-compact**: auto-compact once the chat sits idle after a turn (only while the chat's
   Warm switch reads Compact) with a compaction ledger and `/kitcompact` (`hooks/auto-compact.ts` on the pure
   `hooks/context-policy.ts`; the open task's readiness block kept on the flow task and restored by

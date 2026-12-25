@@ -1086,6 +1086,12 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   restart once a later message was saved). A copy is kept in the plugin's store for the 20
   latest chats; one idle for 30 days is never restored, and is removed at the first message of
   a new run or of a new chat. `/clear` starts empty.
+- **The last steps stay**: a compaction Claude Code starts itself falls in the middle of the work,
+  so its last tool steps (calls with their full output, without the thinking) stay in the context
+  after the summary, as many as fit in 20,000 tokens, or a tenth of the context in a small window.
+  A step too large to fit ends the run there. Not after `/compact` or the Warm switch's compact, where the next prompt
+  may be other work. The toast and the ledger name them (`last 14 steps`); their "after" figure is
+  Claude Code's own and leaves them out.
 - **Diagnostics**: the debug log records `kit compact:` with native token counts before/after,
   summarizer usage and duration when available. A reused precomputed summary may have no usage.
   These figures measure the integration, not summary quality or guaranteed dollar savings.

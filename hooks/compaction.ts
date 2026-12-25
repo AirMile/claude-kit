@@ -18,6 +18,7 @@ import { isReadinessNote, readinessNote } from "./readiness";
 import { isRecentNote, recentNote } from "./recent";
 import { isReplyNote, replyNote } from "./reply";
 import { branchSlug, inRoot, parseSpec } from "./spec";
+import { keepTail } from "./working-tail";
 
 // Add priorities to the native summarizer, never rebuild its input or its summary.
 // The same priorities reach precompute, whose summary core may reuse later.
@@ -142,7 +143,15 @@ export function compaction(on: On) {
       // Diagnostic failures cannot discard a completed native summary.
     }
 
-    const out = await withNotes($, e.messages, compacted.messages, spec);
+    // The work goes on after an automatic one: its last steps stay (working-tail.ts).
+    const { messages: kept, steps } = keepTail(
+      e.trigger,
+      e.messages,
+      compacted.messages,
+      compacted.tokensBefore,
+    );
+    const out = await withNotes($, e.messages, kept, spec);
+    if (steps) out.restored.restored.unshift(`last ${steps} step${steps === 1 ? "" : "s"}`);
     // After the notes, so the ledger says what came back (auto-compact.ts).
     await recordCompaction($, {
       trigger: e.trigger,

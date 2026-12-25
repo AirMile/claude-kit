@@ -5,6 +5,14 @@ Why: <reason> · Rejected: <alternative + why not> · Superseded by: <link or �
 
 # Decisions
 
+## 2026-12-25 · An automatic compaction keeps the last steps; the summary stays Claude Code's
+Why: in the 25 steps after one the chat read 15 known files again (8.5 at other moments), mostly
+from its last steps, while the dialogue between two is about 2k tokens · Rejected: a summarizer of
+kit's own (a second path that can fail, no measured gain); cutting long Bash output as it comes in
+(about a tenth of the context, and what is cut gets read again); 30k tokens kept (58% of those
+files instead of 49%, for half as much again in every later request); keeping the thinking (the
+API may refuse it after a summary) · Superseded by: —
+
 ## 2026-12-25 · The first prompt after a compaction may get the model question
 Why: the chat is a short summary then, so another model has little to read again without the cache,
 and the pause is natural; a chat started on Fable otherwise stays there for light work · Rejected:
