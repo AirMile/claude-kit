@@ -222,28 +222,6 @@ test("/task-readiness runs at high, a plain heavy prompt at xhigh", async ($, on
   expect(await runText(ui)).toBe("▇ Opus 5.6");
 });
 
-test("clear in the band's Warm menu clears just after the press", async ($, on) => {
-  const w = world(on, {
-    model: "claude-haiku-5-5",
-    label: QUESTION,
-    drawn: true,
-  });
-  const ui = await band($, on);
-  await ui.press({ key: "kit-warm" });
-  await ui.press({ key: "kit-clear" });
-  await settle();
-  expect(w.cleared).toEqual(["clear"]);
-});
-
-test("the menu's context row names itself left of Compact and Clear", async ($, on) => {
-  world(on, { model: "claude-haiku-5-5", label: QUESTION, drawn: true });
-  const ui = await band($, on);
-  const text = (await ui.find({ key: "kit-row-Context" }))?.text ?? "";
-  expect(text.indexOf("Context")).toBe(0);
-  expect(text).toContain("Compact");
-  expect(text).toContain("Clear");
-});
-
 test("the band offers no Git button, skills menu or dashboard", async ($, on) => {
   world(on, { model: "claude-haiku-5-5", label: QUESTION, drawn: true });
   const ui = await band($, on);

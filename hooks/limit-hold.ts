@@ -58,8 +58,8 @@ async function storeHold($: EngineInterface, next: Hold) {
 
 // Set by hand: on this chat, also right after a /clear that nothing has read yet.
 export async function changeHold($: EngineInterface, change: Partial<Hold>) {
-  await readSession($);
-  await storeHold($, { ...hold, ...change });
+  await getHold($); // a failed ping's Auto counts too
+  await storeHold($, { ...hold, ...change }); // `hold` as it is now: both can change at once
 }
 
 export async function setWarm($: EngineInterface, warm: Warm) {

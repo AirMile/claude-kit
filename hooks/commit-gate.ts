@@ -16,6 +16,7 @@ import {
   type ScanPlan,
   scanPlan,
 } from "./commit-gate-policy-plan";
+import { onlyGit } from "./commit-gate-policy-only";
 import {
   docsOnly,
   gateDocs,
@@ -24,6 +25,8 @@ import {
   messageReason,
   unknownBlock,
 } from "./commit-gate-policy-scan";
+import { homeOf } from "./flow-dirs";
+import { inOwnRepo } from "./flow-place";
 import { load, settled, state, taskPrint } from "./flow-state";
 import { log, readLog } from "./flow-store";
 import { clean } from "./guard-policy";
@@ -135,7 +138,9 @@ async function readPlan(
   $: EngineInterface,
   root: string,
   plan: ScanPlan,
-): Promise<{ diff: string; messages: string[] } | undefined | "no-repo"> {
+): Promise<
+  { diff: string; messages: string[]; unread?: string } | undefined | "no-repo"
+> {
   const cwd = !plan.dir
     ? root
     : /^(?:\/|[A-Za-z]:)/.test(plan.dir)
@@ -191,6 +196,7 @@ async function readPlan(
   }
   if (parts.some((p) => p === undefined)) return undefined;
   const messages: string[] = [];
+  let unread: string | undefined;
   for (const m of plan.messages as Message[]) {
     if ("text" in m) messages.push(m.text);
     else if ("file" in m) {
@@ -203,6 +209,7 @@ async function readPlan(
         "/dev/null",
         m.file,
       ]);
+      if (out === undefined) unread ??= m.file;
       messages.push(
         (out ?? "")
           .split("\n")
@@ -210,9 +217,12 @@ async function readPlan(
           .map((l) => l.slice(1))
           .join("\n"),
       );
-    } else messages.push("");
+    } else {
+      unread ??= m.unread;
+      messages.push("");
+    }
   }
-  return { diff: parts.join("\n"), messages };
+  return { diff: parts.join("\n"), messages, unread };
 }
 
 // Why the call's commits wait for a loosened check (or for a scan the gate could not make), and
@@ -224,7 +234,7 @@ async function looseness(
   command: string,
   waived: boolean,
 ): Promise<{ block?: string; log?: string; docs?: true }> {
-  const plan = scanPlan(command);
+  const plan = scanPlan(command, await homeOf($, command));
   const read = !dir
     ? undefined
     : "unknown" in plan
@@ -256,7 +266,7 @@ async function looseness(
       : {};
   const hits = loosenedChecks(read.diff);
   const reason = read.messages.length > 0 && read.messages.every(messageReason);
-  const block = loosenedBlock(hits, reason);
+  const block = loosenedBlock(hits, reason, read.unread);
   return block
     ? {
         ...docs,
@@ -278,7 +288,10 @@ export function commitGate(on: On) {
       // A dry run: answer with the stamp for the message, from the evidence on record.
       const line = await settled(async () => {
         await load($);
-        return stamp(state.task, await taskPrint($), mode);
+        const same =
+          state.last && onlyGit(command) && (await inOwnRepo($, command));
+        const last = same ? state.last : undefined;
+        return stamp(state.task, await taskPrint($), mode, last);
       });
       const out = await next(e);
       if (out.deny !== undefined) return out;
@@ -299,9 +312,10 @@ export function commitGate(on: On) {
         block: commitBlock(state.task, print),
         wants: commitWants(state.task, print),
         task: state.task,
+        waived: state.task ? state.task.stopAsked : !!state.waived,
       };
     });
-    const loose = await looseness($, dir, command, !!judged.task?.stopAsked);
+    const loose = await looseness($, dir, command, judged.waived);
     const wants = loose.docs ? [] : judged.wants;
     const block = [loose.docs ? undefined : judged.block, loose.block]
       .filter(Boolean)

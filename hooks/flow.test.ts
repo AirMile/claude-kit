@@ -714,3 +714,29 @@ test("checks run before an edit opened the task come before its own", async ($, 
   w.later(1000);
   expect((await stop($)).block).toBeDefined(); // the later failure stands
 });
+
+test("a check run that gives no evidence says why at once", async ($, on) => {
+  const w = world(on, {}, undefined, (c) =>
+    c.includes("long") ? "<persisted-output>\n...\n</persisted-output>" : "exit=0",
+  );
+  await write($, "/p/app/src/a.ts");
+  w.later(1000);
+  const note = async (command: string) =>
+    String(((await bash($, command)) as { context?: string[] }).context ?? "");
+  expect(await note("npm test | tail -5")).toContain("a pipe hides");
+  expect(await note("npm test; echo done")).toContain("may hide its exit status");
+  expect(await note("npm test -- long; echo exit=$?")).toContain("`exit=0`");
+  for (const command of ["npm test; echo exit=$?", "npm test", "ls | tail"])
+    expect(await note(command), command).not.toContain("gives no evidence");
+});
+
+test("a pass counts behind the reset line, in a folder that ends in a digit too", async ($, on) => {
+  const home = { root: "/p/app2", top: "/p/app2" };
+  const said = () => "ok\n0\nShell cwd was reset to /p/app2";
+  const w = world(on, {}, { index: "a", work: "b" }, said, undefined, home);
+  await write($, "/p/app2/src/a.ts");
+  w.later(1000);
+  await bash($, "cd web && npm test; echo $?");
+  w.later(1000);
+  expect((await stop($)).block).toBeUndefined();
+});

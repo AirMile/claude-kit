@@ -153,6 +153,20 @@ test("a failed keep-warm ping drops Warm to Auto and leaves Limit alone", async 
   expect(w.store.limitHold).toEqual({ s1: { limit: "auto", warm: "auto" } });
 });
 
+test("a failed ping stands when /limit is the first thing after it", async ($, on) => {
+  const w = world(on, { s1: { limit: "auto", warm: "warm" } });
+  on("model.fork", async () => ({
+    value: { isAnswered: false, reason: "api-error" },
+  }) as never);
+  await $.session.measure(measure(50));
+  w.clock.now = NOW + 51 * 60_000;
+  const stopped = new Promise<void>((done) => (w.seen.pingStopped = done));
+  w.clock.tick();
+  await stopped;
+  await $.command.run({ command: "limit", args: "on" } as never);
+  expect(w.store.limitHold).toEqual({ s1: { limit: "on", warm: "auto" } });
+});
+
 test("a failed ping with Limit and Warm both on drops Warm and keeps Limit", async ($, on) => {
   const w = world(on, { s1: { limit: "on", warm: "warm" } });
   on("model.fork", async () => ({

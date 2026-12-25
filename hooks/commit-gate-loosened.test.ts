@@ -1,6 +1,9 @@
 import { expect, test } from "claude-code/testing";
 
-import { bash, world, write } from "./flow-fixture";
+import { bash, stop, world, write } from "./flow-fixture";
+import { CHANGE_LABELS } from "./flow-policy";
+import { labelAnswer } from "./label-fixture";
+import { LABELS } from "./model-policy";
 
 // The commit gate's loosened-check scan through the real hook (commit-gate-policy-scan.ts).
 type Call = { deny?: string };
@@ -233,4 +236,94 @@ test("a loosened check in the named paths themselves still holds", async ($, on)
     (await bash($ as never, "git commit -m x -- tests/a.test.js")) as Call
   ).deny;
   expect(deny ?? "").toContain("tests/a.test.js:4");
+});
+
+test("a held commit whose message file cannot be read says so", async ($, on) => {
+  world(
+    on,
+    {},
+    {
+      index: "a",
+      work: "a",
+      staged: SKIPPED,
+      answer: (argv) =>
+        argv.includes("--no-index")
+          ? { exitCode: 128, stdout: "", stderr: "fatal: no such file" }
+          : undefined,
+    },
+  );
+  const held = async (command: string) =>
+    ((await bash($ as never, command)) as Call).deny ?? "";
+  for (const word of ["$M", "gone.txt"]) {
+    const deny = await held(`git commit -F ${word}`);
+    expect(deny).toContain("no loosened check");
+    expect(deny).toContain(`could not read the message (\`-F ${word}\`)`);
+  }
+  expect(await held("git commit -m x")).not.toContain("could not read");
+});
+
+test("a commit after `cd ~/…` is scanned in that folder", async ($, on) => {
+  const cwds: (string | undefined)[] = [];
+  const answer = (argv: readonly string[], cwd?: string) => {
+    if (argv.includes("--cached")) cwds.push(cwd);
+    return undefined;
+  };
+  world(on, {}, { index: "a", work: "a", staged: SKIPPED, answer });
+  on("env.get", async (_$, e) => ({
+    value: e.name === "HOME" ? "/Users/me" : undefined,
+  }));
+  const deny =
+    ((await bash($ as never, "cd ~/p/app && git commit -m x")) as Call).deny ??
+    "";
+  expect(deny).toContain("tests/a.test.js:4");
+  expect(cwds).toEqual(["/Users/me/p/app"]);
+});
+
+test("with no task open, a bare skip verify waives that turn's commits only", async ($, on) => {
+  const w = world(
+    on,
+    { mode: "off" },
+    { index: "a", work: "a", staged: SKIPPED },
+  );
+  on("model.classify", async () => ({ value: LABELS.question }));
+  on("model.complete", async (_$, e) =>
+    labelAnswer(e.prompt, { change: CHANGE_LABELS.none }),
+  );
+  on("prompt.submit", async (_$, e) => ({ text: e.text }));
+  on("session.end", async () => ({ sessionId: "s1" }));
+  const say = (text: string, kind = "composer") =>
+    $.prompt.submit({ text, origin: { kind } } as never);
+  const held = async () => (await commit($)).deny ?? "";
+  await say("commit it");
+  expect(await held()).toContain("no loosened check");
+  expect((w.store.flowTasks as Record<string, unknown>)?.s1).toBeUndefined();
+  await say("skip verify");
+  expect(await held()).toBe("");
+  await say("and commit the next one too"); // the next prompt: over
+  expect(await held()).toContain("no loosened check");
+  for (const text of [
+    "why did CI skip tests on main yesterday? then commit the fix",
+    "waarom was er geen review?",
+    "er was geen review, commit",
+  ]) {
+    await say(text);
+    expect(await held(), text).toContain("no loosened check");
+  }
+  await say("skip verify", "peer"); // not typed by the user
+  expect(await held()).toContain("no loosened check");
+  // over with the turn, however the next one starts
+  await say("skip verify");
+  await stop($ as never);
+  expect(await held()).toContain("no loosened check");
+  await say("skip verify"); // interrupted: no turn end
+  await say("take over", "peer");
+  expect(await held()).toContain("no loosened check");
+  await say("skip verify");
+  await $.session.end({ reason: "clear" } as never);
+  expect(await held()).toContain("no loosened check");
+  // the turn opens a task of its own: that one needs its evidence
+  await say("skip verify");
+  await medium($, w);
+  expect((w.store.flowTasks as Record<string, unknown>).s1).toBeDefined();
+  expect(await held()).toContain("no loosened check");
 });

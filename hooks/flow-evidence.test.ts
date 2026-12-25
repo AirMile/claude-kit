@@ -664,6 +664,12 @@ test("a hold below V3 says how the Claude route's review is recognised", async (
   );
 });
 
+test("a review hold says a message to a resumed reviewer needs the footer too", () => {
+  expect(holdText(work(), "p1")).toContain(
+    "in the message to a resumed reviewer too",
+  );
+});
+
 test("no Claude run, in any order, displaces another family's fail on this code", async () => {
   for (const basePrint of ["p0", undefined]) {
     const print = basePrint ? "p1" : undefined;

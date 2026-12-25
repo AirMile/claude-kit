@@ -67,6 +67,16 @@ const SETS = /\b(?:set|shopt)\b/g;
 
 // `; echo <word>=$?` or `; echo $?` at the end: the status of the command before it, printed.
 const STATUS_ECHO = /;\s*echo\s+(?:(\w+)=)?\$\?\s*$/;
+// The same in double quotes, where the shell fills in `$?` too, read as if unquoted: `blank`
+// would empty it. Only as the command's last word; in single quotes it stays text.
+const unquoteStatus = (raw: string): string =>
+  raw.replace(QUOTED, (q, at: number) =>
+    /^"(?:\w+=)?\$\?"$/.test(q) &&
+    !raw.slice(at + q.length).trim() &&
+    /;\s*echo\s+$/.test(raw.slice(0, at))
+      ? q.slice(1, -1)
+      : q,
+  );
 
 export type Check = {
   piped: boolean;
@@ -85,9 +95,10 @@ export type Check = {
 // only the first check counts, and it counts as a result only through the trailing status echo
 // (`; echo exit=$?`): any other `;`/`||` after it, or `||` before it, masks its status.
 export function checkOf(
-  raw: string,
+  typed: string,
   listed: readonly Listed[] = [],
 ): Check | undefined {
+  const raw = unquoteStatus(typed);
   const command = blank(raw);
   const echo = STATUS_ECHO.exec(command);
   const body = echo ? command.slice(0, echo.index) : command;
@@ -207,22 +218,35 @@ export function checkOfArgv(
 const FAILED =
   /\b[1-9]\d* (?:failed|failing|errors?)\b|^\s*FAIL\b|\bFAILED\b|\bTests?:\s+\d+ failed|✗|✖|\berror TS\d+|\bError:|^#\s*fail\s+[1-9]/m;
 
+// Claude Code adds this line under the output of a command that left the session's folder: the
+// line above it is the command's last. One that ends on the status itself, and does not name the
+// session's folder (`home`), is the run's own text with the echo glued to it, and stays.
+const RESET = /(?:^|\r?\n)Shell cwd was reset to ([^\n]*)$/;
+const statusOf = (check: Check): string =>
+  `${check.status ? `${check.status}=` : ""}(\\d+)$`;
+function ownLines(check: Check, output: string, home?: string): string[] {
+  const text = output.trimEnd();
+  const added = RESET.exec(text);
+  const glued = added?.[1] !== home && new RegExp(statusOf(check)).test(text);
+  const own = added && !glued ? text.slice(0, added.index).trimEnd() : text;
+  return own.split(/\r?\n/);
+}
+
 // true: passed, false: failed, undefined: no evidence (a masked status, or an echo that shows
 // none): the check is neither credited nor opened.
 export function checkSettled(
   check: Check,
   isError: boolean,
   output: string,
+  home?: string, // the session's folder after the run
 ): boolean | undefined {
   // A masked status proves no pass, but a pipe's own output can still show a failure.
   if (check.masked)
     return check.piped && FAILED.test(output) ? false : undefined;
   if (isError) return false;
   if (check.status !== undefined) {
-    const last = output.trim().split(/\r?\n/).at(-1)?.trim() ?? "";
-    const shown = new RegExp(
-      `^${check.status ? `${check.status}=` : ""}(\\d+)$`,
-    ).exec(last);
+    const last = ownLines(check, output, home).at(-1)?.trim() ?? "";
+    const shown = new RegExp(`^${statusOf(check)}`).exec(last);
     return shown ? shown[1] === "0" : undefined;
   }
   // A pipe hides the status: failure words show a failure, their absence proves nothing.
@@ -231,10 +255,14 @@ export function checkSettled(
 }
 
 // The output without the status line a `; echo <word>=$?` added: it is no failure signature.
-export function withoutStatus(check: Check, output: string): string {
+export function withoutStatus(
+  check: Check,
+  output: string,
+  home?: string,
+): string {
   return check.status === undefined
     ? output
-    : output.trimEnd().split(/\r?\n/).slice(0, -1).join("\n");
+    : ownLines(check, output, home).slice(0, -1).join("\n");
 }
 
 export const checkPassed = (

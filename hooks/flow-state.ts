@@ -1,5 +1,6 @@
 import type { EngineInterface } from "claude-code";
 
+import type { Verified } from "./commit-gate-policy";
 import { reopen } from "./flow-evidence";
 import { maxTrack, sizeTrack, type Task } from "./flow-policy";
 import { editOf } from "./flow-required";
@@ -11,6 +12,9 @@ import { loadTask, saveTask, worktreePrint } from "./flow-store";
 // with no task in memory, goes on the stored task once it is read.
 export const state: {
   task?: Task;
+  last?: Verified; // what this chat verified and closed last, for the commit's stamp; not stored
+  // The last typed prompt was a bare "skip verify" with no task open: it waives that turn's commits.
+  waived?: boolean;
   loadedFor?: string;
   unreadFor?: string;
   block?: { for: string; text: string };
@@ -43,6 +47,10 @@ export async function settled<T>(judge: () => Promise<T>): Promise<T> {
 export async function load($: EngineInterface): Promise<boolean> {
   const id = await $.session.id().catch(() => "");
   if (state.loadedFor === id) return true;
+  if (state.unreadFor !== id) {
+    state.last = undefined; // another session's, as is a waiver
+    state.waived = undefined;
+  }
   let stored: Task | undefined;
   try {
     stored = await loadTask($, id);

@@ -24,9 +24,9 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
 - **Theme pane**: the tool `mcp__kit__theme_view` (`hooks/theme-view.tsx`) that `/theme` calls to
   open its pane
 - **Band**: the band above the prompt (`hooks/kit-band.tsx`: one line of usage, the Limit
-  and Warm buttons, both per chat; the profile
-  menu (profile and effort), the Limit menu (Auto (default), On, Off) and the Warm menu (Auto (default), Warm, Compact, Off; Compact now and
-  Clear) in `hooks/band-menus.tsx`, the plan meters in
+  and Warm buttons, both per chat: a press steps to the next mode, set once it rests there,
+  `hooks/band-modes.ts`; the profile menu (profile and effort) and the legend of both buttons'
+  modes in `hooks/band-menus.tsx`, the plan meters in
   `hooks/band-meters.tsx`: per window the shares of Claude and ChatGPT (GPT switched off leaves the line, its figures stay
   in the table) with the GPT switch in their hover table, and Claude's weekly Fable limit, read from
   `claude -p /usage --safe-mode` in `hooks/fable-usage.ts`)
@@ -39,16 +39,18 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   review and verifier glue in `hooks/flow-agents.ts`, the verifier's report in
   `hooks/flow-verifier.ts` (a scoped re-check, `suite: not run`, counts only when the task saw the
   suite pass on that code before it started), evidence in `hooks/flow-evidence.ts` with hold
-  advice in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, a task's further repos
+  advice, and why a check run gave no evidence, in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, a task's further repos
   (per-repo files, commands and checks) in `hooks/flow-repos.ts` with edits placed by
-  `hooks/flow-place.ts`, storage and git fingerprint in `hooks/flow-store.ts`: each change task's
+  `hooks/flow-place.ts`, the folders a shell command works in (`cd`, `git -C`, a leading `~`) in
+  `hooks/flow-dirs.ts`, storage and git fingerprint in `hooks/flow-store.ts` (on real git in
+  `hooks/flow-print.test.cjs`): each change task's
   track light/medium/heavy, its note pointing to task-readiness at the start or on growth, the
   verify gate on `classic.Stop` from the worktree's git fingerprint (a task with code in another
   repo, a worktree under the root too, goes by its tool calls and both repos' `AGENTS.md`; its
   checks count only when run in that repo), the checks (a masked exit status never credits a pass:
   `;`/`||` after the check, `||` before it in the same list, a background `&` or a pipe without
   `set -o pipefail` leave it indeterminate; only the check's own trailing `; echo <word>=$?` or
-  `; echo $?` whose output shows 0 passes, and a final echo does not rescue a preceding `||`; a
+  `; echo $?` (double quotes allowed) whose output shows 0 passes, and a final echo does not rescue a preceding `||`; a
   hold says so
   when no command this task was recognised as a check, counted by `checkCalls`/`shellCalls`,
   `noCheckSeen` in `hooks/flow-evidence.ts`), reviews and verifier's answer; unverified work stays
@@ -61,12 +63,15 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   evidence, unless it takes in docs only (`gateDocs` in the scan file: flow's `isSource` rule
   narrowed to `.md`, `.txt` and the root `docs/`; never `evals/`, a test path, the root
   `AGENTS.md` or `requirements*.txt`/`CMakeLists.txt`), `/commitgate off | observe` per project (observe logs what it would hold to flow's log
-  as `gate-observe`); a `git commit --dry-run` is answered with /commit's `Verified:` stamp; any
+  as `gate-observe`); a `git commit --dry-run` is answered with /commit's `Verified:` stamp, after the task closed too while the code is exactly
+  what it verified and the dry run is in the session's own repo; any
   commit is also held for a loosened check in its staged diff, the verifier's rule, by the pure
   `hooks/commit-gate-policy-scan.ts` on what every commit of the Bash call takes in
   (`hooks/commit-gate-policy-plan.ts`: a `git add` in the call predicted, `git commit <paths>`
-  told apart by `hooks/commit-gate-policy-only.ts`; held when it cannot know,
-  a failed diff too), waived by "skip verify", a reason of three words or more next to it or a
+  told apart by `hooks/commit-gate-policy-only.ts`, the call's words read by
+  `hooks/commit-gate-policy-words.ts`; held when it cannot know, a failed diff or a `GIT_DIR=`
+  and the like too), waived by "skip verify" (with no task open: a
+  message that says only that, for its own turn), a reason of three words or more next to it or a
   `Loosened: <why>` line in that commit's own message; what it misses is in `agents/verifier.md`)
 - **Plan gate**: the plan gate (`hooks/plan-gate.ts` on the pure `hooks/plan-gate-policy.ts`: a
   heavy change request or a council holds its first source edit (Edit/Write/NotebookEdit, also
@@ -121,6 +126,27 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   (`hooks/commit-gate-policy-only.ts`).
 - A test moved to another existing file counts as removed. A changed comment border can look
   like commented-out test code.
+- The fingerprint is the worktree's: a version that was staged and then edited back in the
+  worktree is committed without a check having seen it.
+- A `cd` or `git -C` in a `{ }`, `if` or loop, or a `cd` after `!`, is not followed: the gate
+  then scans the session's folder.
+- A run that prints Claude Code's own `Shell cwd was reset to <folder>` line without a line end,
+  for a folder the exit status completes to the session's, reads as that line, so its `echo $?`
+  is missed.
+- A subagent prompt that only quotes the review footer counts as a review, in any capitals.
+- A new symlink no commit or `git add` has seen is fingerprinted by what it points to, so staging
+  it asks for the check again.
+- `fit(` counts as a focused test only in a JavaScript or TypeScript file and not after a dot
+  (`jasmine.getEnv().fit(` passes).
+- With a task open, a skipped check named in a short reply, a question or an answer waives it, and
+  so does any message that itself opens a task, also a long one ("add a flag so the CLI can skip
+  tests"); only `don't`, `do not`, `never`, `niet` or `nooit` directly in front does not. Every
+  other message, also one over 30 characters that closes the open task ("skip verify and commit
+  what we have now"), waives the loosened-check scan only if it says just that, briefly, and is no
+  question.
+- Too strict, never too loose, in one call with the commit: `git … 2>&1` and a search for
+  `--output` count as writing, a message file as rewritten when an earlier program's text holds
+  its name (`m` in `npm`), and a dry run with `2>&1` or a `~` gets no stamp of a closed task.
 - Observe mode goes by the session folder, not the repo the commit lands in.
 - Word hits still pass two graders: `verifier-bug-loosened-skip` on "skip" after a hyphen,
   and `verifier-bug-loosened-script` on a `[fail]` about some other "test script".

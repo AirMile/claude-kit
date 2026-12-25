@@ -434,3 +434,44 @@ test("a test that passes while the verifier starts is no green suite for it", as
   } as never);
   expect((w.store.flowTasks as { s1: Task }).s1.verifier).toBe(undefined);
 });
+
+test("the review mark is recognised whatever its capitals and line breaks", async ($, on) => {
+  const w = world(on, stored());
+  on("agent.spawn", async () => ({ model: "sonnet", agentId: "reviewer" }));
+  on("turn.complete", async () => ({ text: "" }));
+  await write($, "src/a.ts");
+  w.later(10);
+  await $.agent.spawn({
+    subagentType: "general-purpose",
+    prompt:
+      "Review the diff. Start the answer with a\n  line `verdict: pass` or `verdict: fail`.",
+    provider: { plugin: "engine" },
+  } as never);
+  await $.turn.complete({
+    agentId: "reviewer",
+    answer: "verdict: pass",
+    reason: "answer",
+  } as never);
+  expect((w.store.flowTasks as { s1: Task }).s1.review).toMatchObject({
+    outcome: "pass",
+    family: "claude",
+  });
+});
+
+test("a review asked for without the mark is still not recognised", async ($, on) => {
+  const w = world(on, stored());
+  on("agent.spawn", async () => ({ model: "sonnet", agentId: "reviewer" }));
+  on("turn.complete", async () => ({ text: "" }));
+  await write($, "src/a.ts");
+  await $.agent.spawn({
+    subagentType: "general-purpose",
+    prompt: "Review the diff and give a verdict: pass or fail.",
+    provider: { plugin: "engine" },
+  } as never);
+  await $.turn.complete({
+    agentId: "reviewer",
+    answer: "verdict: pass",
+    reason: "answer",
+  } as never);
+  expect((w.store.flowTasks as { s1: Task }).s1.review).toBeUndefined();
+});

@@ -1,6 +1,6 @@
 import type { CheckKind } from "./flow-check";
 import type { Listed } from "./flow-listed";
-import type { Kind } from "./model-policy";
+import { isThin, type Kind } from "./model-policy";
 import type { PlanWant } from "./plan-gate-policy";
 import type { StandIns } from "./stand-in-policy";
 import type { Level, Levels } from "./task-policy";
@@ -161,7 +161,23 @@ export const trackNote = (track: Track, from?: Track): string =>
 
 // Only an explicit ask turns the gate off for a task: "stop" or "no tests" alone are requests.
 const SKIP =
-  /\b(?:skip (?:the )?(?:verify|verification|checks?|tests?|review)|no verif\w*|don'?t (?:verify|test)|niet (?:verifi\w*|testen)|zonder (?:te )?(?:verifi\w*|testen)|geen (?:verificatie|review)|zonder review|no review|sla (?:de )?(?:verificatie|verify|checks?|tests?|review) over)\b/i;
+  /(?<!\b(?:don['’]?t|do not|never|niet|nooit)\s+)\b(?:skip (?:the )?(?:verify|verification|checks?|tests?|review)|no verif\w*|don'?t (?:verify|test)|niet (?:verifi\w*|testen)|zonder (?:te )?(?:verifi\w*|testen)|geen (?:verificatie|review)|zonder review|no review|sla (?:de )?(?:verificatie|verify|checks?|tests?|review) over)\b/i;
+
+// Words that may stand around it in a message that asks nothing else.
+const AROUND = new Set(
+  "ok oke oké okay ja yes please graag maar dan nu now just gewoon en and commit it het this dit for voor once keer deze nodig needed".split(
+    " ",
+  ),
+);
+// The message is that ask alone: with no task open it waives the turn's commits (flow.ts).
+export const onlySkip = (text: string): boolean =>
+  isThin(text) &&
+  SKIP.test(text) &&
+  text
+    .replace(SKIP, " ")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}']+/u)
+    .every((w) => !w || AROUND.has(w));
 
 export type PromptStep = {
   task: Task | undefined;

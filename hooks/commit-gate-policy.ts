@@ -1,6 +1,7 @@
 import {
   byPrint,
   changed,
+  checkAdvice,
   checked,
   missing,
   roundOf,
@@ -99,9 +100,13 @@ export function commitBlock(
   if (!task || !wants.length) return undefined;
   return (
     `kit commit gate: this ${task.track} task still needs ${wants.join("; ")} before it is committed. ` +
-    'Run that first, then commit. The user can say "skip verify" or run /commitgate off.'
+    `Run that first, then commit.${checkAdvice(task, print)} ` +
+    'The user can say "skip verify" or run /commitgate off.'
   );
 }
+
+// A closed task and the print it was verified on; none when it went by its tool calls.
+export type Verified = { task: Task; print: string | undefined };
 
 const KIND_WORD: Record<CheckKind, string> = {
   test: "tests",
@@ -111,12 +116,22 @@ const KIND_WORD: Record<CheckKind, string> = {
 
 // The commit's `Verified:` trailer, from the evidence the flow already holds on this code:
 // verifier, review and the kinds of check that passed. Nothing on record → `none`, with the
-// waiver when the gate let unverified work through.
+// waiver when the gate let unverified work through. `last`, the chat's last verified task, speaks
+// while no open task changed code and the code is exactly what it closed on (`print`; one repo
+// only: the print covers no other).
 export function stamp(
-  task: Task | undefined,
+  open: Task | undefined,
   print: string | undefined,
   mode: GateMode = "on",
+  last?: Verified,
 ): string {
+  const idle = !open || !changed(open, print);
+  const same =
+    last &&
+    last.print === print &&
+    byPrint(last.task, print) &&
+    !last.task.parts;
+  const task = idle ? (same ? last.task : undefined) : open;
   if (!task || !changed(task, print)) return "Verified: none";
   // a review covers every repo of the task; a kind's pass only its own (flow-repos.ts)
   const current = (
@@ -130,10 +145,10 @@ export function stamp(
   const r = task.review;
   if (r?.outcome === "pass" && current(r.at, r.print))
     parts.push(`review(${r.family})`);
-  const open = task.openKinds ?? [];
+  const unrun = task.openKinds ?? [];
   for (const kind of Object.keys(KIND_WORD) as CheckKind[])
     if (
-      !open.includes(kind) &&
+      !unrun.includes(kind) &&
       task.baseline?.[kind] === undefined &&
       current(task.passedAt?.[kind], task.passedPrints?.[kind], editOf(task))
     )

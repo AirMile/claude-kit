@@ -334,6 +334,61 @@ test("a masked exit status never credits a pass", async () => {
   expect(checkPassed(checkOf(word)!, false, "exit=0")).toBe(true);
 });
 
+test("the status echo may be in double quotes", async () => {
+  const quoted = checkOf('node --test > f.log 2>&1; echo "exit=$?"');
+  expect(quoted).toMatchObject({ kind: "test", status: "exit" });
+  expect(quoted?.masked).toBe(undefined);
+  expect(checkSettled(quoted!, false, "exit=0")).toBe(true);
+  expect(checkSettled(quoted!, false, "exit=1")).toBe(false);
+  expect(checkOf('node --test; echo "$?"')).toMatchObject({ status: "" });
+  const listed = [
+    { key: "node --test", kind: "test", line: "Test" },
+  ] as unknown as Parameters<typeof checkOf>[1];
+  expect(checkOf('node --test; echo "exit=$?"', listed)?.status).toBe("exit");
+  // not a status the shell fills in, or not the check's own
+  for (const command of [
+    "node --test; echo 'exit=$?'",
+    'node --test; echo "exit=0"',
+    'node --test; echo "exit=\\$?"',
+    'node --test; echo "exit=$?" done',
+    'node --test; echo "exit=$?"; true',
+    'node --test | tail; echo "exit=$?"',
+    'node --test || true; echo "exit=$?"',
+    'true || node --test; echo "exit=$?"',
+  ])
+    expect(checkOf(command)?.masked, command).toBe(true);
+  // in a comment it is no command at all: the check stands by itself
+  const bare = checkOf('node --test # ; echo "exit=$?"');
+  expect(bare?.masked).toBe(undefined);
+  expect(bare?.status).toBe(undefined);
+});
+
+test("the line Claude Code adds after a cd elsewhere does not hide the status", async () => {
+  const check = checkOf("cd /p/other && npm test; echo exit=$?")!;
+  const reset = "Shell cwd was reset to /p/app";
+  expect(checkSettled(check, false, `ok\nexit=0\n${reset}`)).toBe(true);
+  expect(checkSettled(check, false, `ok\nexit=0\n\n${reset}\n`)).toBe(true);
+  expect(checkSettled(check, false, `ok\nexit=1\n${reset}`)).toBe(false);
+  expect(checkSettled(check, false, `exit=0\nmore\n${reset}`)).toBe(undefined);
+  expect(checkSettled(check, false, `exit=0\n${reset}\nmore`)).toBe(undefined);
+  expect(checkSettled(check, false, `exit=0\n${reset}\n${reset}`)).toBe(
+    undefined,
+  );
+  expect(withoutStatus(check, `log line\nexit=1\n${reset}`)).toBe("log line");
+  // the run's own text, glued to the real status, is not that line
+  for (const own of [`exit=0${reset}`, `exit=0\n${reset}`])
+    expect(checkSettled(check, false, `${own}exit=1`), own).not.toBe(true);
+  expect(checkSettled(check, false, `exit=0${reset}`)).toBe(undefined);
+  // a folder that ends in a digit: known, it is that line; unknown, it could be a glued status
+  const bare = checkOf("cd /p/other && npm test; echo $?")!;
+  const two = "Shell cwd was reset to /p/app2";
+  expect(checkSettled(bare, false, `ok\n0\n${two}`, "/p/app2")).toBe(true);
+  expect(checkSettled(bare, false, `ok\n1\n${two}`, "/p/app2")).toBe(false);
+  expect(checkSettled(bare, false, `0\n${two}1`, "/p/app2")).toBe(undefined);
+  expect(checkSettled(bare, false, `ok\n0\n${two}`)).toBe(undefined);
+  expect(withoutStatus(bare, `log\n1\n${two}`, "/p/app2")).toBe("log");
+});
+
 test("separators anywhere after the check, quotes, comments, pipes and node info flags", async () => {
   for (const command of [
     "node --test x && true || true",

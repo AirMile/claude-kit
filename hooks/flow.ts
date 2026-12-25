@@ -1,5 +1,6 @@
 import type { EngineInterface, On, SessionMessage } from "claude-code";
 
+import { noEvidence } from "./flow-advice";
 import { gateLevel, reviewProblem } from "./flow-evidence";
 import { creditLoose, type LooseCheck } from "./flow-kinds";
 import {
@@ -10,6 +11,7 @@ import {
   type CheckKind,
 } from "./flow-check";
 import { flowCommandRun } from "./flow-command";
+import { shellDirs, shellHere } from "./flow-dirs";
 import { ensureRequired, listedCommands } from "./flow-required";
 import { promptLevels, raiseLevels } from "./flow-levels";
 import { planEdited, planPrompt } from "./plan-gate";
@@ -109,52 +111,6 @@ export async function flowLevels(
 export async function flowGateLevel($: EngineInterface): Promise<number> {
   await load($);
   return state.task ? gateLevel(state.task) : 0;
-}
-
-// Where a shell command runs: a leading `cd <dir> &&`, else the session's folder. Any other
-// `cd` (`;` after it, a second one) is not followed: undefined, so it counts nowhere.
-async function commandDir(
-  $: EngineInterface,
-  command: string,
-): Promise<string | undefined> {
-  const base =
-    (await $.session.cwd().catch(() => undefined)) ??
-    (await $.session.root().catch(() => undefined));
-  // Every cd the shell may run (`command cd`, `builtin cd`, a quoted "cd" where a command
-  // starts too); other quoted text (a test filter `-t "cd"`) and comments left out.
-  const cds = command
-    .replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, (q, at: number) =>
-      /^["'](?:cd|pushd|popd)["']$/.test(q) &&
-      /(?:^|[;&|(\n]|\b(?:command|builtin|exec|then|do|else))\s*$/.test(
-        command.slice(0, at),
-      )
-        ? "cd"
-        : '""',
-    )
-    .replace(/(^|\s)#[^\n]*/g, "$1")
-    .match(/(?<![\w./-])(?:cd|pushd|popd)(?![\w./-])/g);
-  if (!cds) return base;
-  const m = /^\s*cd\s+("[^"]+"|'[^']+'|[^\s;&|]+)\s*&&/.exec(command);
-  if (!m || cds.length > 1) return undefined;
-  const dir = m[1]!.replace(/^["']|["']$/g, "");
-  if (/^[~$]/.test(dir)) return undefined; // not resolved here: counts nowhere
-  if (/^(?:[a-zA-Z]:)?[\\/]/.test(dir)) return dir;
-  return base ? `${base.replace(/[\\/]+$/, "")}/${dir}` : undefined;
-}
-
-// The folders a command works in: its own, and each `git -C <dir>` (against its own when
-// relative; one starting with `~` or `$` is not resolved here).
-function gitDirs(command: string, dir: string | undefined): string[] {
-  const dirs = new Set<string>(dir ? [dir] : []);
-  for (const m of command.matchAll(
-    /\bgit\s+-C\s+("[^"]+"|'[^']+'|[^\s;&|]+)/g,
-  )) {
-    const to = (m[1] ?? "").replace(/^["']|["']$/g, "");
-    if (!to || /^[~$]/.test(to)) continue;
-    if (/^(?:[a-zA-Z]:)?[\\/]/.test(to)) dirs.add(to);
-    else if (dir) dirs.add(`${dir.replace(/[\\/]+$/, "")}/${to}`);
-  }
-  return [...dirs];
 }
 
 // A check counts for the worktree it started on, whoever ran it (a subagent's too). `where`:
@@ -288,6 +244,7 @@ export async function flowPrompt(
   readTurn();
   loose = []; // a check of an earlier turn ran on code that turn's end already judged
   await load($);
+  state.waived = undefined; // one turn only
   // A pending readiness block waits for one short prompt, the go-ahead ("ja, bouwen"), and no
   // longer: a request of its own (a command too) starts a task the block was not written for.
   if (
@@ -322,6 +279,7 @@ export async function flowPrompt(
       ctx: await contextNow($),
     });
   state.task = step.task;
+  state.waived = !step.task && policy.onlySkip(text);
   // A task the prompt opened starts from the session root, whatever the last one was judged by.
   if (
     state.task &&
@@ -538,8 +496,10 @@ export async function flowStop(
   endedOnQuestion = (lastMessage ?? "").trim().endsWith("?");
   loose = [];
   promptPrint = raw; // the next turn's changes count from here
+  state.waived = undefined;
   state.rootShell = undefined;
   state.task = v.task;
+  if (v.ended) state.last = { task: v.ended, print: p };
   await save($);
   const now = await $.clock.now();
   if (v.ended)
@@ -556,6 +516,12 @@ export async function flowStop(
       reason: v.block ? v.block.split(":")[1]?.trim().slice(0, 80) : undefined,
     });
   return v.block;
+}
+
+// A turn nobody typed starts (a peer's message, a woken task): the last one's "skip verify" is
+// over, also when that turn was cut off before its end.
+export function flowUntyped() {
+  state.waived = undefined;
 }
 
 // After flowStop: the turn closed every task (auto-compact.ts).
@@ -633,6 +599,7 @@ export async function flowTurnEnd(
   $: EngineInterface,
   cut?: TurnBase | null,
 ) {
+  state.waived = undefined;
   if (cut) await state.lookup; // as in flowStop
   // Unreadable store: the block still goes on the task in memory, which joins the stored one.
   const loaded = await load($);
@@ -668,6 +635,8 @@ export async function resetFlow($: EngineInterface) {
   if (state.task)
     await log($, endEntry(state.task, "reset", await $.clock.now()));
   state.task = undefined;
+  state.last = undefined;
+  state.waived = undefined;
   pendingBlock = undefined;
   loose = [];
   promptPrint = undefined;
@@ -678,7 +647,7 @@ export async function resetFlow($: EngineInterface) {
 
 export function flow(on: On) {
   on("tool.call", { tool: "Bash" }, async ($, e, next) => {
-    const dir = await commandDir($, e.command);
+    const { dir, dirs } = await shellDirs($, e.command);
     const found = checkOf(e.command, await listedCommands($, dir));
     const begun = found ? await flowCheckStart($, found, { dir }) : undefined;
     const away = begun && !("startedAt" in begun) ? begun.away : undefined;
@@ -691,7 +660,6 @@ export function flow(on: On) {
       NonNullable<Awaited<ReturnType<typeof shellBefore>>>,
       string,
     ][] = [];
-    const dirs = gitDirs(e.command, dir);
     const known = dir && !reachesOut(e.command, dir);
     const home = await shellHome($, known ? dirs : [undefined, ...dirs]);
     if (home) watched.push([home, home.key]);
@@ -713,14 +681,16 @@ export function flow(on: On) {
         ],
       };
     if (!start || !check || ran.deny !== undefined) return ran;
-    const passed = checkSettled(check, ran.isError === true, ran.text ?? "");
-    if (passed === undefined) return ran; // a masked status: no evidence either way
+    const here = await shellHere($);
     const text = ran.text ?? "";
+    const passed = checkSettled(check, ran.isError === true, text, here);
+    if (passed === undefined)
+      return { ...ran, context: [...(ran.context ?? []), noEvidence(check)] };
     const note = await flowCheckEnd(
       $,
       start,
       passed,
-      withoutStatus(check, text),
+      withoutStatus(check, text, here),
     );
     return note ? { ...ran, context: [...(ran.context ?? []), note] } : ran;
   });

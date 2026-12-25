@@ -25,6 +25,7 @@ export function world(
     // any other git call the test answers itself (the commit gate's reads); undefined: default
     answer?: (
       argv: readonly string[],
+      cwd: string,
     ) => { exitCode?: number; stdout: string; stderr?: string } | undefined;
     hold?: {
       entered: () => void;
@@ -110,7 +111,7 @@ export function world(
       hold.entered();
       await hold.until;
     }
-    const own = git.answer?.(e.argv);
+    const own = git.answer?.(e.argv, cwd);
     if (own)
       return {
         value: {

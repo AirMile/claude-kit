@@ -76,6 +76,12 @@ export function compactionStarted() {
   acts += 1;
 }
 
+// The Warm button was pressed (band-modes.ts): a planned compact is void, also in the second
+// before the new mode is set. Resting on Compact plans it again.
+export function warmPressed() {
+  typed += 1;
+}
+
 // A prompt came in (auto-model.ts), maybe queued behind the running turn.
 export function notePrompt() {
   epoch += 1;

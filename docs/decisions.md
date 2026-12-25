@@ -20,6 +20,13 @@ switching without asking (the classifier can be wrong); asking at the compaction
 work is not known yet); after a compaction inside a turn (the work goes on); asking at any later
 prompt (dropped on 2026-12-07: it interrupted work) · Superseded by: —
 
+## 2026-12-25 · Limit and Warm step through their modes; Compact now and Clear are gone
+Why: the user wants one press per step, not a menu, and has `/compact` and `/clear` for the rest;
+a mode is set only once the button rests on it for a second, so passing Off sends no kept prompts
+and passing Compact starts none · Rejected: setting every mode at the press (Off ends a pause on
+the way to Auto); a button without a legend (the modes' names alone don't say what they do) ·
+Superseded by: —
+
 ## 2026-12-22 · Heavy checks take turns on one machine-wide slot: a local port
 Why: chats in several projects ran their suites at the same moment (31% of check time overlapped,
 each check then about 1.6x as long), so the mod lets one heavy check run at a time; a port held by
@@ -68,7 +75,7 @@ chat cool; Compact leaves a context with an open question whole · Off now means
 plan-limit pause included · The desktop app shows the context size itself, so the band dropped
 that figure and Compact now and Clear moved to the Warm menu · Rejected: Warm for every idle chat
 (pings count toward the limits); reading the app's orange dot (no mod API for it) ·
-Superseded by: —
+Superseded by: 2026-12-25 for the Warm menu, Compact now and Clear
 
 ## 2026-12-22 · A failing check raises Execute, no longer Verify
 Why: the first red run put V3 in the note while the gate kept its own level, so the chat ran a

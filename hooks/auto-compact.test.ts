@@ -1,6 +1,7 @@
 import type { On } from "claude-code";
 import { expect, test, type TestBody } from "claude-code/testing";
 
+import { mountBand } from "./band-fixture";
 import { stop, write } from "./flow-fixture";
 
 type T$ = Parameters<TestBody>[0];
@@ -478,3 +479,17 @@ test("Compact chosen again after the boundary's compact was tried starts no seco
   await settle();
   expect(s.commands.length).toBe(1);
 });
+
+for (const [presses, compacts] of [[1, 0], [4, 1]] as const)
+  test(`${presses} press(es) on Warm with a compact planned: ${compacts} compact`, async ($, on) => {
+    const s = world(on, { held: true });
+    on("session.model", async () => ({ value: "claude-sonnet-5-6" }));
+    await fresh($);
+    await turn($);
+    const ui = await mountBand($, "desktop");
+    for (let i = 0; i < presses; i += 1) await ui.press({ key: "kit-warm" });
+    s.fire();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(s.compacts).toBe(compacts);
+    await ui.unmount();
+  });

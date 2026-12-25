@@ -11,7 +11,6 @@ const u = (label: string, value: string, note?: string) => ({
 
 test("each window pairs Claude's share with ChatGPT's", () => {
   const rows = meterRows([
-    u("ctx", "240k"),
     u("5h", "30%", "3h29m"),
     u("wk", "21%", "5d22h"),
     u("gpt 5h", "2%", "4h12m"),

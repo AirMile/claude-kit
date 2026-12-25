@@ -31,6 +31,7 @@ import { compaction } from "./compaction";
 import { takeCompacted } from "./model-switch";
 import { pinCommand, pins } from "./pins";
 import { recent } from "./recent";
+import { dropPicks } from "./band-modes";
 import { bandCommand, bandUsage, kitBand } from "./kit-band";
 import { noteStop, noteTurnEnd, resetWarm, warmCommand } from "./keep-warm";
 import { limitCommand } from "./limit-command";
@@ -54,7 +55,7 @@ import { syncWindows } from "./window-sync";
 // - Native compaction priorities and spec recovery (compaction.ts).
 // - /pin: the user's own text restored word for word after every compaction (pins).
 // - The user's latest messages, restored the same way (recent).
-// - Context and plan limits as the band's second line (kit-band.tsx); the weekly Fable
+// - Plan limits as the band's second line (kit-band.tsx); the weekly Fable
 //   limit from the CLI's own /usage (fable-usage).
 // - The theme pane, whose tool the theme skill calls with data (theme-view).
 // - Model and effort picked per prompt and per subagent from a profile (auto-model), chosen
@@ -70,25 +71,15 @@ import { syncWindows } from "./window-sync";
 // - check queue: one heavy check at a time on this machine, /checkqueue (check-queue).
 // - window sync: ChatGPT's 5h window started with a new Claude one (window-sync).
 
-type Figures = Pick<SessionUsage, "context" | "rateLimits">;
-type Meter = Usage;
+type Figures = Pick<SessionUsage, "rateLimits">;
 
 const SPEC_PATH = /docs\/specs\/[^/]+\.md$/;
 
-let meters: Meter[] = [];
-
 async function refresh($: EngineInterface, figures?: Figures) {
   const usage = figures ?? (await $.session.usage());
-  const pct = usage.context.percent;
   const now = await $.clock.now();
   noteClaudeLimits(usage.rateLimits, now);
-  meters = [
-    {
-      label: "ctx",
-      pct: pct ?? 0,
-      value: `${Math.round((usage.context.tokens ?? 0) / 1000)}k`,
-    },
-  ];
+  const meters: Usage[] = [];
   for (const [kind, label] of [
     ["five_hour", "5h"],
     ["seven_day", "wk"],
@@ -169,17 +160,17 @@ export const register: Register = (on) => {
     return started;
   });
 
-  // A /clear fires no session.start or measure until the next turn: drop the old context
-  // figure now, or the band keeps showing it in the fresh chat.
+  // The chat is left: what was planned, pressed or kept for it ends here.
   on("session.end", async ($, e, next) => {
     takeCompacted(); // the next chat in this process was not compacted
-    if (e.reason === "clear" || e.reason === "resume") leavePause($);
+    if (e.reason === "clear" || e.reason === "resume") {
+      leavePause($);
+      dropPicks();
+    }
     if (e.reason === "resume") resetWarm();
     if (e.reason === "clear") {
       resetAutoCompact();
       await resetFlow($);
-      meters = meters.filter((m) => m.label !== "ctx");
-      bandUsage(meters);
       $.ui.invalidate("ui.render");
     }
     return next(e);

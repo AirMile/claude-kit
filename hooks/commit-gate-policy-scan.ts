@@ -11,7 +11,10 @@ const TEST_FILE =
 // A skipped or focused test: `.skip`/`.only` anywhere in a chain (`test.skip.each`), x/f
 // aliases, a `skip:` option, pytest/unittest marks, Go's `t.Skip`.
 const FOCUS_SKIP =
-  /\b(?:it|test|describe|context|suite|bench)(?:\.\w+)*\.(?:skip|only|skipIf)\b|\b(?:xit|xtest|xdescribe|fit|fdescribe)\s*\(|[{,]\s*(?:skip|only)\s*:\s*(?:true|['"`])|@pytest\.mark\.(?:skip|skipif|xfail)\b|\bpytest\.skip\s*\(|@unittest\.(?:skip\w*|expectedFailure)\b|\bt\.Skip(?:Now|f)?\s*\(/;
+  /\b(?:it|test|describe|context|suite|bench)(?:\.\w+)*\.(?:skip|only|skipIf)\b|\b(?:xit|xtest|xdescribe|fdescribe)\s*\(|[{,]\s*(?:skip|only)\s*:\s*(?:true|['"`])|@pytest\.mark\.(?:skip|skipif|xfail)\b|\bpytest\.skip\s*\(|@unittest\.(?:skip\w*|expectedFailure)\b|\bt\.Skip(?:Now|f)?\s*\(/;
+// `fit(` is an everyday name elsewhere: only in JavaScript or TypeScript, as a call of its own.
+const FIT = /(?<![.\w$])fit\s*\(/;
+const JS_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte)$/;
 // The same, split over lines (a test file only): a chain that starts `.skip`, an option alone.
 const FOCUS_SKIP_LINE =
   /^\s*\.(?:skip|only|skipIf)\b|^\s*(?:skip|only)\s*:\s*(?:true|['"`])/;
@@ -61,6 +64,15 @@ const byFile = (lines: Line[]): Map<string, Line[]> => {
   return out;
 };
 
+// The name on a `---` or `+++` line: git ends one that holds a space with a tab, and quotes one
+// with special characters.
+const nameOf = (line: string): string =>
+  line
+    .slice(4)
+    .replace(/\t$/, "")
+    .replace(/^"(.*)"$/, "$1")
+    .replace(/^[ab]\//, "");
+
 // The staged diff (`git diff --cached -M -U0`) as added and removed lines per file.
 function parse(diff: string): {
   added: Line[];
@@ -76,9 +88,9 @@ function parse(diff: string): {
   let newLine = 0;
   for (const raw of diff.split("\n")) {
     if (raw.startsWith("diff --git ")) [oldFile, newFile] = ["", ""];
-    else if (raw.startsWith("--- ")) oldFile = raw.slice(4).replace(/^a\//, "");
+    else if (raw.startsWith("--- ")) oldFile = nameOf(raw);
     else if (raw.startsWith("+++ ")) {
-      newFile = raw.slice(4).replace(/^b\//, "");
+      newFile = nameOf(raw);
       if (newFile === "/dev/null" && oldFile) deleted.push(oldFile);
     } else if (raw.startsWith("@@")) {
       const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(raw);
@@ -148,6 +160,7 @@ export function loosenedChecks(diff: string): Loosened[] {
   for (const l of added) {
     if (
       FOCUS_SKIP.test(l.text) ||
+      (JS_FILE.test(l.file) && FIT.test(l.text)) ||
       (TEST_FILE.test(l.file) && FOCUS_SKIP_LINE.test(l.text))
     )
       hit(l, "a skipped or focused test");
@@ -204,6 +217,7 @@ export function messageReason(message: string): boolean {
 export function loosenedBlock(
   hits: Loosened[],
   waived: boolean,
+  unread?: string, // the `-F` word of a message the gate could not read
 ): string | undefined {
   if (!hits.length || waived) return undefined;
   const list = hits
@@ -214,6 +228,9 @@ export function loosenedBlock(
     `kit commit gate: no loosened check (agents/verifier.md) — ${list}${hits.length > 5 ? `; +${hits.length - 5} more` : ""}. ` +
     "Undo it, put the reason next to it (` -- why`, three words or more), or end the commit message with a " +
     "`Loosened: <why>` line. " +
+    (unread
+      ? `It could not read the message (\`-F ${unread}\`): use -m, a heredoc or the path of a file that exists. `
+      : "") +
     'The user can say "skip verify" or run /commitgate off.'
   );
 }

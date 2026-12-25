@@ -153,32 +153,6 @@ export async function applyModelLock($: EngineInterface): Promise<boolean> {
   return true;
 }
 
-// Clears or compacts as the person's own command; false, with a toast, when it could not
-// now. $.prompt.submit refuses a text that starts with "/" (the host wants $.command.run), and
-// $.session.compact is missing in a headless session (the desktop app). During a turn the line
-// goes into the prompt box instead, for the person to send.
-export async function reset(
-  $: EngineInterface,
-  way: "compact" | "clear",
-): Promise<boolean> {
-  try {
-    await $.command.run({ command: way });
-    return true;
-  } catch (err) {
-    if (/turn is running/i.test(String(err))) {
-      const filled = await $.prompt
-        .fill({ text: `/${way}` })
-        .then(() => true, () => false);
-      if (filled) {
-        $.ui.toast(`kit: /${way} is in the prompt box, send it when this turn ends`);
-        return false;
-      }
-    }
-    $.ui.toast(`kit: could not ${way} (${String(err).replace(/^.*?kit: /, "")})`);
-    return false;
-  }
-}
-
 // The first prompt's model question, when the profile picks `want` and the session runs
 // another. A session that already has turns (a resume, a mod reload) keeps its model without
 // asking. True when it asked.

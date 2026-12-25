@@ -4,17 +4,28 @@ import {
   plainCall,
   plainOption,
   plainPath,
-  type Tok,
   unredirected,
 } from "./commit-gate-policy-only";
+import {
+  gitPlace,
+  homes,
+  join,
+  messageText,
+  unquote,
+  words,
+} from "./commit-gate-policy-words";
 
 // What the real commits in one Bash call will take in, pure: the gate reads it with read-only
 // git before the call runs, so a `git add` earlier in the same call has not happened yet. A
 // `git add` is predicted (its paths' worktree state); anything else that can change the index or
 // the worktree before a commit leaves the gate unable to know, and it holds (fail closed).
 
-// Where a commit's message comes from: its text (-m, a heredoc), a file (-F), or none it can read.
-export type Message = { text: string } | { file: string } | { none: true };
+// Where a commit's message comes from: its text (-m, a heredoc), a file (-F), or none it can read
+// (`unread`: the `-F` word it names, for the hold's text).
+export type Message =
+  | { text: string }
+  | { file: string }
+  | { none: true; unread?: string };
 // Tracked changes: the index only, every tracked change (`git diff HEAD`), or the index plus
 // these paths' worktree state (`only`: those paths without the index, as `git commit <paths>`
 // takes them). Untracked files the call adds: none, all, or under these paths.
@@ -43,52 +54,14 @@ const WRAPPERS = new Set(["command", "time", "exec", "sudo", "nohup"]);
 const COMMIT_VALUE =
   /^(?:-[mFCct]|--(?:message|file|reuse-message|reedit-message|template|author|date|fixup|squash|cleanup|trailer))$/;
 
-// The words of one command, with their place in the command; quoted words read from the original.
-function words(
-  command: string,
-  plain: string,
-  from: number,
-  to: number,
-): Tok[] {
-  return [...plain.slice(from, to).matchAll(/\S+/g)].map((m) => {
-    const at = from + (m.index ?? 0);
-    return { text: command.slice(at, at + m[0].length), at };
-  });
-}
-
-// A word as the shell passes it; undefined when it is computed ($, `, ~).
-function unquote(word: string): string | undefined {
-  let out = "";
-  for (const m of word.matchAll(/'([^']*)'|"((?:[^"\\]|\\.)*)"|([^'"]+)/g)) {
-    if (m[1] !== undefined) out += m[1];
-    else if (m[2] !== undefined) {
-      if (/[$`]/.test(m[2])) return undefined;
-      out += m[2].replace(/\\(.)/g, "$1");
-    } else {
-      if (/[$`~*?[]/.test(m[3] ?? "")) return undefined;
-      out += m[3];
-    }
-  }
-  return out;
-}
-
-// A message word: a `$(cat <<'EOF' … EOF)` body, else the word as written (quotes off).
-function messageText(word: string): string {
-  const inner = /^"([\s\S]*)"$|^'([\s\S]*)'$/.exec(word);
-  const body = inner ? (inner[1] ?? inner[2] ?? "") : word;
-  const doc =
-    /^\$\(\s*cat\s*<<-?\s*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n\s*\2\s*\)\s*$/.exec(
-      body,
-    );
-  return doc ? (doc[3] ?? "") : body;
-}
-
-const join = (dir: string | undefined, to: string): string =>
-  !dir || to.startsWith("/") || /^[A-Za-z]:/.test(to) ? to : `${dir}/${to}`;
-
 // What the real commits in `command` take in, or why the gate cannot know.
-export function scanPlan(command: string): ScanPlan | { unknown: string } {
+// `userHome`: what a `~` in front of a folder or message file stands for.
+export function scanPlan(
+  command: string,
+  userHome?: string,
+): ScanPlan | { unknown: string } {
   const plain = bare(command);
+  const home = homes(command, plain, userHome);
   const real = commits(command).filter((c) => !c.dry);
   const last = real.at(-1);
   if (!last) return { unknown: "no commit in the call" };
@@ -99,6 +72,9 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
   let takesIndex = !plainCall(command); // some commit takes what is staged, or may
   const own = new Set<string>(); // the paths commits name
   let wrote = false; // a command that may write the worktree has run
+  let writers = ""; // what those commands name, and any file another one writes to
+  // Main never read a call with a `~`: its message file counts only while nothing was written.
+  const tilde = home.word !== undefined && /(?:^|\s)~/.test(plain);
   let dir: string | undefined;
   let gitDir: string | undefined; // the folder of the commits (and adds)
   const messages: Message[] = [];
@@ -112,53 +88,80 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
     while (toks[0] && /^\(+$/.test(toks[0].text)) toks = toks.slice(1);
     if (toks[0]?.text.startsWith("("))
       toks[0] = { ...toks[0], text: toks[0].text.replace(/^\(+/, "") };
+    const commit = real.find(
+      (c) => c.at > from && c.at <= from + seg[0].length,
+    );
+    const place = gitPlace(toks, commit?.at);
+    if (place)
+      return unknown(
+        `\`${place}=\` points git elsewhere; use \`git -C <folder>\``,
+      );
     while (
       toks[0] &&
       (/^\w+=/.test(toks[0].text) || WRAPPERS.has(toks[0].text))
     )
       toks = toks.slice(1);
     const name = toks[0]?.text ?? "";
-    const redirect = /(?:^|[^>&\d])>(?!\s*\/dev\/null|&)/.test(seg[0]);
+    // Into a file: `git log --output`, any `>` but one to /dev/null; stderr's takes no code along.
+    const output = toks.find((t) =>
+      /^--outp\w*(?:=|$)/.test(t.text.replace(/["'\\]/g, "")),
+    );
+    const redirect =
+      !!output ||
+      /(?<![>&])(?<!(?:^|\s)[02-9])>(?!\s*\/dev\/null|&)/.test(seg[0]);
+    const runs = !SAFE.has(name) && !/^git(?:\.exe)?$/.test(name);
+    // The message file may be among what it writes: any word of a program, else from `--output`
+    // or the first `>` on (stderr's too, not `2>&1`, cut at its `&`).
+    const to = from + seg[0].length;
+    const into = `${seg[0]}${plain.slice(to, to + 2)}`.search(
+      />(?!\s*\/dev\/null|&[\d-])/,
+    );
+    const earlier = writers !== "";
+    if (runs || output) writers += `${command.slice(from, to)}\n`;
+    else if (into >= 0) writers += `${command.slice(from + into, to)}\n`;
     if (name === "cd" || name === "pushd") {
-      const to = toks[1] ? unquote(toks[1].text) : undefined;
+      const to = toks[1] ? unquote(toks[1].text, home.cd) : undefined;
       if (to === undefined) return unknown("a `cd` to a folder it cannot read");
       dir = join(dir, to);
       continue;
     }
     if (name !== "git" && name !== "git.exe") {
-      if (!SAFE.has(name) || redirect) wrote = true;
+      if (runs || redirect) wrote = true;
       continue;
     }
     // git [globals] <sub> args
     let i = 1;
     let here = dir;
+    let elsewhere: string | undefined; // the option that points this command at another repo
     while (toks[i]?.text.startsWith("-")) {
       const t = toks[i]?.text ?? "";
-      if (
-        t === "-C" ||
-        t === "-c" ||
-        /^--(?:git-dir|work-tree|namespace)$/.test(t)
-      ) {
+      const place =
+        t === "-c"
+          ? /^["']?core\.worktree\b/i.exec(toks[i + 1]?.text ?? "")
+          : /^--(?:git-dir|work-tree|namespace)(?==|$)/.exec(t);
+      elsewhere ??= place?.[0];
+      if (t === "-C" || t === "-c" || (place && !t.includes("="))) {
         if (t === "-C") {
-          const to = toks[i + 1] ? unquote(toks[i + 1]?.text ?? "") : undefined;
+          const dirWord = toks[i + 1]?.text;
+          const to = dirWord ? unquote(dirWord, home.word) : undefined;
           if (to === undefined)
             return unknown("a `git -C` folder it cannot read");
           here = join(here, to); // git takes each -C from the one before
-        } else if (t !== "-c") return unknown(`a \`git ${t}\``);
+        }
         i += 2;
       } else i += 1;
     }
     const sub = toks[i]?.text ?? "";
+    if (elsewhere && !READ_ONLY.has(sub))
+      return unknown(`a \`git ${elsewhere}\``);
     let args = toks.slice(i + 1);
-    const isCommitSeg = real.some(
-      (c) => c.at > from && c.at <= from + seg[0].length,
-    );
-    if (sub === "commit" && isCommitSeg) {
+    if (sub === "commit" && commit) {
       if (gitDir !== undefined && gitDir !== (here ?? ""))
         return unknown("commits in two folders");
       gitDir = here ?? "";
       const msg: string[] = [];
       let file: string | undefined;
+      let fileHome: string | undefined; // glued to its option, the shell keeps a `~` as it is
       let paths = false;
       let named = false; // it names paths
       // and nothing in it may bring the index along
@@ -177,7 +180,8 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
           if (!takesValue && !plainOption(t)) sure = false;
           const v = val ?? (takesValue ? next() : undefined);
           if (flag === "--message" && v !== undefined) msg.push(messageText(v));
-          else if (flag === "--file" && v !== undefined) file = v;
+          else if (flag === "--file" && v !== undefined)
+            [file, fileHome] = [v, val === undefined ? home.word : undefined];
           else if (flag === "--all") allTracked = true;
           else if (flag === "--pathspec-from-file")
             return unknown("a commit with --pathspec-from-file");
@@ -188,12 +192,13 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
           for (let j = 1; j < t.length; j++) {
             const c = t[j] ?? "";
             if (c === "a") allTracked = true;
-            if (!"mFCct".includes(c) && !plainOption(`-${c}`))
-              sure = false;
+            if (!"mFCct".includes(c) && !plainOption(`-${c}`)) sure = false;
             if ("mFCct".includes(c)) {
-              const v = t.slice(j + 1) || next();
+              const glued = t.slice(j + 1);
+              const v = glued || next();
               if (c === "m") msg.push(messageText(v));
-              if (c === "F") file = v;
+              if (c === "F")
+                [file, fileHome] = [v, glued ? undefined : home.word];
               break;
             }
           }
@@ -224,10 +229,17 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
           command.slice(from),
         );
         const opened = doc && (doc.index ?? 0) < seg[0].length;
-        messages.push(opened ? { text: doc[3] ?? "" } : { none: true });
+        messages.push(
+          opened ? { text: doc[3] ?? "" } : { none: true, unread: file },
+        );
       } else if (file !== undefined) {
-        const f = unquote(file);
-        messages.push(f === undefined ? { none: true } : { file: f });
+        const f = unquote(file, fileHome);
+        // Written earlier in this call: what it holds now is not what the commit takes.
+        const name = (f ?? "").split(/[\\/]/).at(-1) ?? "";
+        const stale = (tilde && earlier) || (!!name && writers.includes(name));
+        messages.push(
+          f === undefined || stale ? { none: true, unread: file } : { file: f },
+        );
       } else
         messages.push(msg.length ? { text: msg.join("\n\n") } : { none: true });
       continue;

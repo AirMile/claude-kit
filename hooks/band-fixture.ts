@@ -24,6 +24,7 @@ export function bandWorld(
     usage?: string;
     surface?: "terminal" | "desktop";
     store?: Record<string, unknown>;
+    held?: boolean; // a pressed button's timer waits for `rest()`
   } = {},
 ) {
   const store: Record<string, unknown> = { plan: "max", ...opts.store };
@@ -54,7 +55,15 @@ export function bandWorld(
     },
   }));
   on("clock.now", async () => ({ value: clock.now }));
-  on("clock.after", async () => ({ value: undefined }));
+  const waits: (() => void)[] = [];
+  on("clock.after", (_$, e) =>
+    opts.held && e.ms === 1000
+      ? new Promise((r) => waits.push(() => r({ value: undefined })))
+      : Promise.resolve({ value: undefined }),
+  );
+  const rest = () => {
+    for (const go of waits.splice(0)) go();
+  };
   on("clock.every", () => new Promise<never>(() => {}));
   on("store.get", async (_$, e) => ({ value: store[e.key] }));
   on("store.set", async (_$, e) => {
@@ -62,7 +71,12 @@ export function bandWorld(
     return { value: undefined };
   });
   on("session.surfaces", async () => ({ value: [opts.surface ?? "desktop"] }));
-  on("ui.toast", async () => ({ value: undefined }));
+  const toasts: string[] = [];
+  on("ui.toast", async (_$, e) => {
+    toasts.push(String(e.text));
+    return { value: undefined };
+  });
+  on("session.end", async () => ({ sessionId: "s1" }));
   on("ui.log", async () => ({ value: undefined }));
   on("fs.exists", async () => ({ value: true }));
   on("session.measure", async (_$, e) => ({ changed: e.changed }));
@@ -84,7 +98,7 @@ export function bandWorld(
     }
     return out("");
   });
-  return { asked, answer, clock, store };
+  return { asked, answer, clock, rest, store, toasts };
 }
 
 export const measure = ($: Parameters<TestBody>[0]) =>

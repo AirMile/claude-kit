@@ -217,19 +217,23 @@ export async function worktreePrint(
       .run(["git", ...args], { cwd: root, stdin, timeoutMs: 10_000 })
       .catch(() => null);
   const scope = ["--", ".", ...DOCS_PATHSPEC];
-  const index = await git(["ls-files", "-s", ...scope]);
+  // Every path from the repo's top: `git diff` names them so and `hash-object --stdin-paths`
+  // reads them so, also when the root is a subfolder of the repo.
+  const index = await git(["ls-files", "-s", "--full-name", ...scope]);
   if (!index || index.exitCode !== 0) return undefined;
   const edited = await git([
     "diff",
     "--name-status",
     "--no-renames",
     "--no-ext-diff",
+    "--no-relative", // a user's diff.relative would name them from the root again
     ...scope,
   ]);
   const fresh = await git([
     "ls-files",
     "--others",
     "--exclude-standard",
+    "--full-name",
     ...scope,
   ]);
   if (!edited || edited.exitCode !== 0 || !fresh || fresh.exitCode !== 0)

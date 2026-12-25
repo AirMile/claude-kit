@@ -1,8 +1,8 @@
 import type { EngineInterface } from "claude-code";
 
 import {
+  asksReview,
   parseReview,
-  REVIEW_MARK,
   type Family,
   type ReviewRecord,
 } from "./flow-evidence";
@@ -51,7 +51,7 @@ export async function flowSpawned(
   const kind =
     type === "kit:verifier"
       ? "verifier"
-      : prompt.includes(REVIEW_MARK)
+      : asksReview(prompt)
         ? "review"
         : prompt.includes(STAND_IN_MARK)
           ? "plan"

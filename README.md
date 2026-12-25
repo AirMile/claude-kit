@@ -1127,8 +1127,10 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   `/kitcompact on|off` sets the Warm button to Compact or back to Warm (`/autocompact` is Claude Code's own command). A compact that fails puts the button back on `♨ Warm`.
 - **The band** above the prompt, one line: usage at the left (see **Usage** below); at the
   right the model with its effort and the profile mark, then the Limit and Warm
-  buttons. The profile mark and the Limit and Warm buttons each open a menu in
-  its own block above the band (hover to peek, press to keep it open):
+  buttons. The profile mark opens a menu in its own block above the band (hover to peek, press
+  to keep it open). A press on Limit or Warm steps to its next mode, and pointing at it shows
+  what each mode does (on a terminal a message says it). The mode you stop on is set after a
+  second, so clicking past one does nothing:
   - **Profile menu**, on the model or the mark (`◔` `◑` `●` Lean, Balanced, Quality, `○`
     dim off): a row of profiles, the active one marked. Beside the mark the model and, as a
     filling block, the effort kit set for the last prompt, which can differ from the session
@@ -1139,16 +1141,13 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
     then low to max, the active one marked. A fixed effort only holds there (you then pick
     the model in the app's picker); it is kept for the next time the profile is off, over new
     chats and restarts. The engine lowers a level the model lacks.
-  - **Limit menu**, on `⏸`: `⏸ Auto` (the default: near the plan limit running work waits for
+  - **Limit button**, `⏸`: `⏸ Auto` (the default: near the plan limit running work waits for
     the reset, what you type goes through), `⏸ On` (everything waits, your prompts are kept)
-    or `⏸ Off` (nothing waits), with a line that says what the active one does; see Plan
-    limit pause.
-  - **Warm menu**, on `♨` (`♨×3` counts the pings). Its row **Cache**: `♨ Auto` (the default: the
+    or `⏸ Off` (nothing waits); see Plan limit pause.
+  - **Warm button**, `♨` (`♨×3` counts the pings), for the prompt cache: `♨ Auto` (the default: the
     cache kept warm while something is still to come), `♨ Warm` (whenever the chat is idle),
     `♨ Compact` (the same, and a large context is compacted first) or `♨ Off` (never); see Keep
-    warm. Its row **Context**: **Compact now** and **Clear**, run at once or when the running
-    turn ends, and the context's size. Limit and Warm are kept per chat, over a reload or
-    restart.
+    warm. Limit and Warm are kept per chat, over a reload or restart.
 - **Model and effort**: the profile is **Lean**, **Balanced** or **Quality** (picked in the band's profile menu,
   or `/mode lean|balanced|quality|off`). The choice is kept across sessions. Each prompt is sorted (kit's own skills by name, the rest by a Haiku
   classifier) into question, routine, planning or heavy work, and the profile maps that to a
@@ -1202,7 +1201,7 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
 
 - **Plan limit pause**: near the end of the 5-hour limit a chat stops before its next model
   request and goes on after the reset, so long work does not break off halfway. The band's Limit
-  menu (or `/limit`) sets per chat what waits:
+  button (or `/limit`) sets per chat what waits:
   - `⏸ Auto` (default for every new chat, `/limit auto`): work that runs on, so a turn you
     started earlier, its subagents, and a turn that a background task or another chat wakes.
     What you type near the limit or during the pause goes through, with the subagents and the
@@ -1388,7 +1387,7 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   holds a family on a version (a new release that disappoints); `/gpt unpin terra` lets go.
 - **Keep warm**: keeps a chat's prompt cache alive while it waits. After 50 idle minutes (the
   cache lives an hour) a tiny request, a fork of the chat that replies "ok", reads the cached
-  context again and so renews it. The band's Warm menu (or `/warm`) decides when:
+  context again and so renews it. The band's Warm button (or `/warm`) decides when:
   - `♨ Auto` (default for every new chat, `/warm auto`): while something is still to come. That is
     an answer that ends on a question to you, a turn that still runs (also one that waits on a
     question card or a permission prompt), background work, a wake-up or `/loop`, or a

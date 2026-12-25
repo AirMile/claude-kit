@@ -8,6 +8,7 @@ import {
   stamp,
 } from "./commit-gate-policy";
 import { newTask, onCheck, type Task } from "./flow-policy";
+import { parseCommands } from "./flow-required";
 
 test("isCommit finds a git commit in command position only", () => {
   for (const cmd of [
@@ -127,6 +128,25 @@ test("commitBlock keeps the old wording for a failing check and for a stale pass
   expect(stale).not.toContain(NONE);
 });
 
+test("commitBlock says what makes a check count, only while one is missing", () => {
+  const stale = commitBlock(onCheck(medium(), true, 6, "p1", "test"), "p2");
+  expect(stale).toContain("Run a check bare");
+  expect(stale).not.toContain("only as written");
+  const listed: Task = {
+    ...onCheck(medium(), true, 6, "p1", "test"),
+    listed: parseCommands("## Commands\n- Test: `cargo test`\n").listed,
+  };
+  const other = commitBlock(listed, "p1") ?? "";
+  expect(other).toContain("`cargo test`");
+  expect(other).toContain("only as written");
+  const review = commitBlock(
+    onCheck({ ...medium(), track: "heavy" }, true, 6, "p1", "test"),
+    "p1",
+  );
+  expect(review).toContain("a review");
+  expect(review).not.toContain("Run a check bare");
+});
+
 test("isDryRunCommit finds the dry run that asks for the stamp, not a real commit alone", () => {
   expect(isDryRunCommit("git commit --dry-run --short")).toBe(true);
   expect(isDryRunCommit("git commit -m x")).toBe(false);
@@ -156,6 +176,41 @@ test("stamp names the evidence on this code, for every track", () => {
     review: { outcome: "pass", family: "gpt", depth: true, print: "p1", at: 7 },
   };
   expect(stamp(reviewed, "p1")).toBe("Verified: verifier+review(gpt)+tests");
+});
+
+test("stamp keeps the evidence of the last verified task while the code is exactly that", () => {
+  const last: Task = {
+    ...onCheck(medium(), true, 6, "p1", "test"),
+    verifier: "pass",
+    verifiedPrint: "p1",
+  };
+  const at = (task: Task | undefined, print: string | undefined, l = last) =>
+    stamp(task, print, "on", { task: l, print: "p1" });
+  expect(at(undefined, "p1")).toBe("Verified: verifier+tests");
+  // a task opened since on that same code, nothing changed in it
+  expect(at({ ...newTask(9, "light", "p1") }, "p1")).toBe(
+    "Verified: verifier+tests",
+  );
+  expect(at(undefined, "p2")).toBe("Verified: none"); // other code
+  expect(at(undefined, undefined)).toBe("Verified: none"); // no git to tell
+  // an open task that changed code is judged by its own evidence
+  expect(at(medium(), "p1")).toBe("Verified: none");
+  // a task judged by its tool calls has no print to compare
+  const away: Task = { ...last, basePrint: undefined };
+  expect(at(undefined, "p1", away)).toBe("Verified: none");
+  // one with code in a further repo: this print does not cover that one
+  const wide: Task = { ...last, parts: { "/p/b": medium() } };
+  expect(at(undefined, "p1", wide)).toBe("Verified: none");
+  // a kind that passed on an earlier state of it says nothing about that state as a whole
+  const twice: Task = {
+    ...onCheck(medium(), true, 6, "p0a", "static"),
+    passedPrints: { static: "p0a", test: "p1" },
+    stopAsked: true,
+  };
+  expect(at(undefined, "p0a", twice)).toBe("Verified: none");
+  expect(stamp(undefined, "p2", "off", { task: twice, print: "p1" })).toBe(
+    "Verified: none",
+  );
 });
 
 test("stamp gives the waiver when unverified work goes through", () => {
