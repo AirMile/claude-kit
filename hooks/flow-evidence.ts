@@ -1,8 +1,10 @@
 import {
+  asWritten,
   checkNeeds,
   noCheckAdvice,
   noCheckNote,
   otherSession,
+  RUN_BARE,
 } from "./flow-advice";
 import type { CheckKind } from "./flow-check";
 import type { Task } from "./flow-policy";
@@ -271,10 +273,9 @@ export function openLine(
   );
 }
 
-const asWritten = (t: Task, print: string | undefined): string =>
-  commandsMissing(t, print).length
-    ? " A command in backticks counts only as written, run in that AGENTS.md's folder (or the one its `cd` names; `cd <folder> &&` may precede it), not a part of it or with other arguments."
-    : "";
+// What a commit held for a missing check needs to hear: the form in which one counts.
+export const checkAdvice = (t: Task, print: string | undefined): string =>
+  checked(t, print) ? "" : ` ${RUN_BARE}${asWritten(t, print)}`;
 
 export function holdText(
   t: Task,
@@ -317,7 +318,7 @@ export function holdText(
         `${t.gptWrote ? " (author gpt when GPT wrote the code)" : ""}. ` +
         "The review answer must start with `verdict: pass|fail`." +
         (gateLevel(t) < 3 || !t.review || t.gptWrote
-          ? " On the Claude route, put the footer from delegate’s answer word for word in the subagent prompt or it is not recognised as a review."
+          ? " On the Claude route, put the footer from delegate’s answer word for word in the subagent prompt (in the message to a resumed reviewer too) or it is not recognised as a review."
           : ""),
     );
   const other = sentences.length ? otherSession(t) : undefined;

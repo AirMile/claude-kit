@@ -135,7 +135,9 @@ async function readPlan(
   $: EngineInterface,
   root: string,
   plan: ScanPlan,
-): Promise<{ diff: string; messages: string[] } | undefined | "no-repo"> {
+): Promise<
+  { diff: string; messages: string[]; unread?: string } | undefined | "no-repo"
+> {
   const cwd = !plan.dir
     ? root
     : /^(?:\/|[A-Za-z]:)/.test(plan.dir)
@@ -191,6 +193,7 @@ async function readPlan(
   }
   if (parts.some((p) => p === undefined)) return undefined;
   const messages: string[] = [];
+  let unread: string | undefined;
   for (const m of plan.messages as Message[]) {
     if ("text" in m) messages.push(m.text);
     else if ("file" in m) {
@@ -203,6 +206,7 @@ async function readPlan(
         "/dev/null",
         m.file,
       ]);
+      if (out === undefined) unread ??= m.file;
       messages.push(
         (out ?? "")
           .split("\n")
@@ -210,9 +214,12 @@ async function readPlan(
           .map((l) => l.slice(1))
           .join("\n"),
       );
-    } else messages.push("");
+    } else {
+      unread ??= m.unread;
+      messages.push("");
+    }
   }
-  return { diff: parts.join("\n"), messages };
+  return { diff: parts.join("\n"), messages, unread };
 }
 
 // Why the call's commits wait for a loosened check (or for a scan the gate could not make), and
@@ -256,7 +263,7 @@ async function looseness(
       : {};
   const hits = loosenedChecks(read.diff);
   const reason = read.messages.length > 0 && read.messages.every(messageReason);
-  const block = loosenedBlock(hits, reason);
+  const block = loosenedBlock(hits, reason, read.unread);
   return block
     ? {
         ...docs,

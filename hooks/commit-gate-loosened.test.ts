@@ -234,3 +234,27 @@ test("a loosened check in the named paths themselves still holds", async ($, on)
   ).deny;
   expect(deny ?? "").toContain("tests/a.test.js:4");
 });
+
+test("a held commit whose message file cannot be read says so", async ($, on) => {
+  world(
+    on,
+    {},
+    {
+      index: "a",
+      work: "a",
+      staged: SKIPPED,
+      answer: (argv) =>
+        argv.includes("--no-index")
+          ? { exitCode: 128, stdout: "", stderr: "fatal: no such file" }
+          : undefined,
+    },
+  );
+  const held = async (command: string) =>
+    ((await bash($ as never, command)) as Call).deny ?? "";
+  for (const word of ["$M", "gone.txt"]) {
+    const deny = await held(`git commit -F ${word}`);
+    expect(deny).toContain("no loosened check");
+    expect(deny).toContain(`could not read the message (\`-F ${word}\`)`);
+  }
+  expect(await held("git commit -m x")).not.toContain("could not read");
+});

@@ -8,6 +8,7 @@ import {
   stamp,
 } from "./commit-gate-policy";
 import { newTask, onCheck, type Task } from "./flow-policy";
+import { parseCommands } from "./flow-required";
 
 test("isCommit finds a git commit in command position only", () => {
   for (const cmd of [
@@ -125,6 +126,25 @@ test("commitBlock keeps the old wording for a failing check and for a stale pass
   const stale = commitBlock(onCheck(medium(), true, 6, "p1", "test"), "p2");
   expect(stale).toContain("a passing check on this code");
   expect(stale).not.toContain(NONE);
+});
+
+test("commitBlock says what makes a check count, only while one is missing", () => {
+  const stale = commitBlock(onCheck(medium(), true, 6, "p1", "test"), "p2");
+  expect(stale).toContain("Run a check bare");
+  expect(stale).not.toContain("only as written");
+  const listed: Task = {
+    ...onCheck(medium(), true, 6, "p1", "test"),
+    listed: parseCommands("## Commands\n- Test: `cargo test`\n").listed,
+  };
+  const other = commitBlock(listed, "p1") ?? "";
+  expect(other).toContain("`cargo test`");
+  expect(other).toContain("only as written");
+  const review = commitBlock(
+    onCheck({ ...medium(), track: "heavy" }, true, 6, "p1", "test"),
+    "p1",
+  );
+  expect(review).toContain("a review");
+  expect(review).not.toContain("Run a check bare");
 });
 
 test("isDryRunCommit finds the dry run that asks for the stamp, not a real commit alone", () => {

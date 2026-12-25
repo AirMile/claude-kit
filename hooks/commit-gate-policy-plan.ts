@@ -13,8 +13,12 @@ import {
 // `git add` is predicted (its paths' worktree state); anything else that can change the index or
 // the worktree before a commit leaves the gate unable to know, and it holds (fail closed).
 
-// Where a commit's message comes from: its text (-m, a heredoc), a file (-F), or none it can read.
-export type Message = { text: string } | { file: string } | { none: true };
+// Where a commit's message comes from: its text (-m, a heredoc), a file (-F), or none it can read
+// (`unread`: the `-F` word it names, for the hold's text).
+export type Message =
+  | { text: string }
+  | { file: string }
+  | { none: true; unread?: string };
 // Tracked changes: the index only, every tracked change (`git diff HEAD`), or the index plus
 // these paths' worktree state (`only`: those paths without the index, as `git commit <paths>`
 // takes them). Untracked files the call adds: none, all, or under these paths.
@@ -224,10 +228,14 @@ export function scanPlan(command: string): ScanPlan | { unknown: string } {
           command.slice(from),
         );
         const opened = doc && (doc.index ?? 0) < seg[0].length;
-        messages.push(opened ? { text: doc[3] ?? "" } : { none: true });
+        messages.push(
+          opened ? { text: doc[3] ?? "" } : { none: true, unread: file },
+        );
       } else if (file !== undefined) {
         const f = unquote(file);
-        messages.push(f === undefined ? { none: true } : { file: f });
+        messages.push(
+          f === undefined ? { none: true, unread: file } : { file: f },
+        );
       } else
         messages.push(msg.length ? { text: msg.join("\n\n") } : { none: true });
       continue;

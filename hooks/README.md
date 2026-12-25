@@ -37,7 +37,7 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   review and verifier glue in `hooks/flow-agents.ts`, the verifier's report in
   `hooks/flow-verifier.ts` (a scoped re-check, `suite: not run`, counts only when the task saw the
   suite pass on that code before it started), evidence in `hooks/flow-evidence.ts` with hold
-  advice in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, a task's further repos
+  advice, and why a check run gave no evidence, in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, a task's further repos
   (per-repo files, commands and checks) in `hooks/flow-repos.ts` with edits placed by
   `hooks/flow-place.ts`, storage and git fingerprint in `hooks/flow-store.ts` (on real git in
   `hooks/flow-print.test.cjs`): each change task's

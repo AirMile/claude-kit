@@ -1,5 +1,6 @@
 import type { EngineInterface, On, SessionMessage } from "claude-code";
 
+import { noEvidence } from "./flow-advice";
 import { gateLevel, reviewProblem } from "./flow-evidence";
 import { creditLoose, type LooseCheck } from "./flow-kinds";
 import {
@@ -714,7 +715,8 @@ export function flow(on: On) {
       };
     if (!start || !check || ran.deny !== undefined) return ran;
     const passed = checkSettled(check, ran.isError === true, ran.text ?? "");
-    if (passed === undefined) return ran; // a masked status: no evidence either way
+    if (passed === undefined)
+      return { ...ran, context: [...(ran.context ?? []), noEvidence(check)] };
     const text = ran.text ?? "";
     const note = await flowCheckEnd(
       $,

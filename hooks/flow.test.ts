@@ -714,3 +714,18 @@ test("checks run before an edit opened the task come before its own", async ($, 
   w.later(1000);
   expect((await stop($)).block).toBeDefined(); // the later failure stands
 });
+
+test("a check run that gives no evidence says why at once", async ($, on) => {
+  const w = world(on, {}, undefined, (c) =>
+    c.includes("long") ? "<persisted-output>\n...\n</persisted-output>" : "exit=0",
+  );
+  await write($, "/p/app/src/a.ts");
+  w.later(1000);
+  const note = async (command: string) =>
+    String(((await bash($, command)) as { context?: string[] }).context ?? "");
+  expect(await note("npm test | tail -5")).toContain("a pipe hides");
+  expect(await note("npm test; echo done")).toContain("may hide its exit status");
+  expect(await note("npm test -- long; echo exit=$?")).toContain("`exit=0`");
+  for (const command of ["npm test; echo exit=$?", "npm test", "ls | tail"])
+    expect(await note(command), command).not.toContain("gives no evidence");
+});

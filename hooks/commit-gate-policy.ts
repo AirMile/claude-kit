@@ -1,6 +1,7 @@
 import {
   byPrint,
   changed,
+  checkAdvice,
   checked,
   missing,
   roundOf,
@@ -99,7 +100,8 @@ export function commitBlock(
   if (!task || !wants.length) return undefined;
   return (
     `kit commit gate: this ${task.track} task still needs ${wants.join("; ")} before it is committed. ` +
-    'Run that first, then commit. The user can say "skip verify" or run /commitgate off.'
+    `Run that first, then commit.${checkAdvice(task, print)} ` +
+    'The user can say "skip verify" or run /commitgate off.'
   );
 }
 

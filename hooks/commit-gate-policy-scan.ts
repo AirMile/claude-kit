@@ -204,6 +204,7 @@ export function messageReason(message: string): boolean {
 export function loosenedBlock(
   hits: Loosened[],
   waived: boolean,
+  unread?: string, // the `-F` word of a message the gate could not read
 ): string | undefined {
   if (!hits.length || waived) return undefined;
   const list = hits
@@ -214,6 +215,9 @@ export function loosenedBlock(
     `kit commit gate: no loosened check (agents/verifier.md) — ${list}${hits.length > 5 ? `; +${hits.length - 5} more` : ""}. ` +
     "Undo it, put the reason next to it (` -- why`, three words or more), or end the commit message with a " +
     "`Loosened: <why>` line. " +
+    (unread
+      ? `It could not read the message (\`-F ${unread}\`): use -m, a heredoc or the path of a file that exists. `
+      : "") +
     'The user can say "skip verify" or run /commitgate off.'
   );
 }

@@ -144,6 +144,20 @@ test("-F - reads only a heredoc the commit opens, never a later command's", () =
   ).toMatchObject({ messages: [{ none: true }] });
 });
 
+test("a message it cannot read is named, and still counts as none", () => {
+  for (const [c, word] of [
+    ["git commit -F $M", "$M"],
+    ['git commit --file="$DIR/msg"', '"$DIR/msg"'],
+    ["printf x | git commit -F -", "-"],
+  ] as const)
+    expect(plan(c), c).toMatchObject({
+      messages: [{ none: true, unread: word }],
+    });
+  expect(plan("git commit --amend --no-edit")).not.toMatchObject({
+    messages: [{ unread: expect.anything() }],
+  });
+});
+
 test("a commit of named paths takes those alone, not what else is staged", () => {
   for (const c of [
     "git commit -m x -- src/a.ts",

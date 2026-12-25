@@ -1,4 +1,4 @@
-import type { CheckKind } from "./flow-check";
+import type { Check, CheckKind } from "./flow-check";
 import { written } from "./flow-listed";
 import type { Task } from "./flow-policy";
 import { commandsMissing, requiredMissing } from "./flow-required";
@@ -13,12 +13,32 @@ export const noCheckNote = (t: Task): string =>
 
 export const noCheckAdvice = `Recognised: ${RECOGNISED}. Run the project's test command through the Bash tool (the flow does not see PowerShell calls), or ask the user to add \`Test:\` to AGENTS.md § Commands; a command listed there in backticks counts when run as written.`;
 
+export const RUN_BARE =
+  "Run a check bare (no pipe, nothing after it): another form can hide its exit status and then counts for nothing.";
+
+// Why a check that ran is no evidence (flow-check.ts's checkSettled could not tell), said at once
+// on its result: the hold comes later and knows only that a check is missing.
+export function noEvidence(check: Check): string {
+  const word = check.status ? `${check.status}=` : "";
+  const why = check.piped
+    ? "a pipe hides its exit status"
+    : check.masked
+      ? "something in the command (`;`, `||`, `&`, a substitution, a quoted flag) may hide its exit status"
+      : `\`${word}0\` is not the last line shown (long output is cut off)`;
+  return `kit flow: this check run gives no evidence: ${why}. ${RUN_BARE}`;
+}
+
 // The gate sees the whole checkout's fingerprint, so another session's edits hold this chat too.
 // Shell edits are not recorded either: those stay this chat's to verify.
 export const otherSession = (t: Task): string | undefined =>
   t.files.length || t.claudeWrote || t.gptWrote // files: a deleted one is left out
     ? undefined
     : "kit flow: no Edit, Write or delegated change by this chat is on record: if another session changed this checkout, say so and stop; changes made here by a shell command or any other tool, a subagent's too, still need the above.";
+
+export const asWritten = (t: Task, print: string | undefined): string =>
+  commandsMissing(t, print).length
+    ? " A command in backticks counts only as written, run in that AGENTS.md's folder (or the one its `cd` names; `cd <folder> &&` may precede it), not a part of it or with other arguments."
+    : "";
 
 // Which file asks for it: a change in another repo is held to the session root's commands.
 export const listedIn = (t: Task): string =>
