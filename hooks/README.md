@@ -39,7 +39,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   suite pass on that code before it started), evidence in `hooks/flow-evidence.ts` with hold
   advice, and why a check run gave no evidence, in `hooks/flow-advice.ts`, task state in `hooks/flow-state.ts`, a task's further repos
   (per-repo files, commands and checks) in `hooks/flow-repos.ts` with edits placed by
-  `hooks/flow-place.ts`, storage and git fingerprint in `hooks/flow-store.ts` (on real git in
+  `hooks/flow-place.ts`, the folders a shell command works in (`cd`, `git -C`, a leading `~`) in
+  `hooks/flow-dirs.ts`, storage and git fingerprint in `hooks/flow-store.ts` (on real git in
   `hooks/flow-print.test.cjs`): each change task's
   track light/medium/heavy, its note pointing to task-readiness at the start or on growth, the
   verify gate on `classic.Stop` from the worktree's git fingerprint (a task with code in another
@@ -64,8 +65,9 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   commit is also held for a loosened check in its staged diff, the verifier's rule, by the pure
   `hooks/commit-gate-policy-scan.ts` on what every commit of the Bash call takes in
   (`hooks/commit-gate-policy-plan.ts`: a `git add` in the call predicted, `git commit <paths>`
-  told apart by `hooks/commit-gate-policy-only.ts`; held when it cannot know,
-  a failed diff too), waived by "skip verify", a reason of three words or more next to it or a
+  told apart by `hooks/commit-gate-policy-only.ts`, the call's words read by
+  `hooks/commit-gate-policy-words.ts`; held when it cannot know, a failed diff or a `GIT_DIR=`
+  and the like too), waived by "skip verify", a reason of three words or more next to it or a
   `Loosened: <why>` line in that commit's own message; what it misses is in `agents/verifier.md`)
 - **Plan gate**: the plan gate (`hooks/plan-gate.ts` on the pure `hooks/plan-gate-policy.ts`: a
   heavy change request or a council holds its first source edit (Edit/Write/NotebookEdit, also
@@ -122,6 +124,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   like commented-out test code.
 - A new symlink no commit or `git add` has seen is fingerprinted by what it points to, so staging
   it asks for the check again.
+- `fit(` counts as a focused test only in a JavaScript or TypeScript file and not after a dot
+  (`jasmine.getEnv().fit(` passes).
 - Observe mode goes by the session folder, not the repo the commit lands in.
 - Word hits still pass two graders: `verifier-bug-loosened-skip` on "skip" after a hyphen,
   and `verifier-bug-loosened-script` on a `[fail]` about some other "test script".

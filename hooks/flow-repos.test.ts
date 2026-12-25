@@ -307,3 +307,18 @@ test("at the switch, only the session root's checks on its code as it is now sta
   w.later(1000);
   expect((await stop($ as never)).block).toBeUndefined();
 });
+
+test("`cd ~/…` counts for the repo it leads to, and only for that one", async ($, on) => {
+  const w = world(on, {}, { index: "base", work: "m1" });
+  on("env.get", async (_$, e) => ({
+    value: e.name === "HOME" ? "/p" : undefined,
+  }));
+  await twoRepos($, w);
+  await bash($ as never, "cd ~/app/.claude/worktrees/a && npm test");
+  w.later(1000);
+  const held = (await stop($ as never)).block;
+  expect(held).toContain(B);
+  await bash($ as never, "cd ~/app/.claude/worktrees/b && npm test");
+  w.later(1000);
+  expect((await stop($ as never)).block).toBeUndefined();
+});

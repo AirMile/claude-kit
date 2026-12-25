@@ -379,3 +379,28 @@ test("gateDocs: no code under a nested docs/, no check or config spelled as docs
   );
   expect(docsOnly(diff("AGENTS.md", ["- Test: `npm test`"], []))).toBe(false);
 });
+
+test("`fit` is a focused test only as a call of its own in JavaScript or TypeScript", () => {
+  for (const [file, line] of [
+    ["src/fonts.rs", "    let size = fit(GROUP);"],
+    ["src/fonts.rs", "fn fit(width: u32) -> u32 {"],
+    ["train.py", "model.fit(x, y)"],
+    ["train.py", "fit(x, y)"],
+    ["notes/plan.md", "the best fit (default) wins"],
+    ["src/view.ts", "this.camera.fit(box);"],
+    ["src/view.ts", "const $fit = $fit(box);"],
+  ] as const)
+    expect(whats(diff(file, [], [line])), line).toEqual([]);
+  for (const [file, line] of [
+    ["tests/a.test.ts", 'fit("adds", () => {'],
+    ["specs/cart.ts", "fit(name, () => {"],
+    ["src/a.jsx", "each(cases, (c) => fit(c.name, c.run));"],
+    ["src/a.mjs", "  fit(`adds`, run);"],
+    ["src/A.vue", 'fit("adds", run);'],
+    ["src/a.py", 'xit("adds")'], // the other names mean nothing else
+    ["src/a.ts", 'xdescribe("adds", () => {'],
+  ] as const)
+    expect(whats(diff(file, [], [line])), line).toEqual([
+      "a skipped or focused test",
+    ]);
+});

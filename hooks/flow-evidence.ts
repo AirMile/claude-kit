@@ -27,6 +27,10 @@ export type ReviewRecord = {
 export const REVIEW_MARK =
   "start the answer with a line `verdict: pass` or `verdict: fail`";
 
+// Whether a prompt asks for that line, whatever its capitals and line breaks.
+export const asksReview = (prompt: string): boolean =>
+  prompt.toLowerCase().replace(/\s+/g, " ").includes(REVIEW_MARK);
+
 const unmark = (line: string) => line.replace(/^[\s*_`>#]+|[\s*_`#]+$/g, "");
 export function parseReview(answer: string): {
   outcome: "pass" | "fail" | "no verdict";

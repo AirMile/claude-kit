@@ -240,3 +240,64 @@ test("pathspec magic keeps the staged scan; an add outside the named paths adds 
     only: true,
   });
 });
+
+test("a leading ~ is the home folder; anything else computed stays unknown", () => {
+  const home = (command: string) => scanPlan(command, "/Users/me");
+  expect(home("cd ~/p/app && git commit -m x")).toMatchObject({
+    dir: "/Users/me/p/app",
+    tracked: "index",
+  });
+  expect(home('cd ~/"my app" && git commit -m x')).toMatchObject({
+    dir: "/Users/me/my app",
+  });
+  expect(home("git -C ~ commit -m x")).toMatchObject({ dir: "/Users/me" });
+  expect(home("git commit -F ~/msg.txt")).toMatchObject({
+    messages: [{ file: "/Users/me/msg.txt" }],
+  });
+  for (const c of [
+    "cd ~other/app && git commit -m x",
+    "cd ~+ && git commit -m x",
+    "cd $R && git commit -m x",
+    "cd ~/$R && git commit -m x",
+    "cd ~/p/* && git commit -m x",
+    "export HOME=/x; cd ~/p/app && git commit -m x",
+    // a `cd` that may not hold for the commit
+    "(cd ~/x && ls); git commit -m x",
+    "pushd ~/x && ls && popd && git commit -m x",
+    "cd ~/x && (cd /y && ls); git commit -m x",
+    "cd ~/x | cat; git commit -m x",
+    "cd ~/x & git commit -m x",
+    'cd ~"/x" && git commit -m x',
+  ])
+    expect(home(c), c).toHaveProperty("unknown");
+  // quoted, the shell takes it as a folder named `~`
+  expect(home('cd "~/p" && git commit -m x')).toMatchObject({ dir: "~/p" });
+  // glued to its option, the shell leaves the `~` alone
+  for (const c of ["git commit -F~/msg.txt", "git commit --file=~/msg.txt"])
+    expect(home(c), c).toMatchObject({ messages: [{ none: true }] });
+  // no home to go by
+  expect(plan("cd ~/p/app && git commit -m x")).toHaveProperty("unknown");
+});
+
+test("a variable that points git at another repo or index leaves the gate unable to know", () => {
+  for (const c of [
+    "GIT_DIR=/o/.git git commit -m x",
+    "GIT_DIR=/o/.git GIT_WORK_TREE=/o git commit -am x",
+    "cd /p/app && GIT_INDEX_FILE=/tmp/i git commit -m x",
+    "export GIT_DIR=/o/.git; git commit -m x",
+    "GIT_DIR='/o/.git' git commit -m x",
+    'export "GIT_DIR=/o/.git" && git commit -m x',
+    "GIT_DIR=/o/.git; export GIT_DIR; git commit -m x",
+    "if true; then GIT_DIR=/o/.git git commit -m x; fi",
+    "(GIT_DIR=/o/.git git commit -m x)",
+  ])
+    expect(plan(c), c).toHaveProperty("unknown");
+  for (const c of [
+    "GIT_AUTHOR_DATE=2026-01-01 git commit -m x",
+    'git commit -m "docs: say what GIT_DIR=/x does"',
+    "git commit -m x && GIT_DIR=/o/.git git status",
+    "GIT_DIR=/o/.git git status && git commit -m x",
+    "grep -rn GIT_DIR= hooks; git commit -m x",
+  ])
+    expect(plan(c), c).not.toHaveProperty("unknown");
+});

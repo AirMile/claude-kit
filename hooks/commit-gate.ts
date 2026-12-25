@@ -24,6 +24,7 @@ import {
   messageReason,
   unknownBlock,
 } from "./commit-gate-policy-scan";
+import { homeOf } from "./flow-dirs";
 import { load, settled, state, taskPrint } from "./flow-state";
 import { log, readLog } from "./flow-store";
 import { clean } from "./guard-policy";
@@ -231,7 +232,7 @@ async function looseness(
   command: string,
   waived: boolean,
 ): Promise<{ block?: string; log?: string; docs?: true }> {
-  const plan = scanPlan(command);
+  const plan = scanPlan(command, await homeOf($, command));
   const read = !dir
     ? undefined
     : "unknown" in plan

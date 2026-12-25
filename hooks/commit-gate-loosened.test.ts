@@ -258,3 +258,20 @@ test("a held commit whose message file cannot be read says so", async ($, on) =>
   }
   expect(await held("git commit -m x")).not.toContain("could not read");
 });
+
+test("a commit after `cd ~/…` is scanned in that folder", async ($, on) => {
+  const cwds: (string | undefined)[] = [];
+  const answer = (argv: readonly string[], cwd?: string) => {
+    if (argv.includes("--cached")) cwds.push(cwd);
+    return undefined;
+  };
+  world(on, {}, { index: "a", work: "a", staged: SKIPPED, answer });
+  on("env.get", async (_$, e) => ({
+    value: e.name === "HOME" ? "/Users/me" : undefined,
+  }));
+  const deny =
+    ((await bash($ as never, "cd ~/p/app && git commit -m x")) as Call).deny ??
+    "";
+  expect(deny).toContain("tests/a.test.js:4");
+  expect(cwds).toEqual(["/Users/me/p/app"]);
+});
