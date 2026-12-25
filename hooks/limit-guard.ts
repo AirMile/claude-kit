@@ -37,7 +37,7 @@ import {
 // - Limit on: the reading over the pause point pauses the chat; a prompt is queued and sent at
 //   the reset. Limit auto: the pause starts at the first request over that point that the person
 //   did not start there (limit-own.ts), so an idle chat shows none and nothing is queued;
-// - the band shows limitInfo and offers resumeNow; its Limit menu sets which of the two holds
+// - the band shows limitInfo and offers resumeNow; its Limit button sets which of the two holds
 //   (setLimit, kept per chat by limit-hold.ts).
 
 // What the pause cut: the main turn, and the steps of subagents and forks. `written`: the

@@ -1,15 +1,7 @@
 import type { CommandSpec, EngineInterface, On } from "claude-code";
 
 import { getMode, runState } from "./auto-model";
-import {
-  LIMIT_LABEL,
-  limitMenu,
-  type Menu,
-  PROFILE_MARK,
-  profileMenu,
-  WARM_LABEL,
-  warmMenu,
-} from "./band-menus";
+import { legend, type Menu, PROFILE_MARK, profileMenu } from "./band-menus";
 import {
   gptMeters,
   meterFigures,
@@ -20,14 +12,21 @@ import {
   type Usage,
   usageTable,
 } from "./band-meters";
+import {
+  LIMIT_LABEL,
+  LIMIT_NOTE,
+  pressSwitch,
+  shownHold,
+  type Switch,
+  WARM_LABEL,
+  WARM_NOTE,
+} from "./band-modes";
 import { gptCached, gptOn, gptStatus, setGptOn } from "./codex-run";
 import { fableCached } from "./fable-usage";
 import { warmInfo } from "./keep-warm";
-import { limitInfo, resumeNow, setLimit } from "./limit-guard";
-import { getHold, setWarm } from "./limit-hold";
+import { limitInfo, resumeNow } from "./limit-guard";
+import { getHold } from "./limit-hold";
 import { limitCommandRun, warmCommandRun } from "./limit-command";
-import { planCompact } from "./auto-compact";
-import type { Warm } from "./limit-policy";
 import {
   type Effort,
   displayName,
@@ -45,9 +44,9 @@ import { getPlan } from "./plan";
 // Right, in this order: the effort main requests run at, the model and the profile's mark
 // (◔ ◑ ● for Lean, Balanced, Quality from auto-model.ts, ○ dim for off), together opening the
 // profile menu with the profiles and the models to lock (the efforts with the profile off); the
-// chat's Limit, opening its menu (limit-guard.ts: what waits near the plan limit); and Warm with
-// the pings so far, opening its menu: when the cache is kept warm (keep-warm.ts,
-// auto-compact.ts), and the context's size with Compact now and Clear, run just after the press. The
+// chat's Limit (limit-guard.ts: what waits near the plan limit); and Warm with the pings so far
+// (when the cache is kept warm: keep-warm.ts, auto-compact.ts). A press on either steps to its
+// next mode (band-modes.ts), the pointer on it shows what each mode does. The
 // plan-limit pause with Resume now (limit-guard.ts) follows on its own line. It yields to a
 // survey. /band draws it again; /warm and /limit set the switches in text.
 
@@ -58,9 +57,9 @@ export const bandCommand: CommandSpec = {
 };
 
 let menu: Menu | null = null; // the unfolded menu row
-let usage: Usage[] = []; // context and plan limits, from register.tsx
+let usage: Usage[] = []; // plan limits, from register.tsx
 
-// Context and plan limits, as register.tsx measures them after each turn.
+// Plan limits, as register.tsx measures them after each turn.
 export function bandUsage(figures: Usage[]): void {
   usage = figures;
 }
@@ -80,12 +79,6 @@ async function switchGpt($: EngineInterface, next: boolean) {
   redraw();
 }
 
-// A pick in the Warm menu: on Compact the turn that just ended is planned too (auto-compact.ts).
-async function pickWarm($: EngineInterface, next: Warm) {
-  await setWarm($, next);
-  if (next === "compact") await planCompact($);
-}
-
 export function kitBand(on: On) {
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e);
@@ -94,13 +87,12 @@ export function kitBand(on: On) {
     const now = await getMode($);
     const run = await runState($);
     const pause = await limitInfo($);
-    const hold = await getHold($);
+    const hold = shownHold(await getHold($));
     const gpt = await gptOn($);
     const plan = await getPlan($);
     const models = modelsFor(plan);
     const lock = await modelLock($);
     const fable = plan === "max" ? fableCached() : undefined;
-    const ctx = usage.find((u) => u.label === "ctx");
     // ChatGPT's figures come from their last read, so a switch shows them at once.
     const time = await $.clock.now();
     const codex = gptCached();
@@ -126,9 +118,11 @@ export function kitBand(on: On) {
       <Button key="kit-menu-close" label="×" dimColor onPress={done} />
     );
 
-    // Each menu is drawn: the pressed one open, the others hidden until the pointer rests on
-    // their button (or on the menu itself), which shares its hover scope. A press still opens
-    // it for the keyboard.
+    const press = (which: Switch) =>
+      pressSwitch($, which, hold, e.surface === "terminal");
+
+    // Each menu is drawn: a pressed profile menu open, the others hidden until the pointer rests
+    // on their button (or on the menu itself), which shares its hover scope.
     const MENUS: Menu[] = ["usage", "profile", "limit", "warm"];
     const bodyOf = (m: Menu) => {
       // "usage" names the line's figures; a terminal's line has no menu.
@@ -136,20 +130,11 @@ export function kitBand(on: On) {
         return (
           e.surface !== "terminal" && usageTable(ui, rows, gpt, flip, fable)
         );
-      const state = { ui: $.ui.resolve(e), done };
       if (m === "limit")
-        return limitMenu({
-          ...state,
-          limit: hold.limit,
-          pick: (limit) => setLimit($, limit),
-        });
+        return legend(ui, "Limit", hold.limit, LIMIT_LABEL, LIMIT_NOTE);
       if (m === "warm")
-        return warmMenu($, {
-          ...state,
-          warm: hold.warm,
-          context: ctx?.value,
-          pick: (warm) => pickWarm($, warm),
-        });
+        return legend(ui, "Cache", hold.warm, WARM_LABEL, WARM_NOTE);
+      const state = { ui: $.ui.resolve(e), done };
       const effort = run.effort as Effort | undefined;
       return profileMenu($, { ...state, mode: now, effort, lock, models });
     };
@@ -230,7 +215,7 @@ export function kitBand(on: On) {
                 key="kit-limit"
                 label={LIMIT_LABEL[hold.limit]}
                 dimColor={hold.limit === "off"}
-                onPress={() => unfold($, "limit")}
+                onPress={() => press("limit")}
               />,
             )}
             {trigger(
@@ -239,7 +224,7 @@ export function kitBand(on: On) {
                 key="kit-warm"
                 label={`${WARM_LABEL[hold.warm]}${warmInfo()}`}
                 dimColor={hold.warm === "off"}
-                onPress={() => unfold($, "warm")}
+                onPress={() => press("warm")}
               />,
             )}
           </Box>

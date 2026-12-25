@@ -74,7 +74,7 @@ export async function limitCommandRun($: EngineInterface, args: string) {
   return `limit button: ${parts.filter(Boolean).join(" · ")}.${says}`;
 }
 
-// /warm: a state of the Warm menu by name, `on` for warm (Compact stays Compact); bare, it
+// /warm: a mode of the Warm button by name, `on` for warm (Compact stays Compact); bare, it
 // toggles between auto and warm.
 export async function warmCommandRun($: EngineInterface, args: string) {
   const arg = args.trim().toLowerCase();

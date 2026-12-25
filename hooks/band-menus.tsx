@@ -11,15 +11,13 @@ import {
   PROFILES,
   profileName,
 } from "./model-policy";
-import { type Limit, LIMITS, type Warm, WARMS } from "./limit-policy";
-import { reset, setEffortLock } from "./model-switch";
+import { setEffortLock } from "./model-switch";
 
-// The band's own menus (kit-band.tsx draws and opens them), each line a name on the left and
-// its buttons after it. Profile: a row of profiles, the active one marked, and under
+// The band's own menus (kit-band.tsx draws and opens them). Profile: each line a name on the left
+// and its buttons after it, a row of profiles, the active one marked, and under
 // it the choice the profile leaves: with one on a row of models (Auto, or one locked while the
-// effort stays automatic), with it off a row of efforts (a fixed effort only holds there). Limit:
-// what waits near the plan limit, and what the active state does. Warm: when the prompt cache is
-// kept warm, and under it the context's size with Compact now and Clear.
+// effort stays automatic), with it off a row of efforts (a fixed effort only holds there). Limit
+// and Warm: a legend of what each mode does.
 
 export type Menu = "usage" | "profile" | "limit" | "warm";
 
@@ -29,24 +27,6 @@ export const PROFILE_MARK: Record<Mode, string> = {
   balanced: "◑",
   quality: "●",
   off: "○",
-};
-
-export const LIMIT_LABEL: Record<Limit, string> = {
-  auto: "⏸ Auto",
-  on: "⏸ On",
-  off: "⏸ Off",
-};
-const LIMIT_NOTE: Record<Limit, string> = {
-  auto: "running work waits, your prompts go through",
-  on: "everything waits, your prompts are kept",
-  off: "nothing waits",
-};
-
-export const WARM_LABEL: Record<Warm, string> = {
-  auto: "♨ Auto",
-  warm: "♨ Warm",
-  compact: "♨ Compact",
-  off: "♨ Off",
 };
 
 const MODES: readonly Mode[] = ["off", ...PROFILES];
@@ -60,42 +40,24 @@ const EFFORT_NAME: Record<Effort, string> = {
   max: "Max",
 };
 const NAME_WIDTH = 8;
+const LABEL_WIDTH = 10;
 
 export type MenuState = {
   ui: ReturnType<EngineInterface["ui"]["resolve"]>;
   done: () => void;
 };
 
-// Compact and clear run just after the press: inside it they can be refused.
-function soon($: EngineInterface, work: () => Promise<unknown>) {
-  $.clock.after(50, async () => {
-    await work();
-    $.ui.invalidate("ui.render");
-  });
-}
-
 async function pickEffort($: EngineInterface, level?: Effort) {
   await setEffortLock($, level);
   $.ui.invalidate("ui.render");
 }
 
-// A menu of one row stays as low as its text line. `stacked` rows are two cells high: a
-// desktop's native button is taller than a text line, so one-cell rows let the buttons of
-// neighbouring rows touch.
-function menuRow(
-  ui: MenuState["ui"],
-  name: string,
-  buttons: unknown[],
-  stacked = false,
-) {
+// Rows are two cells high: a desktop's native button is taller than a text line, so one-cell
+// rows let the buttons of neighbouring rows touch.
+function menuRow(ui: MenuState["ui"], name: string, buttons: unknown[]) {
   const { Box, Text } = ui;
   return (
-    <Box
-      key={`kit-row-${name}`}
-      gap={1}
-      minHeight={stacked ? 2 : 1}
-      alignItems="center"
-    >
+    <Box key={`kit-row-${name}`} gap={1} minHeight={2} alignItems="center">
       <Box width={NAME_WIDTH} flexShrink={0}>
         <Text dimColor>{name}</Text>
       </Box>
@@ -163,84 +125,37 @@ export function profileMenu(
   );
   return (
     <Box flexDirection="column">
-      {menuRow(s.ui, "Profile", profiles, true)}
+      {menuRow(s.ui, "Profile", profiles)}
       {off
-        ? menuRow(s.ui, "Effort", efforts, true)
-        : menuRow(s.ui, "Model", models, true)}
+        ? menuRow(s.ui, "Effort", efforts)
+        : menuRow(s.ui, "Model", models)}
     </Box>
   );
 }
 
-export function limitMenu(
-  s: MenuState & { limit: Limit; pick: (next: Limit) => Promise<void> },
+// What a button's modes do, a line per mode, the active one bright. The button itself steps
+// through them (band-modes.ts), so nothing here is pressed.
+export function legend<M extends string>(
+  ui: MenuState["ui"],
+  name: string,
+  active: M,
+  labels: Record<M, string>,
+  notes: Record<M, string>,
 ) {
-  const { Button, Text } = s.ui;
-  const states = LIMITS.map((l) => (
-    <Button
-      key={`kit-limit-${l}`}
-      label={LIMIT_LABEL[l]}
-      variant={l === s.limit ? "primary" : "secondary"}
-      onPress={() => {
-        s.done();
-        return s.pick(l);
-      }}
-    />
-  ));
-  const note = (
-    <Text key="kit-note" dimColor>
-      {LIMIT_NOTE[s.limit]}
-    </Text>
-  );
-  return menuRow(s.ui, "Limit", [...states, note], true);
-}
-
-export function warmMenu(
-  $: EngineInterface,
-  s: MenuState & {
-    warm: Warm;
-    context: string | undefined; // the context's size, "120k"
-    pick: (next: Warm) => Promise<void>;
-  },
-) {
-  const { Box, Button, Text } = s.ui;
-  const states = WARMS.map((w) => (
-    <Button
-      key={`kit-warm-${w}`}
-      label={WARM_LABEL[w]}
-      variant={w === s.warm ? "primary" : "secondary"}
-      onPress={() => {
-        s.done();
-        return s.pick(w);
-      }}
-    />
-  ));
-  const action = (kind: "compact" | "clear", label: string) => (
-    <Button
-      key={`kit-${kind}`}
-      label={label}
-      onPress={() => {
-        s.done();
-        soon($, () => reset($, kind));
-      }}
-    />
-  );
+  const { Box, Text } = ui;
   return (
     <Box flexDirection="column">
-      {menuRow(s.ui, "Cache", states, true)}
-      {menuRow(
-        s.ui,
-        "Context",
-        [
-          action("compact", "⇲ Compact now"),
-          action("clear", "⌫ Clear"),
-          s.context ? (
-            <Text key="kit-ctx" dimColor>
-              {s.context}
+      <Text dimColor>{name} · press the button for the next mode</Text>
+      {(Object.keys(labels) as M[]).map((mode) => (
+        <Box key={`kit-mode-row-${mode}`} gap={1}>
+          <Box width={LABEL_WIDTH} flexShrink={0}>
+            <Text bold={mode === active} dimColor={mode !== active}>
+              {labels[mode]}
             </Text>
-          ) : null,
-        ],
-        true,
-      )}
+          </Box>
+          <Text dimColor={mode !== active}>{notes[mode]}</Text>
+        </Box>
+      ))}
     </Box>
   );
 }

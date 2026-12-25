@@ -23,9 +23,9 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
 - **Theme pane**: the tool `mcp__kit__theme_view` (`hooks/theme-view.tsx`) that `/theme` calls to
   open its pane
 - **Band**: the band above the prompt (`hooks/kit-band.tsx`: one line of usage, the Limit
-  and Warm buttons, both per chat; the profile
-  menu (profile and effort), the Limit menu (Auto (default), On, Off) and the Warm menu (Auto (default), Warm, Compact, Off; Compact now and
-  Clear) in `hooks/band-menus.tsx`, the plan meters in
+  and Warm buttons, both per chat: a press steps to the next mode, set once it rests there,
+  `hooks/band-modes.ts`; the profile menu (profile and effort) and the legend of both buttons'
+  modes in `hooks/band-menus.tsx`, the plan meters in
   `hooks/band-meters.tsx`: per window the shares of Claude and ChatGPT (GPT switched off leaves the line, its figures stay
   in the table) with the GPT switch in their hover table, and Claude's weekly Fable limit, read from
   `claude -p /usage --safe-mode` in `hooks/fable-usage.ts`)

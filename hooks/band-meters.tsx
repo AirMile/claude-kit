@@ -20,7 +20,7 @@ export const PLAN_COLOUR: Record<PlanName, string> = {
 // table still shows its figures. Claude's weekly Fable limit (fable-usage.ts) stands on Claude's line in the table and, on a
 // terminal, after the week.
 
-// One usage figure: "ctx 266k", "session 70% · 1h18m"; pct colors it from 60% and 85%.
+// One usage figure: "session 70% · 1h18m"; pct colors it from 60% and 85%.
 export type Usage = {
   label: string;
   value: string;
