@@ -47,7 +47,7 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   checks count only when run in that repo), the checks (a masked exit status never credits a pass:
   `;`/`||` after the check, `||` before it in the same list, a background `&` or a pipe without
   `set -o pipefail` leave it indeterminate; only the check's own trailing `; echo <word>=$?` or
-  `; echo $?` whose output shows 0 passes, and a final echo does not rescue a preceding `||`; a
+  `; echo $?` (double quotes allowed) whose output shows 0 passes, and a final echo does not rescue a preceding `||`; a
   hold says so
   when no command this task was recognised as a check, counted by `checkCalls`/`shellCalls`,
   `noCheckSeen` in `hooks/flow-evidence.ts`), reviews and verifier's answer; unverified work stays

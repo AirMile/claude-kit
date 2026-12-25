@@ -67,6 +67,16 @@ const SETS = /\b(?:set|shopt)\b/g;
 
 // `; echo <word>=$?` or `; echo $?` at the end: the status of the command before it, printed.
 const STATUS_ECHO = /;\s*echo\s+(?:(\w+)=)?\$\?\s*$/;
+// The same in double quotes, where the shell fills in `$?` too, read as if unquoted: `blank`
+// would empty it. Only as the command's last word; in single quotes it stays text.
+const unquoteStatus = (raw: string): string =>
+  raw.replace(QUOTED, (q, at: number) =>
+    /^"(?:\w+=)?\$\?"$/.test(q) &&
+    !raw.slice(at + q.length).trim() &&
+    /;\s*echo\s+$/.test(raw.slice(0, at))
+      ? q.slice(1, -1)
+      : q,
+  );
 
 export type Check = {
   piped: boolean;
@@ -85,9 +95,10 @@ export type Check = {
 // only the first check counts, and it counts as a result only through the trailing status echo
 // (`; echo exit=$?`): any other `;`/`||` after it, or `||` before it, masks its status.
 export function checkOf(
-  raw: string,
+  typed: string,
   listed: readonly Listed[] = [],
 ): Check | undefined {
+  const raw = unquoteStatus(typed);
   const command = blank(raw);
   const echo = STATUS_ECHO.exec(command);
   const body = echo ? command.slice(0, echo.index) : command;
@@ -207,6 +218,12 @@ export function checkOfArgv(
 const FAILED =
   /\b[1-9]\d* (?:failed|failing|errors?)\b|^\s*FAIL\b|\bFAILED\b|\bTests?:\s+\d+ failed|✗|✖|\berror TS\d+|\bError:|^#\s*fail\s+[1-9]/m;
 
+// Claude Code adds this line under the output of a command that left the session's folder: the
+// line above it is the command's last.
+const RESET = /\r?\n?Shell cwd was reset to [^\n]*$/;
+const ownLines = (output: string): string[] =>
+  output.trimEnd().replace(RESET, "").trimEnd().split(/\r?\n/);
+
 // true: passed, false: failed, undefined: no evidence (a masked status, or an echo that shows
 // none): the check is neither credited nor opened.
 export function checkSettled(
@@ -219,7 +236,7 @@ export function checkSettled(
     return check.piped && FAILED.test(output) ? false : undefined;
   if (isError) return false;
   if (check.status !== undefined) {
-    const last = output.trim().split(/\r?\n/).at(-1)?.trim() ?? "";
+    const last = ownLines(output).at(-1)?.trim() ?? "";
     const shown = new RegExp(
       `^${check.status ? `${check.status}=` : ""}(\\d+)$`,
     ).exec(last);
@@ -234,7 +251,7 @@ export function checkSettled(
 export function withoutStatus(check: Check, output: string): string {
   return check.status === undefined
     ? output
-    : output.trimEnd().split(/\r?\n/).slice(0, -1).join("\n");
+    : ownLines(output).slice(0, -1).join("\n");
 }
 
 export const checkPassed = (
