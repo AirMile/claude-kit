@@ -6,6 +6,7 @@ import {
   newTask,
   onCheck,
   onEdit,
+  onlySkip,
   onPrompt,
   onNoReviewer,
   stopVerdict,
@@ -273,4 +274,40 @@ test("an edit reopens kinds that a pass had closed", async () => {
   expect(t.failedAt?.test).toBe(4);
   expect(onCheck(t, true, 3, "p1", "test").openKinds).toEqual(["test"]);
   expect(onCheck(t, true, 5, "p2", "test").openKinds).toEqual([]);
+});
+
+test("onlySkip: the message is the ask to skip and nothing else", () => {
+  for (const text of [
+    "skip verify",
+    "Skip verify.",
+    "ok, skip the verification",
+    "ja, sla de review over",
+    "oké, zonder review dan",
+    "skip verify and commit",
+    "geen review nodig",
+  ])
+    expect(onlySkip(text), text).toBe(true);
+  for (const text of [
+    "don't skip verify",
+    "niet zonder review",
+    "er was geen review",
+    "nog geen review gehad",
+    "skip verify?",
+    "why did CI skip tests on main yesterday? then commit the fix",
+    "waarom was er geen review?",
+    "skip tests on main in CI",
+    "commit",
+    "ja",
+  ])
+    expect(onlySkip(text), text).toBe(false);
+});
+
+test("a skip that is denied waives nothing", () => {
+  const task = { ...newTask(1, "medium", "p0"), lastEditAt: 5 };
+  for (const text of [
+    "don't skip the tests",
+    "never skip review",
+    "niet zonder review",
+  ])
+    expect(ask({ task, thin: true, text }).task?.stopAsked, text).toBe(false);
 });

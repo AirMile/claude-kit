@@ -68,7 +68,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   (`hooks/commit-gate-policy-plan.ts`: a `git add` in the call predicted, `git commit <paths>`
   told apart by `hooks/commit-gate-policy-only.ts`, the call's words read by
   `hooks/commit-gate-policy-words.ts`; held when it cannot know, a failed diff or a `GIT_DIR=`
-  and the like too), waived by "skip verify", a reason of three words or more next to it or a
+  and the like too), waived by "skip verify" (with no task open: a
+  message that says only that, for its own turn), a reason of three words or more next to it or a
   `Loosened: <why>` line in that commit's own message; what it misses is in `agents/verifier.md`)
 - **Plan gate**: the plan gate (`hooks/plan-gate.ts` on the pure `hooks/plan-gate-policy.ts`: a
   heavy change request or a council holds its first source edit (Edit/Write/NotebookEdit, also

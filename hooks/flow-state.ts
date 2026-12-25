@@ -12,6 +12,8 @@ import { loadTask, saveTask, worktreePrint } from "./flow-store";
 export const state: {
   task?: Task;
   last?: Task; // the task this chat verified and closed last, for the commit's stamp; not stored
+  // The last typed prompt was a bare "skip verify" with no task open: it waives that turn's commits.
+  waived?: boolean;
   loadedFor?: string;
   unreadFor?: string;
   block?: { for: string; text: string };
@@ -57,7 +59,8 @@ export async function load($: EngineInterface): Promise<boolean> {
     return false; // the next flow event tries again
   }
   const meanwhile = state.unreadFor === id ? state.task : undefined;
-  state.last = undefined; // another session's
+  state.last = undefined; // another session's, as is a waiver
+  state.waived = undefined;
   state.loadedFor = id;
   state.unreadFor = undefined;
   state.task = joined(stored, meanwhile);

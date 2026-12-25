@@ -307,9 +307,10 @@ export function commitGate(on: On) {
         block: commitBlock(state.task, print),
         wants: commitWants(state.task, print),
         task: state.task,
+        waived: state.task ? state.task.stopAsked : !!state.waived,
       };
     });
-    const loose = await looseness($, dir, command, !!judged.task?.stopAsked);
+    const loose = await looseness($, dir, command, judged.waived);
     const wants = loose.docs ? [] : judged.wants;
     const block = [loose.docs ? undefined : judged.block, loose.block]
       .filter(Boolean)

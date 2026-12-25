@@ -244,6 +244,7 @@ export async function flowPrompt(
   readTurn();
   loose = []; // a check of an earlier turn ran on code that turn's end already judged
   await load($);
+  state.waived = undefined; // one turn only
   // A pending readiness block waits for one short prompt, the go-ahead ("ja, bouwen"), and no
   // longer: a request of its own (a command too) starts a task the block was not written for.
   if (
@@ -278,6 +279,7 @@ export async function flowPrompt(
       ctx: await contextNow($),
     });
   state.task = step.task;
+  state.waived = !step.task && policy.onlySkip(text);
   // A task the prompt opened starts from the session root, whatever the last one was judged by.
   if (
     state.task &&
@@ -626,6 +628,7 @@ export async function resetFlow($: EngineInterface) {
     await log($, endEntry(state.task, "reset", await $.clock.now()));
   state.task = undefined;
   state.last = undefined;
+  state.waived = undefined;
   pendingBlock = undefined;
   loose = [];
   promptPrint = undefined;
