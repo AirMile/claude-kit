@@ -13,6 +13,8 @@ export const MAX_WAIT_MS = 5 * 60_000; // then it runs beside the other one
 // (a watcher) must not cost every other check its longest wait all day.
 export const MAX_HOLD_MS = 30 * 60_000;
 export const TELL_MS = 5_000; // a shorter wait is not worth a word
+export const SLOW_MS = 2 * 60_000; // a test suite whose latest runs all took this long gets a hint
+export const HINT_MS = 7 * 24 * 60 * 60_000; // at most one hint per project in this time
 
 export type Runs = { ms: number[]; at: number }; // one check's latest runs, and the last one's time
 
@@ -110,6 +112,34 @@ export function slotNote(s: Slot): string | undefined {
     ? `kit queue: this check first waited ${spent(s.waited)} for another heavy check on this machine${by}; that is not its own run time.`
     : undefined;
 }
+
+// A project's own test script (`tools/test.sh`): the script that runs, never an argument of a
+// playtest or an eval (`fixtures/test.json`).
+const TEST_SCRIPT =
+  /^(?:(?:\S*\/)?(?:sh|bash|zsh|node|python[\d.]*)\s+)?(?:\S*\/)?tests?(?:[-_.]\w+)*\.\w+(?=\s|$)/i;
+
+// The project whose test suite keeps taking long, by the key of queueKey; undefined: no hint.
+// Every kept run has to be long: one slow run may be a busy machine. Every part has to be a test:
+// the time is that of the whole chain, so in `build && test` the build may be the slow one.
+export function slowSuite(
+  key: string,
+  runs: Runs | undefined,
+): string | undefined {
+  const at = key.indexOf(": ");
+  const tests = key
+    .slice(at + 2)
+    .split(" && ")
+    .every((own) => kindOf(own) === "test" || TEST_SCRIPT.test(own));
+  return tests &&
+    runs &&
+    runs.ms.length >= KEEP_RUNS &&
+    runs.ms.every((ms) => ms >= SLOW_MS)
+    ? key.slice(0, at)
+    : undefined;
+}
+
+export const slowNote = (key: string, runs: Runs): string =>
+  `kit: the last ${runs.ms.length} runs of this test suite (${key}) took ${runs.ms.map(spent).join(", ")}. Tell the user so in one line at the end of your answer: \`/perf tests\` can look for the cause. Do not start it or change a test for it yourself, and go on running this suite as usual.`;
 
 // Where a command that went to the background writes; undefined: it ended with the call.
 export function backgroundFile(

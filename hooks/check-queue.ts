@@ -3,6 +3,7 @@ import type { CommandSpec, EngineInterface, On } from "claude-code";
 import { pruneChats } from "./chat-store";
 import {
   backgroundFile,
+  HINT_MS,
   isHeavy,
   MAX_CHECKS,
   MAX_HOLD_MS,
@@ -12,6 +13,8 @@ import {
   type Runs,
   type Slot,
   slotNote,
+  slowNote,
+  slowSuite,
   statusText,
   withRun,
 } from "./check-queue-policy";
@@ -25,6 +28,7 @@ const OFF = "kit:checkqueue-off";
 // One entry per check, not one for all: chats write at the same moment, and in a shared entry the
 // last writer drops the other's run (its check then starts beside this one, unknown).
 const RUNS = "kit:checkqueue-run:";
+const HINT = "kit:checkqueue-hint:"; // per project, when it was last told its suite is slow
 
 export const checkQueueCommand: CommandSpec = {
   name: "checkqueue",
@@ -169,6 +173,24 @@ async function backgroundDone($: EngineInterface, file: string) {
   }
 }
 
+// A word about a test suite that keeps taking long, once a week per project. A run in the
+// background is timed later, so its own time counts from the next run on.
+async function slowHint(
+  $: EngineInterface,
+  key: string,
+): Promise<string | undefined> {
+  const runs = await readRuns($, key);
+  const project = slowSuite(key, runs);
+  if (!runs || project === undefined) return undefined;
+  const now = await $.clock.now();
+  const told = (await $.store.get(HINT + project)) as
+    { at?: number } | undefined;
+  if (now - (told?.at ?? 0) < HINT_MS) return undefined;
+  await pruneChats($, HINT, HINT + project, MAX_CHECKS);
+  await $.store.set(HINT + project, { at: now });
+  return slowNote(key, runs);
+}
+
 export type Turn = {
   note?: string;
   // The check ended (`background`: its call did, the command goes on). Never throws.
@@ -221,9 +243,8 @@ export async function checkTurn(
 export function checkQueue(on: On) {
   on("tool.call", { tool: "Bash" }, async ($, e, next) => {
     const root = (await $.session.root().catch(() => undefined)) ?? "";
-    const turn = await checkTurn($, queueKey(e.command, root)).catch(
-      () => undefined,
-    );
+    const key = queueKey(e.command, root);
+    const turn = await checkTurn($, key).catch(() => undefined);
     if (!turn) return next(e);
     let ran;
     try {
@@ -237,8 +258,14 @@ export function checkQueue(on: On) {
       return ran;
     }
     await turn.done(backgroundFile(ran.result, ran.text));
-    return turn.note
-      ? { ...ran, context: [...(ran.context ?? []), turn.note] }
+    // Not to a subagent: the user would not read it, and the week would be used up.
+    const hint =
+      key && !e.agentId
+        ? await slowHint($, key).catch(() => undefined)
+        : undefined;
+    const notes = [turn.note, hint].filter((note) => !!note) as string[];
+    return notes.length
+      ? { ...ran, context: [...(ran.context ?? []), ...notes] }
       : ran;
   });
 

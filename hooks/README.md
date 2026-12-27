@@ -97,6 +97,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   check's last three runs took 20 s; a Bash check or a `run_task` one waits at most 5 minutes, a
   background one keeps the slot until nothing writes its output, 30 minutes at most, so a watcher
   nobody ends does not cost every chat its longest wait; any failure lets the check run).
+  It also gives the hint about a slow test suite: its three latest runs all took 2 minutes, at most
+  once a week per project, a note to the model only (`slowSuite`, `slowHint`); it starts nothing.
   The slot is a local port held by the child process `hooks/check-queue.cjs` (+ test, real
   processes), so a dead chat frees it. Registered above flow: evidence starts after the wait.
   Not covered: a check nobody timed yet, Codex sessions, PowerShell, a terminal of the user's own;

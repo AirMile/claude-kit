@@ -746,7 +746,7 @@ engine already has; where nothing can be measured it says what is missing and ch
 
 For a test suite it also proves that the same tests still run and that each changed one can still
 fail. Fewer repeats, smaller cases or a quick and a full suite apart are your choice. You start it
-yourself: it changes tests and needs a quiet machine, so no hook does it for you.
+yourself: it changes tests and needs a quiet machine, so kit only tells you when a suite stays slow.
 
 For a website that is heavy to draw (animation, glass, video, WebGL) it has its own script,
 `scripts/gpu-cost.js`: GPU work at rest, with the mouse and while scrolling, and a pixel comparison.
@@ -1337,7 +1337,8 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   at most 5 minutes and then runs anyway, a chat that crashes frees its place by itself, and a
   background command keeps its place for 30 minutes at most. The chat hears how long it waited. `/checkqueue off` switches it off for every chat, `/checkqueue on`
   back on, `/checkqueue status` lists the heavy checks. Checks you start in your own terminal or
-  that a Codex session runs do not queue.
+  that a Codex session runs do not queue. A test suite whose last three runs all took 2 minutes or
+  more gets one line about it, at most once a week per project, that points to `/perf tests`.
 - **Delegation**: where `mcp__kit__delegate` runs a piece of work follows the Claude plan
   (`/mode plan`). On Max ChatGPT is the small plan, so GPT only takes what needs another model
   family (the riskiest review) or what you ask it for; on Pro both subscriptions share the work:

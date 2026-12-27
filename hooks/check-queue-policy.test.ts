@@ -8,7 +8,9 @@ import {
   queueKey,
   readSlot,
   type Runs,
+  SLOW_MS,
   slotNote,
+  slowSuite,
   statusText,
   withRun,
 } from "./check-queue-policy";
@@ -97,6 +99,39 @@ test("a background run is told by its id, its output file by the answer", () => 
   });
   expect(backgroundFile({ backgroundTaskId: "b1" }, "")).toEqual({});
   expect(backgroundFile({ stdout: text }, text)).toBe(undefined);
+});
+
+test("only a test suite that is long every time counts as slow", () => {
+  const long = { ms: Array(KEEP_RUNS).fill(SLOW_MS), at: 1 };
+  const of = (own: string) =>
+    slowSuite(queueKey(own, "/p/app") ?? "no: check", long);
+  for (const own of [
+    "npm test",
+    "tools/.venv/bin/pytest tools/tests",
+    "cargo test",
+    "scripts/test.sh",
+    "bash tools/test.sh",
+    "npx vitest run && npx playwright test",
+  ])
+    expect(of(own)).toBe("app");
+  for (const own of [
+    "npm run build",
+    "tools/playtest.sh 50",
+    "scripts/check-boot.sh",
+    "claude plugin eval .",
+    "python tests/data/make.py",
+    "tools/playtest.sh --scenario fixtures/test.json",
+    "node scripts/eval.js data/test.jsonl",
+    "claude plugin eval evals/test.json",
+    "npm run build && npm test",
+  ])
+    expect(of(own)).toBe(undefined);
+  const key = "app: npm test";
+  expect(slowSuite(key, undefined)).toBe(undefined);
+  expect(slowSuite(key, { ms: long.ms.slice(1), at: 1 })).toBe(undefined);
+  expect(
+    slowSuite(key, { ms: [...long.ms.slice(1), SLOW_MS - 1], at: 1 }),
+  ).toBe(undefined);
 });
 
 test("status names the switch and the heavy checks", () => {

@@ -235,6 +235,74 @@ test("a check in the background keeps the slot until nothing writes its output",
   expect(h.open).toBe(0);
 });
 
+const DAY = 24 * 60 * 60_000;
+const slow = { [NPM]: { ms: [200_000, 200_000, 200_000], at: 1 } };
+
+test("a suite that is slow every time is told once a week per project", async ($, on) => {
+  helper(on);
+  const w = world(on, {}, undefined, () => (w.later(200_000), ""));
+  expect(contextOf(await bash($, "npm test"))).not.toContain("/perf tests");
+  expect(contextOf(await bash($, "npm test"))).not.toContain("/perf tests");
+  expect(contextOf(await bash($, "npm test"))).toContain("/perf tests");
+  expect(contextOf(await bash($, "npm test"))).not.toContain("/perf tests");
+  w.later(6 * DAY);
+  expect(contextOf(await bash($, "npm test"))).not.toContain("/perf tests");
+  w.later(DAY);
+  expect(contextOf(await bash($, "npm test"))).toContain("/perf tests");
+});
+
+test("a slow suite that goes to the background is told too, by its earlier runs", async ($, on) => {
+  helper(on);
+  const w = world(on, { ...slow });
+  w.other.run = (argv) =>
+    argv[2] === "writers" ? new Promise(() => {}) : undefined;
+  w.other.bash = () => ({
+    result: { stdout: "", stderr: "", backgroundTaskId: "b1" },
+    text: "Command was moved to the background (ID: b1). Output is being written to: /t/tasks/b1.output. You will be notified",
+  });
+  expect(contextOf(await bash($, "npm test"))).toContain("/perf tests");
+});
+
+test("the wait and the slow suite are told together; a full store loses no result", async ($, on) => {
+  helper(on, { line: '{"slot":"busy","waited":300000}' });
+  const w = world(on, { ...slow }, undefined, () => (w.later(200_000), ""));
+  const told = contextOf(await bash($, "npm test"));
+  expect(told).toContain("beside it");
+  expect(told).toContain("/perf tests");
+  Object.defineProperty(w.store, "kit:checkqueue-hint:app", {
+    get: () => undefined,
+    set: () => {
+      throw new Error("full");
+    },
+  });
+  const ran = await bash($, "npm test");
+  expect((ran as { deny?: string }).deny).toBe(undefined);
+  expect(contextOf(ran)).toContain("beside it");
+  expect(contextOf(ran)).not.toContain("/perf tests");
+});
+
+test("a subagent's run is not told and leaves the week to the chat", async ($, on) => {
+  helper(on);
+  const w = world(on, { ...slow }, undefined, () => (w.later(200_000), ""));
+  const own = await $.tool.call({
+    tool: "Bash",
+    command: "npm test",
+    agentId: "a1",
+  } as never);
+  expect(contextOf(own)).not.toContain("/perf tests");
+  expect(contextOf(await bash($, "npm test"))).toContain("/perf tests");
+});
+
+test("no word about a slow suite with the queue off or inside another check", async ($, on) => {
+  const o = { mark: "another-chat" as string | undefined };
+  helper(on, o);
+  const w = world(on, { ...slow });
+  expect(contextOf(await bash($, "npm test"))).not.toContain("/perf tests");
+  o.mark = undefined;
+  w.store["kit:checkqueue-off"] = true;
+  expect(contextOf(await bash($, "npm test"))).not.toContain("/perf tests");
+});
+
 test("a check started by a chat that is itself a check does not wait for it", async ($, on) => {
   const h = helper(on, { mark: "another-chat" });
   world(on, { ...heavy });
