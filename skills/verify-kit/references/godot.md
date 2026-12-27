@@ -90,12 +90,13 @@ No files: both are the game's own. Look at what it needs first.
   reach, the first second dropped, then the middle and the worst 1% of frame times against a limit.
   Finding the cause of a slow frame is `/perf`.
 - **speed, the first time**: the run above misses the freeze when an effect is drawn for the first time
-  ever and its shader still has to be made, because earlier runs left it on disk (one game: up to 3.4 s,
-  0.05 s from then on). In a copy outside the project, give `config/name` a name never used before, so
+  ever and its shader still has to be made, because earlier runs left it on disk (one game: 0.2 to
+  0.8 s, 0.05 s from then on). In a copy outside the project, give `config/name` a name never used before, so
   that `user://shader_cache` starts empty; start every effect once and print the worst frame of each;
   then run it again, warm. `--embedded -d` is precise enough here. Red: an effect far slower than in
   the warm run and above the freeze the user accepts. macOS keeps shaders outside that folder too, so
   the size differs per run, and a run in which nothing was slower was not cold: it proves nothing.
+  Repeat both runs: a stall that moves to another effect or also comes warm is another program on the GPU.
   Remove the copy and its `user://` folder afterwards.
 - **play, skilled**: simulated players of a few levels through the same input path as a person, fixed
   seeds, many runs in parallel processes, win or survival rates in a table. It compares versions; it
