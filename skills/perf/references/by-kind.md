@@ -60,3 +60,37 @@ engine already has, and look up the current flags in its docs.
 - **Usual causes**: reading the same file again and again, starting a process per item, a search
   through a list inside a loop, everything in memory instead of in pieces, no incremental build.
 - **Beware**: the first run fills the disk cache. Compare warm with warm.
+
+## Test suite
+
+- **Number**: wall-clock time and processor time (user + system), both: one can halve while the
+  other stays. Less processor time in the same wall time is "lighter", never "faster". Then the time
+  per test and per file, with start-up, collecting and set-up apart from the tests themselves.
+- **Workload**: the exact `Test` command of the project, with its own number of processes. For the
+  pairs of one test or file: one process, fixed seed. A `kit queue:` note that the run went beside
+  another check → throw that run away.
+- **Tools**: the runner's list of slowest tests (`pytest --durations=25`; the
+  JSON report of `vitest` holds the time per test), the language's profiler on one slow test.
+  Nothing stands out → it is the set-up of every file: run one empty test.
+- **Look back first**: `git log` for an earlier speed-up and what it left alone on purpose. Slow
+  again since → name the tests that were added; they often share one cause.
+- **Usual causes**: a heavier environment than the file needs (a simulated browser for plain
+  logic), the same data or result built again for every test, real waiting, a process, network or
+  database per test, the whole app imported in every file, more processes than cores, and slow code
+  under test: that is a find for the product, not something to hide in the test.
+- **Fixes, cheapest first**: the light environment as the default and the heavy one per file; share
+  what is only read (once per file or run; what a test changes stays its own); wait for the event or
+  a fake clock instead of the time. More processes shorten the wait but not the load, and other work
+  runs on the machine too: the user's choice.
+- **The user's choice**: fewer repeats in a test of chance (say how often it would then miss a real
+  fault and cry wolf), a smaller case, a quick and a full suite apart. Never decided here.
+- **Same tests**: the list of test names before and after is the same, and so are the numbers
+  passed, failed and skipped. Compare the lists, not the totals.
+- **Can still fail**: for every changed test or shared set-up, break what it guards in the code, see
+  it red for that reason, put it back. Still green → look for a second guard before calling the test
+  empty. Another environment for many files → do this for one test of each kind, and look for tests
+  that check nothing without the old one. Something is shared now → also run the file in another order
+  and one of its tests alone.
+- **Beware**: an old copy in a worktree may load the new code (an editable install, a linked
+  `node_modules`) or skip tests because ignored data is missing there: check which files it loads and
+  the number skipped. Files under `Protected:` in `AGENTS.md` → ask before changing them.

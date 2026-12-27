@@ -1,7 +1,7 @@
 ---
 name: perf
-description: Find and cut what makes software slow or heavy while it runs - a game, website, app, service or script - by measuring one cause at a time and proving that nothing else changed. Use when something stutters, drops frames, lags, responds slowly, takes too long, eats memory, heats the laptop or spins the fan, and with /perf [target]. Not for a website's load time or Lighthouse score (/audit), nor for a redesign.
-argument-hint: "[scene, page, screen, endpoint or command | nothing: the whole project]"
+description: Find and cut what makes software slow or heavy while it runs - a game, website, app, service, script or test suite - by measuring one cause at a time and proving that nothing else changed. Use when something stutters, drops frames, lags, responds slowly, takes too long, eats memory, heats the laptop or spins the fan, when tests take too long, and with /perf [target]. Not for a website's load time or Lighthouse score (/audit), a failing test, tidying tests, nor a redesign.
+argument-hint: "[scene, page, screen, endpoint or command | tests | nothing: the whole project]"
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/gpu-cost.js" *)
 ---
 
@@ -13,8 +13,8 @@ that runs; how to measure depends on the kind:
 
 - **A website that is heavy to draw** (stutter, fan, animation, glass, video, WebGL) →
   [references/web-drawing.md](references/web-drawing.md): its own script, phases and fixes.
-- **Everything else** (game, desktop or phone app, service, script, slow code in a web page) →
-  [references/by-kind.md](references/by-kind.md): what to measure, the workload, the usual causes.
+- **Everything else** (game, desktop or phone app, service, script, test suite, slow code in a web
+  page) → [references/by-kind.md](references/by-kind.md): what to measure, the workload, the usual causes.
 
 Read the one that fits before the first measurement. A browser game: its frame time goes by
 `by-kind.md`, what its canvas costs the graphics chip at rest by `web-drawing.md`.
@@ -51,6 +51,8 @@ Run the unchanged version at least five times. Write down the middle value, the 
 1% or 5% of frames or requests, where stutter lives) and the spread: that spread is the noise. A
 profiler slows things down, so use it to find the place and not as the number.
 
+A run that takes over a minute: twice is enough here, § 5 says how to prove the gain.
+
 A goal comes from the user or the platform (60 frames per second is 16.7 ms per frame). Already
 within it → say so and stop.
 
@@ -80,7 +82,8 @@ In this order, stopping as soon as it is enough:
 One hypothesis per change, measured before the next one against the last version that won, not
 against the original: a change that loses would hide behind the gain of the one before. A change
 that does not win goes back out. Never win by lowering the quality for everyone, by skipping a
-check or a safety limit, or by making the workload easier.
+check, a test or a safety limit, or by making the workload easier
+(what a test suite may trade is the user's choice: by-kind.md).
 
 After three changes that did not win, stop and report what was ruled out.
 
@@ -91,6 +94,9 @@ On the final version:
 - **Faster**: only the original and the final version, in turns (old, new, new, old …) in one
   session, at least six runs each. A gain counts when it is larger than the noise and the new one
   wins in at least five of six pairs; anything else is "no difference shown", not "a small gain".
+- **A run over a minute**: do those six pairs on the changed part alone (the changed tests, one
+  stage of the job), then the whole once, old and new. Report the whole as one run, not as proof.
+  The change touches everything → pair a fixed sample of it instead.
 - **Nowhere worse**: the plain case, the slow end, and what the change traded away (memory for
   speed, start-up for smoothness). Worse anywhere → back, or the user's choice with both numbers.
 - **Same result**: the same output, or the same picture and motion; in a game the same play (speed,
