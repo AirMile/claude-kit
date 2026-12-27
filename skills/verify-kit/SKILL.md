@@ -40,8 +40,8 @@ bare `/verify-kit` goes on to 2.
 
 Recommend the steps worth adding now, in the order of the table, and no more: `start` and `rules`
 for every project; `looks` once there is something to see; `speed` and `play` only when the user has
-a question they answer ("is this fair", "does it stutter"). Ask once which to add (the
-recommendation first), unless the request already names them.
+a question they answer ("is this fair", "can it get stuck", "does it stutter"). Ask once which to
+add (the recommendation first), unless the request already names them.
 
 **A check that works stays.** Never replace or reformat it. A weak one → propose the smallest fix in
 that file. Moving a project with its own working scripts to the recipe only when the user asks.

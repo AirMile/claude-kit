@@ -89,9 +89,24 @@ No files: both are the game's own. Look at what it needs first.
   screen: ask before running it) with vsync off and `Engine.max_fps = 0`, the heaviest scene the game can
   reach, the first second dropped, then the middle and the worst 1% of frame times against a limit.
   Finding the cause of a slow frame is `/perf`.
-- **play**: simulated players of a few levels through the same input path as a person, fixed seeds,
-  many runs in parallel processes, win or survival rates in a table. It compares versions; it says
-  nothing about fun. Wait for each process apart (`wait $pid`), or a crashed one goes unnoticed.
+- **speed, the first time**: the run above misses the freeze when an effect is drawn for the first time
+  ever and its shader still has to be made, because earlier runs left it on disk (one game: up to 3.4 s,
+  0.05 s from then on). In a copy outside the project, give `config/name` a name never used before, so
+  that `user://shader_cache` starts empty; start every effect once and print the worst frame of each;
+  then run it again, warm. `--embedded -d` is precise enough here. Red: an effect far slower than in
+  the warm run and above the freeze the user accepts. macOS keeps shaders outside that folder too, so
+  the size differs per run, and a run in which nothing was slower was not cold: it proves nothing.
+  Remove the copy and its `user://` folder afterwards.
+- **play, skilled**: simulated players of a few levels through the same input path as a person, fixed
+  seeds, many runs in parallel processes, win or survival rates in a table. It compares versions; it
+  says nothing about fun. Wait for each process apart (`wait $pid`), or a crashed one goes unnoticed.
+- **play, restless**: once a skilled bot gets to the end. The same bot, while random keys are pressed,
+  the game is paused, the player loses at bad moments, scenes are skipped and a second game starts in
+  the same process. One seed per process, `--headless --fixed-fps 60`, some cores left free, each
+  killed after a set real time: an endless loop never gets to a check of its own. Red on an error
+  line, on a run without its last line, and on no progress for a set game time (print the seed and the
+  last moments). Also red when the runs together never paused, lost or skipped: then a clean
+  result says nothing. It finds what a tidy bot never does, such as a pause that does not close.
 
 ## See it fail
 
@@ -104,6 +119,7 @@ No files: both are the game's own. Look at what it needs first.
 | no test files found (point the runner at an empty folder) | `test`: missing a passed test    |
 | a scenario without its method                           | `visual`: exited 2                 |
 | `await _fit()` out, in a Compatibility game on macOS    | `visual`: only 64x…                |
+| remove the line that closes the pause                   | `play`, restless: stuck, its seed  |
 
 ## Traps
 
@@ -114,5 +130,8 @@ No files: both are the game's own. Look at what it needs first.
   outlives a scene: release it. A connected controller cannot be faked headless.
 - In a script started with `-s` an autoload has no global name ("Identifier not found"): use
   `root.get_node("Name")`.
+- "resources still in use at exit": a sound still played at quit. Stop them all, wait 0.15 s of real time
+  and let two frames pass before `quit()`. Under `--fixed-fps` that wait is `OS.delay_msec(150)`: the
+  mixer runs in real time, so a timer is far too short.
 - A check plays with the real `user://` folder: the player's save and settings show up in the
   picture and can be overwritten. Give the game another save path in the scenario.
