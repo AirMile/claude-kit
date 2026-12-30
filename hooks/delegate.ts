@@ -17,6 +17,7 @@ import {
 } from "./flow";
 import { gptOn } from "./codex-run";
 import { parseReview } from "./flow-evidence";
+import { planOutcome } from "./plan-gate-policy";
 import { planHold, planRan, planWaits } from "./plan-gate";
 import { noteNoFamily, standInAsk, takeNoFamily } from "./stand-in";
 import { STAND_IN_MARK } from "./stand-in-policy";
@@ -32,7 +33,7 @@ import {
 export { gptCommand } from "./gpt-command";
 
 // mcp__kit__delegate: this chat hands a self-contained piece of work to GPT (a V3 review, a
-// model the user names, and on Claude Pro the rest too) or to a Claude subagent
+// model the user names, other reviews and plans while it has the room, on Claude Pro the rest too) or to a Claude subagent
 // (delegate-policy.ts picks). A GPT route runs here through the Codex CLI and returns
 // only Codex's final message and the files that changed: its whole run (every command and its
 // output) stays in Codex's own session file. A Claude route returns how to run it with the Agent
@@ -40,6 +41,7 @@ export { gptCommand } from "./gpt-command";
 // side (its catalog, the ChatGPT meters, a run) is codex-run.ts.
 
 const TOOL = "mcp__kit__delegate";
+export const WHY = "Why this model: "; // the line read-watch.ts logs the reason from
 const MAX_ANSWER = 6000;
 const WRITES: readonly Role[] = ["build", "build+"];
 
@@ -49,8 +51,8 @@ export const delegateTool: ToolSpec = {
     "kit: hand a self-contained piece of work to another model family or a Claude subagent. Roles: " +
     "review (the uncommitted changes; author: who wrote them), plan (a blind second plan: never " +
     "include your own), search (find code), research (read and weigh) and build. On Claude Max GPT " +
-    "(Codex) takes only the review of a V3 task, the rest stays on Claude (for build: make the " +
-    "change here); on Pro GPT takes them all while ChatGPT's limits have room. The brief stands alone: goal, " +
+    "(Codex) takes the review of a V3 task; other reviews and plans go to GPT or a fresh Claude, " +
+    "whichever plan has more room; the rest stays on Claude (for build: make the change here); on Pro GPT takes them all while ChatGPT's limits have room. The brief stands alone: goal, " +
     "constraints, files, checks to run. family: a GPT model the user asked for by name (sol, " +
     "terra, luna, astra), which then runs any role. GPT has no room for a V3 review, or on Pro " +
     "for a plan the gate waits on: kit asks the user whether a Claude model stands in, and says what to run on " +
@@ -162,12 +164,30 @@ async function delegate(
     if (input.role === "review")
       await flowReviewEnd($, start, "gpt", run.answer, run.error);
     const head = `GPT ${info.name} (${input.role}, ${info.sandbox}, effort ${info.effort})`;
-    if (run.error && !run.answer)
-      return `${head} failed: ${run.error}\nSay why to the user, then do it here or on Claude.${input.role === "review" ? CLAUDE_REVIEW : ""}`;
+    const chosen = r.why ? `${WHY}${r.why}` : "";
+    // A plan the pace gave to GPT (r.why: Max only) that does not count: the Claude plan that does.
+    const claudePlan = async () => {
+      if (input.role !== "plan" || !r.why) return "";
+      const other = await routeDelegation($, { ...input, noGpt: true });
+      return other.provider === "claude"
+        ? `Say why to the user. ${claudeAnswer(other.r, "GPT gave no whole plan", input.role)}`
+        : "";
+    };
+    if (run.error && !run.answer) {
+      return [
+        `${head} failed: ${run.error}`,
+        chosen,
+        (await claudePlan()) ||
+          `Say why to the user, then do it here or on Claude.${input.role === "review" ? CLAUDE_REVIEW : ""}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+    }
     const answer = run.answer.trim();
-    return [
+    const text = [
       `${head}${run.error ? ` ended with: ${run.error}` : " finished"} · ${run.commands} commands` +
         (run.thread ? ` · thread ${run.thread}` : ""),
+      chosen,
       changedLines(writes, files),
       "--- final message ---",
       answer.length > MAX_ANSWER
@@ -186,6 +206,9 @@ async function delegate(
     ]
       .filter(Boolean)
       .join("\n");
+    const instead =
+      input.role === "plan" && !planOutcome(text) ? await claudePlan() : "";
+    return instead ? `${text}\nThis plan does not count. ${instead}` : text;
   } finally {
     if (writes) releaseWriter();
   }

@@ -5,6 +5,14 @@ Why: <reason> · Rejected: <alternative + why not> · Superseded by: <link or �
 
 # Decisions
 
+## 2026-12-30 · On Claude Max the plan with more room gives the review or second plan
+Why: every review below V3 and every second plan went to Fable whatever its week said (252 of 388
+in 8 days went to Claude), while kit only showed that limit; use minus the time gone by in the week
+slows either plan down by itself, and 70%/75% of ChatGPT's windows stays the ceiling so V3 keeps
+room · Rejected: more to GPT by a fixed share (ChatGPT Plus ran out that way before 22 December);
+Astra for all heavy reviews (a review session took about 6 points of its week) ·
+Superseded by: —
+
 ## 2026-12-25 · An automatic compaction keeps the last steps; the summary stays Claude Code's
 Why: in the 25 steps after one the chat read 15 known files again (8.5 at other moments), mostly
 from its last steps, while the dialogue between two is about 2k tokens · Rejected: a summarizer of
@@ -42,7 +50,8 @@ Why: ChatGPT Plus ran out before Claude Max; in 8 days 84 reviews and 62 second 
 GPT's use, while about 8% of tasks ask for V3 from the start. Below V3 the worth is in the fresh
 context, not the family · Rejected: GPT off (V3 would lose its other family); GPT plans for V3 work
 (its review still catches a wrong design, and the rule stays one line); asking the user per plan (the stand-in dialog on
-every heavy request); the same on Pro (there Claude is the small plan) · Superseded by: —
+every heavy request); the same on Pro (there Claude is the small plan) ·
+Superseded by: 2026-12-30 (by room)
 
 ## 2026-12-22 · A script watches the agent environment; the backlog plans the tidying
 Why: `/setup` could repair drift but nobody re-ran it, so `check-env.cjs` says so at session start

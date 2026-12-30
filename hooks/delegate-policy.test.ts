@@ -70,7 +70,7 @@ test("a large build and Astra need more room than a Sol review", async () => {
   expect(runCost("build", "astra")).toBe(25);
 });
 
-test("on Max Claude does all but a V3 review; on Pro GPT gives every review and plan", async () => {
+test("on Max Claude searches, researches and builds; on Pro GPT gives every review and plan", async () => {
   expect(route(at({ role: "search" }))).toMatchObject({
     provider: "claude",
     model: "sonnet",
@@ -84,17 +84,22 @@ test("on Max Claude does all but a V3 review; on Pro GPT gives every review and 
     expect(route(at({ role }))).toEqual({
       provider: "none",
       reason:
-        "Claude does this itself; GPT is for a V3 review or a model you name: do it here",
+        "Claude does this itself; GPT is for reviews, second plans or a model you name: do it here",
     });
-  // With room or without, GPT on or off: the same fresh Claude.
-  for (const over of [{}, { gptOn: false }, { gpt: undefined }]) {
+  // Claude's week unread, GPT off or Codex missing: a fresh Claude (by room: pace.test.ts).
+  const unread = "Claude's week could not be read";
+  for (const [over, out] of [
+    [{}, `${unread}, ChatGPT's week is 34 behind the time gone by`],
+    [{ gptOn: false }, `GPT is off in the band; ${unread}`],
+    [{ gpt: undefined }, `Codex is not available here; ${unread}`],
+  ] as const) {
     expect(route(at({ role: "review", ...over }))).toEqual({
       provider: "claude",
       model: "fable",
       effort: "high",
       subagentType: "general-purpose",
       writes: false,
-      why: "below V3 a fresh Claude reviewer is enough",
+      why: out,
     });
     expect(route(at({ role: "plan", ...over }))).toEqual({
       provider: "claude",
@@ -102,7 +107,7 @@ test("on Max Claude does all but a V3 review; on Pro GPT gives every review and 
       effort: "high",
       subagentType: "Plan",
       writes: false,
-      why: "a fresh Claude plans blind",
+      why: out,
     });
   }
   expect(route(at({ role: "review", risky: true })).provider).toBe("gpt");

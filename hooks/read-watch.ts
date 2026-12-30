@@ -1,5 +1,6 @@
 import type { On } from "claude-code";
 
+import { picked } from "./flow-log";
 import { log } from "./flow-store";
 import { countRead, isExplore, readBudget } from "./read-budget";
 
@@ -83,6 +84,7 @@ export function readWatch(on: On) {
           text: e.role ?? "unknown",
           provider,
           outcome,
+          ...picked(result),
           durationMs: ended - started,
         });
         return ran;

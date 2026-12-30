@@ -29,6 +29,7 @@ import {
   noteClaudeLimits,
   noteGptMeters,
 } from "./delegate-balance";
+import { fableCached, readFable } from "./fable-usage";
 import { getPlan } from "./plan";
 
 export const threads = new Map<string, Family>();
@@ -69,6 +70,7 @@ export type RoutingInput = {
   family?: Family;
   thread?: string;
   strict?: boolean; // the limits bind a named family too
+  noGpt?: boolean; // GPT just failed at it: the Claude side of the route
 };
 export type GptRoute = Extract<Route, { provider: "gpt" }> & {
   role: Role;
@@ -116,21 +118,31 @@ export async function routeDelegation(
   const gpt = st.argv && !st.error ? st.limits : undefined;
   noteGptMeters(on, gpt, now, st.at);
   // A V3 task's review takes the strongest other family, and no Claude stand-in.
-  const risky =
-    input.role === "review" &&
-    (await flowGateLevel($).catch(() => 0)) >= 3;
+  const level =
+    input.role === "review" ? await flowGateLevel($).catch(() => 0) : 0;
+  const risky = level >= 3;
+  const plan = await getPlan($);
+  // Fable's own week weighs in where Claude Max may take it (read at most every 10 minutes).
+  const paced =
+    plan === "max" &&
+    !family &&
+    OTHER_FAMILY.includes(input.role) &&
+    (!risky || input.author === "gpt");
+  if (paced) await readFable($);
   const r = route({
     role: input.role,
     author: input.author,
     family,
     strict: input.strict,
     continues: family ? undefined : (known ?? (risky ? undefined : lost)),
+    heavy: level === 2,
     risky,
-    gptOn: on,
+    gptOn: on && !input.noGpt,
     models: newest(st.models, await pins($)),
     gpt,
-    plan: await getPlan($),
+    plan,
     claude,
+    fable: paced ? fableCached() : undefined,
     now,
   });
   if (r.provider === "none") return r;

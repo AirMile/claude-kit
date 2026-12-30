@@ -76,7 +76,7 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
 - **Plan gate**: the plan gate (`hooks/plan-gate.ts` on the pure `hooks/plan-gate-policy.ts`: a
   heavy change request or a council holds its first source edit (Edit/Write/NotebookEdit, also
   subagents'), `run_task` and a writing delegate until a blind `mcp__kit__delegate` role plan ran
-  after the last edit (on Max a fresh Claude subagent's, recorded by `hooks/flow-agents.ts`; on Pro
+  after the last edit (on Max GPT's or a fresh Claude subagent's, that one recorded by `hooks/flow-agents.ts`; on Pro
   GPT's: GPT not set up counts, none with room makes kit ask about a Claude stand-in, below), waived by the user's "skip second opinion", `/plangate off | observe`
   per project (observe logs `plan-observe`))
 - **Stand-in**: no other family with room for a V3 review or, on Pro, a plan the gate waits on → kit asks
@@ -84,7 +84,8 @@ Only `register.tsx` registers events; `$` never crosses an import (the validator
   `hooks/stand-in-policy.ts`); on yes a Claude subagent (opus or fable, no fork, started after the
   yes: stamped at spawn in `hooks/flow-agents.ts`) counts as that plan or review
 - **Delegate**: `mcp__kit__delegate` (`hooks/delegate.ts` on the pure `hooks/delegate-policy.ts`:
-  a V3 review and a named model to GPT, on Claude
+  a V3 review and a named model to GPT, on Claude Max the other reviews and second plans to the
+  plan with more room for its week by the pure `hooks/pace.ts` (Sol, Astra, Fable or Opus), on Claude
   Pro every review, second plan, research and building too, within ChatGPT's limits (`hooks/gpt-limits.ts`), the newest GPT
   model per family; the Codex side, its catalog, the ChatGPT meters, the GPT switch and a run, in
   `hooks/codex-run.ts`; `/gpt` command in `hooks/gpt-command.ts`; its GPT run, route and writer lock

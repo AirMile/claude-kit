@@ -10,8 +10,8 @@ import { labelAnswer } from "./label-fixture";
 import { LABELS } from "./model-policy";
 import { STAND_IN_MARK } from "./stand-in-policy";
 
-// Claude Max, GPT on with room: a fresh Claude subagent gives the second plan and a review below
-// V3, without a question to the user and without a GPT run.
+// Claude Max, the pace on Claude's side (its week unread, or GPT off): a fresh Claude subagent
+// gives the second plan and a review below V3, without a question to the user and without a GPT run.
 type T$ = Parameters<TestBody>[0];
 
 function setup(on: On, store: Record<string, unknown> = {}) {
@@ -141,6 +141,7 @@ for (const gateV of [2, 3] as const)
   test(`on Max a review at V${gateV} ${gateV === 2 ? "is a fresh Claude's and counts" : "stays GPT's; Claude's does not count"}`, async ($, on) => {
     const { w, asked, spawn } = setup(on, {
       flowTasks: { s1: reviewed(gateV) },
+      ...(gateV === 2 ? { gpt: false } : {}), // else the pace gives it to GPT (pace.test.ts)
     });
     const out = await delegate($, { role: "review", brief: "Review it." });
     expect(w.spawned.length).toBe(gateV === 2 ? 0 : 1);

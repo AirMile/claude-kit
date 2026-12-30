@@ -20,6 +20,7 @@ export function world(
     events?: string[]; // what Codex writes on stdout
     clean?: boolean; // the worktree is unchanged after the run
     fullAfter?: number; // ChatGPT's 5h window reads full after this many runs
+    week?: { claude: number; fable?: number }; // Claude's week and its Fable part, 100h left
     usage?: { fails: boolean }; // Claude's week reads 0% used, until the read fails
     brokenKey?: string; // reading this store key fails
     brokenWrite?: string; // writing this store key fails
@@ -29,6 +30,7 @@ export function world(
   const store: Record<string, unknown> = { plan: "max", ...opts.store };
   let gitCalls = 0;
   let statusReads = 0;
+  let fableReads = 0;
   on("session.root", async () => ({ value: "/p/app" }));
   on("ui.notice", async () => ({ value: undefined }));
   on("clock.now", async () => ({ value: NOW }));
@@ -50,7 +52,15 @@ export function world(
         rateLimits: [
           { kind: "five_hour", percentUsed: 20, resetsAt: later(3) },
           // a week that has 100h of its 168 left: 0% used is 40 behind
-          ...(opts.usage
+          ...(opts.week
+            ? [
+                {
+                  kind: "seven_day",
+                  percentUsed: opts.week.claude,
+                  resetsAt: later(100),
+                },
+              ]
+            : opts.usage
             ? [{ kind: "seven_day", percentUsed: 0, resetsAt: later(100) }]
             : []),
         ],
@@ -58,6 +68,24 @@ export function world(
     };
   });
   on("process.run", async (_$, e) => {
+    if (e.argv.includes("/usage")) {
+      fableReads++;
+      return {
+        value: {
+          exitCode: 0,
+          isStdoutTruncated: false,
+          isStderrTruncated: false,
+          stdout: JSON.stringify({
+            num_turns: 0,
+            result:
+              opts.week?.fable === undefined
+                ? ""
+                : `Current week (Fable): ${opts.week.fable}% used · resets soon`,
+          }),
+          stderr: "",
+        },
+      };
+    }
     if (e.argv[0] === "node") {
       statusReads++;
       const status = opts.status ?? {
@@ -103,7 +131,7 @@ export function world(
       yield { stream: "stdout" as const, text: `${line}\n` };
     return { value: { code: 0, signal: null } };
   });
-  return { spawned, store, reads: () => statusReads };
+  return { spawned, store, reads: () => statusReads, fableReads: () => fableReads };
 }
 
 export async function delegate(

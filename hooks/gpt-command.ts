@@ -1,6 +1,8 @@
 import type { CommandSpec, EngineInterface } from "claude-code";
 
 import { FAMILIES, newest, type Family } from "./delegate-policy";
+import { fableCached, readFable } from "./fable-usage";
+import { pacePick } from "./pace";
 import { gptRefusal, runCost, shareRefusal } from "./gpt-limits";
 import { balanceMeters } from "./balance";
 import { getPlan } from "./plan";
@@ -50,7 +52,7 @@ function statusText(
   const room = (why: string | undefined) =>
     readable ? ` · room: ${why ? `no, ${why}` : "yes"}` : "";
   lines.push(
-    `GPT does: ${plan === "pro" ? "review and second plan (Sol; Astra for the riskiest review)" : "the review of a V3 task (Astra, else Sol) and what you ask a GPT model for"}` +
+    `GPT does: ${plan === "pro" ? "review and second plan (Sol; Astra for the riskiest review)" : "the review of a V3 task (Astra, else Sol), other reviews and second plans while its week has more room than Fable's, and what you ask a GPT model for"}` +
       room(gptRefusal(st.limits, now, runCost("review", "sol"))),
   );
   lines.push(
@@ -66,6 +68,18 @@ function statusText(
           )
       : "Claude Max: Claude searches, researches and builds",
   );
+  if (plan !== "pro") {
+    const next = pacePick({
+      heavy: false,
+      gptOut: hint ?? st.error,
+      gpt: st.limits,
+      has: (f) => models[f] !== undefined,
+      claude: balanceMeters().claude,
+      fable: fableCached(),
+      now,
+    });
+    lines.push(`Next second plan or review of a small change: ${next.to} (${next.why})`);
+  }
   lines.push(sync);
   return lines.join("\n");
 }
@@ -78,7 +92,7 @@ export async function gptCommandRun($: EngineInterface, e: { args: string }) {
     return {
       text:
         verb === "on"
-          ? "kit: GPT on, when ChatGPT has room: on Claude Max the review of V3 work, on Pro reviews, second plans, research and building."
+          ? "kit: GPT on, when ChatGPT has room: on Claude Max the review of V3 work and a share of the other reviews and second plans, on Pro reviews, second plans, research and building."
           : "kit: GPT off: no work goes to GPT unless you name a model.",
     };
   }
@@ -105,6 +119,7 @@ export async function gptCommandRun($: EngineInterface, e: { args: string }) {
       ),
     };
   }
+  if ((await getPlan($)) === "max") await readFable($);
   const st = await gptStatus($, true);
   return {
     text: statusText(

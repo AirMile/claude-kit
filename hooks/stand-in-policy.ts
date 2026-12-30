@@ -7,7 +7,7 @@ import type { Task } from "./flow-policy";
 // on their yes does a Claude subagent's plan count for the plan gate, or a Claude review at V3;
 // a no stands for the rest of the task (wait for room, or the waiver). The yes binds work that
 // starts after it: a stamp at spawn, never at the answer. On Claude Max a second plan is Claude's
-// by default (delegate-policy.ts): no question, the same mark and the same demands (freshEyes).
+// whenever GPT has less room (pace.ts): no question, the same mark and the same demands (freshEyes).
 
 export type StandInRole = "plan" | "review";
 export type Consent = { ok: boolean; at: number };

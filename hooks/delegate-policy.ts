@@ -1,10 +1,11 @@
 import { gptRefusal, runCost, shareRefusal } from "./gpt-limits";
 import type { Effort, Plan } from "./model-policy";
+import { claudeEyes, pacePick, type PaceInput } from "./pace";
 
 // Where a delegated piece of work runs: Claude, or GPT through Codex. On Claude Max
-// ChatGPT is the small plan, so GPT takes only what needs another model family: the review of a V3
-// task (Astra, else Sol) and any role on a model the user names (a council too); a fresh Claude
-// subagent gives the other reviews and the blind second plan. On Claude Pro GPT takes every review
+// GPT takes the review of a V3 task (Astra, else Sol) and any role on a model the user names (a
+// council too); the other reviews and the blind second plan go to the plan with the most room for
+// its week, GPT or a fresh Claude subagent (pace.ts). On Claude Pro GPT takes every review
 // and plan, and searching (Luna), research (Sol) and building (Terra, Sol) while ChatGPT has its
 // share of room, to spare Claude's limits. Pure: delegate.ts feeds it ChatGPT's meters and Codex's catalog. GPT models are
 // named by family and the newest version wins, so a new release is used without a code change; a
@@ -44,6 +45,7 @@ export type Route =
       effort: Effort;
       sandbox: Sandbox;
       review: boolean; // `codex review` of the uncommitted changes
+      why?: string; // the pace that chose it
     }
   | {
       provider: "claude";
@@ -140,7 +142,10 @@ function onClaude(role: Role, why: string): Route {
     : { provider: "none", reason: why };
 }
 
-function onGpt(role: Role, m: GptModel): Route {
+function onGpt(
+  role: Role,
+  m: GptModel,
+): Extract<Route, { provider: "gpt" }> {
   const { effort, writes } = GPT[role];
   return {
     provider: "gpt",
@@ -158,32 +163,49 @@ export type RouteInput = {
   family?: Family; // asked for by name: it wins
   strict?: boolean; // a named family must fit the limits too (run_task: it writes)
   continues?: Family; // a follow-up on a run kit picked the model for
+  heavy?: boolean; // a V2 task's review: Astra while ChatGPT is far behind its week
   risky?: boolean; // a V3 task's review: Astra when it fits, and only another family
   gptOn: boolean; // the GPT switch
   models: Partial<Record<Family, GptModel>>;
   gpt: Meters | undefined; // undefined: Codex is missing or not logged in
   plan?: Plan; // the Claude plan; Max when absent
-  claude?: Meters; // Claude's windows, weighed against ChatGPT's on Pro
+  claude?: Meters; // Claude's windows, weighed against ChatGPT's
+  fable?: number; // percent used of the weekly Fable limit (Max only)
   now: number;
 };
 
-// The plan's strongest Claude model (Fable bills extra on Pro): a fresh reviewer, and the
+// The plan's strongest Claude model (Fable bills extra on Pro): on Pro a fresh reviewer, and the
 // stand-in for another family (stand-in.ts).
 export const standInModel = (plan: Plan | undefined): "opus" | "fable" =>
   plan === "pro" ? "opus" : "fable";
 
-// A fresh Claude reviewer on the plan's strongest model.
+const paceOf = (i: RouteInput): PaceInput => ({
+  heavy: i.role === "review" && i.heavy === true,
+  gptOut: !i.gptOn
+    ? "GPT is off in the band"
+    : i.gpt === undefined
+      ? "Codex is not available here"
+      : undefined,
+  gpt: i.gpt,
+  has: (family) => i.models[family] !== undefined,
+  claude: i.claude,
+  fable: i.fable,
+  now: i.now,
+});
+
+// A fresh Claude reviewer: on Max Fable while its week has room, else Opus.
 function reviewer(i: RouteInput, why: string): Route {
   const picked = onClaude("review", why);
-  return picked.provider === "claude"
-    ? { ...picked, model: standInModel(i.plan) }
-    : picked;
+  if (picked.provider !== "claude") return picked;
+  if (i.plan === "pro") return { ...picked, model: standInModel(i.plan) };
+  const eyes = claudeEyes(paceOf(i));
+  return { ...picked, model: eyes.to, why: `${why}; ${eyes.why}` };
 }
 
 // A fresh Claude planner: blind, since it knows the brief alone.
-const planner = (i: RouteInput, why: string): Route => ({
+const planner = (model: "opus" | "fable", why: string): Route => ({
   provider: "claude",
-  model: standInModel(i.plan),
+  model,
   effort: "high",
   subagentType: "Plan",
   writes: false,
@@ -244,11 +266,19 @@ export function route(i: RouteInput): Route {
   }
   if (i.role === "review" && i.author === "gpt")
     return reviewer(i, "a review needs another family");
-  // Fresh context is what a second plan or a review below V3 needs; a follow-up keeps its thread.
-  if (i.plan !== "pro" && i.continues === undefined) {
-    if (i.role === "plan") return planner(i, "a fresh Claude plans blind");
-    if (i.role === "review" && !i.risky)
-      return reviewer(i, "below V3 a fresh Claude reviewer is enough");
+  // Fresh context is what a second plan or a review below V3 needs, whichever family gives it: the
+  // plan with room takes it. A follow-up keeps its thread.
+  if (
+    i.plan !== "pro" &&
+    i.continues === undefined &&
+    (i.role === "plan" || (i.role === "review" && !i.risky))
+  ) {
+    const { to, why } = pacePick(paceOf(i));
+    if (to === "sol" || to === "astra")
+      return { ...onGpt(i.role, i.models[to]!), why };
+    if (i.role === "plan") return planner(to, why);
+    const picked = onClaude("review", why);
+    return picked.provider === "claude" ? { ...picked, model: to } : picked;
   }
   // A follow-up that writes is a build: GPT's only where it shares the work.
   const writes = WRITE_ROLES.includes(i.role);
@@ -262,7 +292,7 @@ export function route(i: RouteInput): Route {
       ? shared(i, here)
       : onClaude(
           i.role,
-          `Claude does this itself; GPT is for a V3 review or a model you name: ${here}`,
+          `Claude does this itself; GPT is for reviews, second plans or a model you name: ${here}`,
         );
   const fits = (f: Family) => i.models[f] !== undefined && !full(f);
   const family = i.continues ?? (i.risky && fits("astra") ? "astra" : "sol");

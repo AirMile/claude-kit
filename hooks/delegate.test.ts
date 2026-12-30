@@ -161,7 +161,7 @@ test("without Codex a plan and research go to Claude subagents", async ($, on) =
   });
   const out = await delegate($, { role: "plan", brief: "Plan the retries." });
   expect(w.spawned.length).toBe(0);
-  expect(out).toContain("Route: Claude (a fresh Claude plans blind)");
+  expect(out).toContain("Route: Claude (Codex is not available here; Claude's week could not be read)");
   expect(out).toContain('subagent_type "Plan", model "fable"');
   expect(out).toContain(STAND_IN_MARK);
   const read = await delegate($, {
@@ -174,7 +174,14 @@ test("without Codex a plan and research go to Claude subagents", async ($, on) =
     'Add to the subagent prompt: "Read only: change no files. Aim for 4000 characters or less. Conclusion first; evidence as file:line; uncertainties. No command logs, file contents beyond short quotes, or diffs."',
   );
   expect(w.store.flowLog).toMatchObject([
-    { event: "delegate", text: "plan", provider: "claude", outcome: "ok" },
+    {
+      event: "delegate",
+      text: "plan",
+      provider: "claude",
+      outcome: "ok",
+      model: "fable",
+      reason: "Codex is not available here; Claude's week could not be read",
+    },
     { event: "delegate", text: "research", provider: "claude", outcome: "ok" },
   ]);
 });

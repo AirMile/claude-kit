@@ -26,7 +26,7 @@ export type LogEntry = {
   first?: Track;
   kind?: Kind;
   change?: Change;
-  reason?: string; // what grew a task or what a hold missed
+  reason?: string; // what grew a task, what a hold missed, or why a delegate got its model
   files?: number;
   spec?: boolean;
   checks?: number;
@@ -40,7 +40,7 @@ export type LogEntry = {
   levels?: string; // task-policy's levels, as the band shows them ("D1 E1 V1")
   claude5h?: number; // both 5h meters when the levels were decided
   gpt5h?: number;
-  model?: string; // a spawn: the model the subagent runs on, and the model that spawned it
+  model?: string; // a delegate: the model it went to; a spawn: the model the subagent runs on, and the model that spawned it
   parent?: string;
   ctx?: number; // the main chat's context in tokens: at a task's first edit, first pass, end
 };
@@ -173,6 +173,34 @@ export function spawnLines(log: readonly LogEntry[]): string[] {
   ];
 }
 
+// The model a delegate answer went to and why, from its head (delegate.ts writes it): `GPT Sol
+// 6.2 (review, …` with a `Why this model:` line, or `Route: Claude (why). … model "fable"`.
+export function picked(result: string): Pick<LogEntry, "model" | "reason"> {
+  const [first = "", second = ""] = result.split("\n");
+  const gpt = /^GPT (.+?) \(/.exec(first)?.[1];
+  const claude = /^Route: Claude \((.*?)\)\. Run the brief .*?model "(\w+)"/.exec(first);
+  const model = gpt ?? claude?.[2];
+  const reason = gpt ? /^Why this model: (.*)$/.exec(second)?.[1] : claude?.[1];
+  return { ...(model ? { model } : {}), ...(reason ? { reason } : {}) };
+}
+
+// Reviews and second plans handed out per model (a failed GPT run left out), to see whether the pace (pace.ts) spreads them.
+export function eyesLine(log: readonly LogEntry[]): string {
+  const of = (role: string) => {
+    const n = new Map<string, number>();
+    for (const e of log)
+      if (e.event === "delegate" && e.text === role && e.model && e.outcome === "ok")
+        n.set(e.model, (n.get(e.model) ?? 0) + 1);
+    return (
+      [...n]
+        .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+        .map(([m, c]) => `${m} ${c}`)
+        .join(", ") || "none yet"
+    );
+  };
+  return `reviews by model: ${of("review")} · second plans: ${of("plan")}`;
+}
+
 // The median context at each point of a task, in k tokens: whether compacting mid-task would pay.
 export function contextLine(log: readonly LogEntry[]): string {
   const median = (event: string, text?: string) => {
@@ -212,6 +240,7 @@ export function report(log: readonly LogEntry[]): string {
     `your marks: ${MARKS.map((m) => `${m} ${count((e) => e.mark === m)}`).join(" · ")}`,
     contextLine(log),
     ...decisionLines(log),
+    eyesLine(log),
     ...spawnLines(log),
     `read notes ${count((e) => e.event === "read-note")} · delegated ${delegated.length} (gpt ${count((e) => e.provider === "gpt", delegated)}, claude ${count((e) => e.provider === "claude", delegated)}) · not delegated ${count((e) => e.provider === "none", delegates)} · failed ${count((e) => e.provider !== "none" && e.outcome === "failed", delegates)}`,
   ];

@@ -2,7 +2,7 @@ import type { Change, Task } from "./flow-policy";
 import type { Level } from "./task-policy";
 
 // The plan gate, pure: a heavy change request (or a council, D3) wants a blind second plan
-// (mcp__kit__delegate role plan: a fresh Claude on Max, GPT on Pro) before its first source edit. The want is
+// (mcp__kit__delegate role plan: a fresh Claude or GPT on Max, GPT on Pro) before its first source edit. The want is
 // tied to the prompt that asked for the change; growth by file count, a failing check or a short
 // follow-up sets none. A plan counts when it started after the last source edit before that
 // prompt, so a plan made a prompt earlier still counts and a late answer from before an edit

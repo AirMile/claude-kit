@@ -509,8 +509,8 @@ assess the criteria. Human-only checks remain pending.
 
 Use `/task-readiness <task>` to start or `/task-readiness <slug>` to resume a
 spec in `docs/specs/`. Work spanning chats keeps a spec; small
-obvious edits need no skill. On Claude Max GPT only reviews the
-riskiest (V3) work; on Claude Pro it takes reviews, second plans, research and builds (see Delegation). Commit only
+obvious edits need no skill. On Claude Max GPT reviews the
+riskiest (V3) work and shares the other reviews and second plans by room; on Claude Pro it takes reviews, second plans, research and builds (see Delegation). Commit only
 when requested or allowed by the flow note.
 
 ### /commit
@@ -1178,8 +1178,8 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   `~/.claude.json`, or in `CLAUDE_CONFIG_DIR`; read again each new chat), or you set it with
   `/mode plan auto|pro|max`. That field is no official format, so anything but a Max login
   counts as Pro. On Pro kit never picks Fable (there it runs on paid usage credits). On Max
-  Fable counts against up to half the weekly limit, and kit can't see how much of that is left:
-  with usage credits on, work past it is billed.
+  Fable has a weekly limit of its own. kit weighs it only for a review or second plan (see
+  Delegation), not for this chat's own model: with usage credits on, work past it is billed.
 
   The first prompt of a chat (a new session or after `/clear`, not a resume) picks the model
   before it is sent: when it differs from the session's, you are asked to switch or stay (a switch sends every request to that model; the model picker keeps
@@ -1340,8 +1340,8 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   that a Codex session runs do not queue. A test suite whose last three runs all took 2 minutes or
   more gets one line about it, at most once a week per project, that points to `/perf tests`.
 - **Delegation**: where `mcp__kit__delegate` runs a piece of work follows the Claude plan
-  (`/mode plan`). On Max ChatGPT is the small plan, so GPT only takes what needs another model
-  family (the riskiest review) or what you ask it for; on Pro both subscriptions share the work:
+  (`/mode plan`). On Max GPT takes the riskiest review, what you ask it for, and the other reviews and
+  second plans while its week has more room than Fable's; on Pro both subscriptions share the work:
 
   ```
   role        Claude Max                    Claude Pro, ChatGPT has its share
@@ -1349,16 +1349,23 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   research    Claude Sonnet (subagent)      GPT Sol
   build       this chat                     GPT Terra
   build+      this chat                     GPT Sol
-  review      a fresh Claude (Fable)        GPT Sol; no room: a fresh Claude (Opus)
+  review      by room: Sol, Fable or Opus   GPT Sol; no room: a fresh Claude (Opus)
   review, V3  GPT Astra, else Sol           GPT Astra, else Sol
   (of GPT's own code: always a fresh Claude)
-  plan        a fresh Claude (Fable)        GPT Sol
+  plan        by room: Sol, Fable or Opus   GPT Sol
   any, named  the GPT model you ask for
   ```
 
   On Pro ChatGPT has its share while the run keeps its 5h window at 70% or less, its week at
   75% or less (the rest is kept for reviews), and its week is at most 10 points further ahead
-  of the time gone by than Claude's; otherwise the Max column applies.
+  of the time gone by than Claude's; otherwise Claude does it, as on Max.
+
+  **By room, on Max**: kit compares each week's use with the time gone by in it. ChatGPT less far
+  ahead than Fable, and at most 10 points ahead → GPT Sol; else a fresh Fable. Fable more than 10
+  points ahead or at 95% → Sol while ChatGPT has room, else Opus. Without ChatGPT's figures
+  nothing goes to GPT this way; without Fable's own, Claude's whole week counts instead. A heavy (V2) review goes to GPT Astra while ChatGPT is 15 points
+  or more behind its week. This work stops at the same 70% and 75% as on Pro, so V3 reviews keep
+  room. A follow-up stays on its model. `/gpt` says who is next and why, `/flow` who did how many.
 
   **ChatGPT's limits**: a run kit picks itself starts only when it fits: about 5 points of the
   5h window for a Sol read, 18 for Astra, and neither window past 95% (a window past its reset
@@ -1426,7 +1433,7 @@ task-readiness command, falling back to the current `feat/<slug>` or `fix/<slug>
   table also has Claude's separate weekly Fable limit (`Fable wk 82%`; on a terminal `fable 82%` at
   the end of the line). Claude Code does not hand that figure to a mod, so kit asks its own
   `/usage` in the background (no model run, no tokens), at most every 10 minutes; without a
-  reading it is left out. It is shown only: no routing goes by it.
+  reading it is left out. It also decides who gives a review or second plan (see Delegation).
 
 **Theme pane** (docked on the right in the Desktop Code tab and a fullscreen terminal ≥ 110
 columns, above the prompt otherwise):
